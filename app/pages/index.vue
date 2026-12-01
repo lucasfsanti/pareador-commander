@@ -43,13 +43,24 @@
     </div>
 
     <p class="cg-on-casa-muted note">
-      Os dados ficam salvos apenas neste navegador (localStorage). Use “Exportar backup” nas regras do torneio para guardar ou levar para outro computador.
+      <template v-if="cloud.enabled.value && cloud.isOrganizer.value">
+        Os torneios ficam salvos neste navegador e são enviados ao <NuxtLink to="/historico" class="underline">histórico online</NuxtLink>
+        automaticamente (sem internet, quando a conexão voltar). Para continuar um torneio em outro computador, abra-o pelo histórico.
+      </template>
+      <template v-else-if="cloud.enabled.value">
+        Os dados ficam salvos apenas neste navegador até um organizador <NuxtLink to="/entrar" class="underline">entrar</NuxtLink>;
+        aí os torneios passam a ser enviados ao histórico online.
+      </template>
+      <template v-else>
+        Os dados ficam salvos apenas neste navegador (localStorage). Use “Exportar backup” nas regras do torneio para guardar ou levar para outro computador.
+      </template>
     </p>
   </div>
 </template>
 
 <script setup lang="ts">
 const { tournaments, importBackup } = useTournaments()
+const cloud = useCloudSync()
 const toast = useToast()
 
 async function importFile(event: Event) {

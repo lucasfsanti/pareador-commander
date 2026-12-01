@@ -153,7 +153,12 @@
           </div>
         </div>
         <p class="cg-block__foot">
-          Os e-mails ficam só neste navegador. Trate-os conforme a LGPD: use apenas para comunicação do evento e apague o torneio quando não precisar mais deles.
+          <template v-if="cloud.enabled.value">
+            Os e-mails ficam neste navegador e, no histórico online, visíveis só para organizadores (o público vê nome, comandante e lista
+            dos torneios encerrados).
+          </template>
+          <template v-else>Os e-mails ficam só neste navegador.</template>
+          Trate-os conforme a LGPD: use apenas para comunicação do evento e apague o torneio quando não precisar mais deles.
         </p>
       </section>
 
@@ -193,7 +198,8 @@
           <UButton variant="outline" icon="ic:round-save-alt" label="Exportar backup (JSON)" @click="exportBackup" />
           <UButton variant="outline" icon="ic:round-table-view" label="Exportar classificação (CSV)" @click="exportStandings" />
           <UButton v-if="t.status === 'finished'" variant="outline" icon="ic:round-lock-open" label="Reabrir torneio" @click="reopen(t!)" />
-          <UButton color="error" variant="outline" icon="ic:round-delete-forever" label="Excluir torneio" @click="deleteTournament" />
+          <UButton v-if="cloud.isInCloud(t.id)" :to="`/historico/${t.id}`" variant="outline" icon="ic:round-history" label="Ver no histórico" />
+          <UButton color="error" variant="outline" icon="ic:round-delete-forever" label="Excluir deste navegador" @click="deleteTournament" />
         </div>
       </section>
     </div>
@@ -221,6 +227,7 @@ import type { PlayerSource } from '~/domain/types'
 const route = useRoute()
 const toast = useToast()
 const { useTournament, remove } = useTournaments()
+const cloud = useCloudSync()
 const t = useTournament(() => String(route.params.id))
 
 const { timerId, palette, startRound } = useRoundTimer()
@@ -342,7 +349,14 @@ function exportStandings() {
 }
 
 function deleteTournament() {
-  if (!confirm(`Excluir “${t.value!.settings.name}” e todos os dados dos jogadores? Esta ação não pode ser desfeita.`)) return
+  const name = t.value!.settings.name
+  const pendingUpload = cloud.isPending(t.value!.id) && cloud.status.value !== 'disabled'
+  const message = !cloud.isInCloud(t.value!.id)
+    ? `Excluir “${name}” e todos os dados dos jogadores? Esta ação não pode ser desfeita.`
+    : pendingUpload
+      ? `Excluir “${name}” deste navegador? As últimas mudanças ainda não foram enviadas ao histórico online e serão perdidas.`
+      : `Excluir “${name}” deste navegador? A cópia no histórico online continua lá (para apagá-la, use “Excluir do histórico” na página do histórico).`
+  if (!confirm(message)) return
   remove(t.value!.id)
   navigateTo('/')
 }

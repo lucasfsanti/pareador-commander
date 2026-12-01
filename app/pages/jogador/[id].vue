@@ -1,0 +1,173 @@
+<template>
+  <div v-if="data?.stats" class="cg-inner">
+    <section class="cg-hero">
+      <div class="cg-hero__main">
+        <div class="cg-hero__chips">
+          <NuxtLink to="/historico" class="cg-chip cg-chip--ghost"><UIcon name="ic:round-arrow-back" />Histórico</NuxtLink>
+          <span v-if="data.stats.titles" class="cg-chip cg-chip--y"><UIcon name="ic:round-emoji-events" />{{ data.stats.titles }} {{ data.stats.titles === 1 ? 'título' : 'títulos' }}</span>
+        </div>
+        <h1 class="cg-h1">{{ data.stats.name }}</h1>
+        <p class="cg-lede cg-hero__lede">
+          {{ data.stats.tournaments }} {{ data.stats.tournaments === 1 ? 'torneio' : 'torneios' }}
+          <template v-if="data.stats.last_played"> · último em {{ formatDate(data.stats.last_played) }}</template>
+        </p>
+      </div>
+    </section>
+
+    <div class="stats">
+      <div class="cg-block cg-block--yellow stat"><b class="cg-num">{{ data.stats.wins }}-{{ data.stats.draws }}-{{ data.stats.losses }}</b><span>vitórias-empates-derrotas</span></div>
+      <div class="cg-block stat"><b class="cg-num">{{ pct(data.stats.wins, data.stats.matches) }}</b><span>mesas vencidas</span></div>
+      <div class="cg-block stat"><b class="cg-num">{{ data.stats.top_cuts }}</b><span>top cuts</span></div>
+      <div class="cg-block stat"><b class="cg-num">{{ commanders.length }}</b><span>{{ commanders.length === 1 ? 'comandante' : 'comandantes' }}</span></div>
+    </div>
+
+    <section class="cg-block">
+      <div class="cg-block__head"><h2 class="cg-h2">Torneios</h2></div>
+      <div v-for="e in entries" :key="`${e.tournament_id}:${e.id}`" class="erow">
+        <NuxtLink :to="`/historico/${e.tournament_id}`" class="erow__t">
+          <span class="cg-muted cg-num">{{ e.tournaments.date ? formatDate(e.tournaments.date) : '' }}</span>
+          <b>{{ e.tournaments.name }}</b>
+        </NuxtLink>
+        <PlayerName class="erow__cmd" :name="commanderLabel(e.commander ?? undefined) || 'sem comandante'" :commander="e.commander ?? undefined" :sub="false" size="sm" />
+        <div class="erow__res">
+          <span class="cg-tag" :class="e.champion ? 'cg-tag--dark' : 'cg-tag--line'">{{ finish(e) }}</span>
+          <span class="cg-muted cg-num">{{ e.points }} pts · {{ e.wins }}-{{ e.draws }}-{{ e.losses }}</span>
+          <UButton v-if="e.decklist" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" @click="() => { viewing = e }" />
+        </div>
+      </div>
+    </section>
+
+    <section v-if="commanders.length > 1" class="cg-block">
+      <div class="cg-block__head"><h2 class="cg-h2">Comandantes</h2></div>
+      <div v-for="c in commanders" :key="c.commander" class="crow">
+        <PlayerName :name="commanderLabel(c.commander)" :commander="c.commander" :sub="false" size="sm" class="crow__name" />
+        <span class="cg-muted cg-num crow__n">{{ c.count }} {{ c.count === 1 ? 'torneio' : 'torneios' }}<template v-if="c.titles"> · {{ c.titles }} {{ c.titles === 1 ? 'título' : 'títulos' }}</template></span>
+      </div>
+    </section>
+
+    <UModal :open="!!viewing" :title="viewing ? `${viewing.tournaments.name} — ${commanderLabel(viewing.commander ?? undefined) || 'lista'}` : ''" @update:open="v => { if (!v) viewing = null }">
+      <template #body>
+        <pre class="whitespace-pre-wrap text-xs font-mono">{{ viewing?.decklist }}</pre>
+      </template>
+      <template #footer>
+        <div class="flex w-full justify-end gap-2">
+          <UButton variant="outline" icon="ic:round-content-copy" label="Copiar" @click="copyDecklist" />
+          <UButton label="Fechar" @click="() => { viewing = null }" />
+        </div>
+      </template>
+    </UModal>
+  </div>
+
+  <div v-else class="cg-inner">
+    <div class="cg-block cg-block__body empty">
+      <p class="cg-h3">{{ pending ? 'Carregando…' : error ? 'Não foi possível carregar o jogador' : 'Jogador não encontrado no histórico' }}</p>
+      <p v-if="error" class="cg-muted">{{ error }}</p>
+      <UButton to="/historico" label="Voltar ao histórico" />
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { commanderLabel } from '~/domain/commanders'
+
+interface PlayerStats {
+  id: string
+  name: string
+  tournaments: number
+  titles: number
+  top_cuts: number
+  last_played: string | null
+  matches: number
+  wins: number
+  draws: number
+  losses: number
+}
+interface EntryRow {
+  tournament_id: string
+  id: string
+  commander: string | null
+  decklist: string | null
+  rank: number | null
+  points: number
+  wins: number
+  draws: number
+  losses: number
+  top_cut_seed: number | null
+  champion: boolean
+  dropped_after_round: number | null
+  tournaments: { name: string; date: string | null; player_count: number; status: string }
+}
+
+const route = useRoute()
+const toast = useToast()
+const sb = useSupabase()
+const cloud = useCloudSync()
+const id = computed(() => String(route.params.id))
+
+const { data, pending, error: fetchError } = useAsyncData(
+  () => `jogador-${id.value}`,
+  async () => {
+    if (!sb) return null
+    const [stats, entries] = await Promise.all([
+      sb.from('player_stats').select('*').eq('id', id.value).maybeSingle(),
+      sb.from('tournament_entries')
+        .select('tournament_id, id, commander, decklist, rank, points, wins, draws, losses, top_cut_seed, champion, dropped_after_round, tournaments(name, date, player_count, status)')
+        .eq('player_id', id.value),
+    ])
+    const failed = stats.error ?? entries.error
+    if (failed) throw new Error(failed.message)
+    return { stats: stats.data as PlayerStats | null, entries: (entries.data ?? []) as unknown as EntryRow[] }
+  },
+  { server: false, watch: [() => cloud.isOrganizer.value] },
+)
+const error = computed(() => fetchError.value?.message)
+
+const entries = computed(() => [...(data.value?.entries ?? [])].sort((a, b) => (b.tournaments.date ?? '').localeCompare(a.tournaments.date ?? '')))
+
+const commanders = computed(() => {
+  const map = new Map<string, { commander: string; count: number; titles: number }>()
+  for (const e of entries.value) {
+    if (!e.commander) continue
+    const row = map.get(e.commander) ?? { commander: e.commander, count: 0, titles: 0 }
+    row.count++
+    if (e.champion) row.titles++
+    map.set(e.commander, row)
+  }
+  return [...map.values()].sort((a, b) => b.count - a.count || b.titles - a.titles)
+})
+
+function finish(e: EntryRow): string {
+  if (e.champion) return 'Campeão'
+  if (e.tournaments.status !== 'finished') return 'Em andamento'
+  if (e.top_cut_seed) return `Top cut · seed ${e.top_cut_seed}`
+  if (e.dropped_after_round) return `Drop R${e.dropped_after_round}`
+  return e.rank ? `${e.rank}º de ${e.tournaments.player_count}` : '—'
+}
+
+const pct = (wins: number, matches: number) => (matches ? `${Math.round((wins / matches) * 100)}%` : '—')
+
+const viewing = ref<EntryRow | null>(null)
+async function copyDecklist() {
+  if (viewing.value?.decklist) await navigator.clipboard.writeText(viewing.value.decklist)
+  toast.add({ title: 'Lista copiada', color: 'success' })
+}
+</script>
+
+<style scoped>
+.empty { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
+.stat { padding: 16px 20px; border-radius: 28px; }
+.stat b { display: block; font: 400 38px/1 var(--f-display); }
+.stat span { font: 600 11px/1.3 var(--f-sans); letter-spacing: .16em; text-transform: uppercase; }
+.erow { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(240px, 1fr) auto; align-items: stretch; border-bottom: 2px solid var(--lilas); }
+.erow:last-child { border-bottom: 0; }
+.erow__t { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 10px 24px; }
+.erow__t b { font: 600 16px/1.2 var(--f-sans); }
+.erow__t:hover b { text-decoration: underline; }
+.erow__res { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding: 8px 16px; }
+@media (max-width: 860px) { .erow { grid-template-columns: minmax(0, 1fr); } .erow__res { justify-content: flex-start; } }
+.crow { display: flex; flex-wrap: wrap; align-items: stretch; border-bottom: 2px solid var(--lilas); }
+.crow:last-child { border-bottom: 0; }
+.crow__name { flex: 1 1 280px; }
+.crow__n { display: flex; align-items: center; padding: 8px 24px; }
+</style>

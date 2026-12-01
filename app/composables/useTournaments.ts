@@ -47,8 +47,10 @@ export function useTournaments() {
     return tournaments.value[0]!
   }
 
+  /** Remove o torneio deste navegador (a cópia no histórico online, se houver, continua lá). */
   function remove(id: string) {
     tournaments.value = tournaments.value.filter(t => t.id !== id)
+    forgetSyncState(id)
   }
 
   function importBackup(json: string): Tournament {
@@ -62,9 +64,19 @@ export function useTournaments() {
     return tournaments.value[0]!
   }
 
+  /** Guarda (ou substitui) um torneio baixado do histórico online; retorna a cópia local. */
+  function upsertFromCloud(doc: Tournament): Tournament {
+    importManualFocus(doc.artFocus)
+    const t = migrate(doc)
+    const index = tournaments.value.findIndex(x => x.id === t.id)
+    if (index >= 0) tournaments.value[index] = t
+    else tournaments.value.unshift(t)
+    return tournaments.value.find(x => x.id === t.id)!
+  }
+
   function useTournament(id: () => string) {
     return computed(() => tournaments.value.find(t => t.id === id()))
   }
 
-  return { tournaments, create, remove, importBackup, useTournament }
+  return { tournaments, create, remove, importBackup, upsertFromCloud, useTournament }
 }

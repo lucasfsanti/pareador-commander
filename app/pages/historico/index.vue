@@ -1,0 +1,231 @@
+<template>
+  <div class="cg-inner">
+    <section class="cg-hero">
+      <div class="cg-hero__main">
+        <div class="cg-hero__chips">
+          <span class="cg-chip cg-chip--y">Histórico</span>
+        </div>
+        <h1 class="cg-h1">Histórico</h1>
+        <p class="cg-lede cg-hero__lede">
+          Torneios encerrados, com classificação, mesas e listas — e o retrospecto de cada jogador e comandante.
+        </p>
+      </div>
+    </section>
+
+    <div v-if="!sb" class="cg-block cg-block__body empty">
+      <p class="cg-h3">Histórico online não configurado</p>
+      <p class="cg-muted">Os torneios ficam só no navegador de quem organiza.</p>
+    </div>
+
+    <template v-else>
+      <nav class="cg-tabs" aria-label="Seções do histórico">
+        <button v-for="item in tabs" :key="item.value" type="button" :class="{ on: tab === item.value }" @click="tab = item.value">
+          <UIcon :name="item.icon" class="size-4" />{{ item.label }}
+        </button>
+      </nav>
+
+      <div v-if="error" class="cg-block cg-block__body empty">
+        <p class="cg-h3">Não foi possível carregar o histórico</p>
+        <p class="cg-muted">{{ error }}</p>
+        <UButton label="Tentar de novo" @click="() => refresh()" />
+      </div>
+
+      <div v-else-if="pending" class="cg-block cg-block__body cg-muted">Carregando…</div>
+
+      <!-- Torneios -->
+      <template v-else-if="tab === 'tournaments'">
+        <div v-if="!data?.tournaments.length" class="cg-block cg-block__body empty">
+          <p class="cg-h3">Nenhum torneio no histórico</p>
+          <p class="cg-muted">Os torneios aparecem aqui quando são encerrados por um organizador logado.</p>
+        </div>
+        <div class="list">
+          <NuxtLink v-for="t in data?.tournaments" :key="t.id" :to="`/historico/${t.id}`" class="cg-block cg-block--md card">
+            <div class="card__head">
+              <span class="cg-chip" :class="t.status === 'finished' ? 'cg-chip--dark' : 'cg-chip--y'">{{ STATUS_LABEL[t.status] }}</span>
+              <span class="cg-muted cg-num">{{ t.date ? formatDate(t.date) : '' }}</span>
+            </div>
+            <h2 class="cg-h2 card__name">{{ t.name }}</h2>
+            <p class="cg-muted card__meta">{{ t.player_count }} jogadores</p>
+            <div v-if="t.tournament_entries[0]" class="card__champ">
+              <PlayerName :name="t.tournament_entries[0].name" :commander="t.tournament_entries[0].commander ?? undefined" size="sm">
+                <template #tags><UIcon name="ic:round-emoji-events" class="size-5 text-magia" aria-label="Campeão" /></template>
+              </PlayerName>
+            </div>
+          </NuxtLink>
+        </div>
+      </template>
+
+      <!-- Jogadores -->
+      <section v-else-if="tab === 'players'" class="cg-block">
+        <div class="cg-block__head">
+          <h2 class="cg-h2">Jogadores · {{ data?.players.length ?? 0 }}</h2>
+          <UInput v-model="search" icon="ic:round-search" placeholder="Buscar jogador" />
+        </div>
+        <div class="scroll">
+          <table class="cg-table">
+            <thead>
+              <tr>
+                <th>Jogador</th>
+                <th class="num">Torneios</th>
+                <th class="num">Títulos</th>
+                <th class="num">Top cuts</th>
+                <th class="num" title="Vitórias-Empates-Derrotas, incluindo o top cut">V-E-D</th>
+                <th class="num">Vitórias</th>
+                <th>Último</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="p in filteredPlayers" :key="p.id">
+                <td><NuxtLink :to="`/jogador/${p.id}`" class="link">{{ p.name }}</NuxtLink></td>
+                <td class="num">{{ p.tournaments }}</td>
+                <td class="num">{{ p.titles || '—' }}</td>
+                <td class="num">{{ p.top_cuts || '—' }}</td>
+                <td class="num">{{ p.wins }}-{{ p.draws }}-{{ p.losses }}</td>
+                <td class="num">{{ pct(p.wins, p.matches) }}</td>
+                <td class="cg-num">{{ p.last_played ? formatDate(p.last_played) : '' }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p v-if="!filteredPlayers.length" class="cg-block__body cg-muted">Nenhum jogador encontrado.</p>
+        </div>
+      </section>
+
+      <!-- Comandantes -->
+      <section v-else class="cg-block">
+        <div class="cg-block__head">
+          <h2 class="cg-h2">Comandantes · {{ data?.commanders.length ?? 0 }}</h2>
+          <UInput v-model="search" icon="ic:round-search" placeholder="Buscar comandante" />
+        </div>
+        <div class="scroll">
+          <table class="cg-table">
+            <thead>
+              <tr>
+                <th>Comandante</th>
+                <th class="num">Decks</th>
+                <th class="num">Jogadores</th>
+                <th class="num">Títulos</th>
+                <th class="num">Top cuts</th>
+                <th class="num" title="Mesas vencidas / mesas jogadas, incluindo o top cut">Vitórias</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="c in filteredCommanders" :key="c.commander">
+                <td class="cmd"><PlayerName :name="commanderLabel(c.commander)" :commander="c.commander" :sub="false" size="sm" /></td>
+                <td class="num">{{ c.entries }}</td>
+                <td class="num">{{ c.players }}</td>
+                <td class="num">{{ c.titles || '—' }}</td>
+                <td class="num">{{ c.top_cuts || '—' }}</td>
+                <td class="num">{{ c.wins }}/{{ c.matches }} · {{ pct(c.wins, c.matches) }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p v-if="!filteredCommanders.length" class="cg-block__body cg-muted">Nenhum comandante encontrado.</p>
+        </div>
+      </section>
+    </template>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { commanderLabel } from '~/domain/commanders'
+import type { TournamentStatus } from '~/domain/types'
+
+interface TournamentRow {
+  id: string
+  name: string
+  date: string | null
+  status: TournamentStatus
+  player_count: number
+  tournament_entries: { name: string; commander: string | null }[]
+}
+interface PlayerStats {
+  id: string
+  name: string
+  tournaments: number
+  titles: number
+  top_cuts: number
+  last_played: string | null
+  matches: number
+  wins: number
+  draws: number
+  losses: number
+}
+interface CommanderStats {
+  commander: string
+  entries: number
+  players: number
+  titles: number
+  top_cuts: number
+  matches: number
+  wins: number
+}
+
+const sb = useSupabase()
+const cloud = useCloudSync()
+
+const tabs = [
+  { label: 'Torneios', icon: 'ic:round-emoji-events', value: 'tournaments' },
+  { label: 'Jogadores', icon: 'ic:round-people', value: 'players' },
+  { label: 'Comandantes', icon: 'ic:round-style', value: 'commanders' },
+]
+const tab = ref('tournaments')
+const search = ref('')
+watch(tab, () => { search.value = '' })
+
+// Recarrega ao entrar/sair: organizadores também veem torneios em andamento.
+const { data, pending, error: fetchError, refresh } = useAsyncData(
+  'historico',
+  async () => {
+    if (!sb) return { tournaments: [], players: [], commanders: [] }
+    const [tournaments, players, commanders] = await Promise.all([
+      sb.from('tournaments')
+        .select('id, name, date, status, player_count, tournament_entries(name, commander)')
+        .eq('tournament_entries.champion', true)
+        .order('date', { ascending: false, nullsFirst: false })
+        .order('created_at', { ascending: false }),
+      sb.from('player_stats').select('*').order('tournaments', { ascending: false }).order('name'),
+      sb.from('commander_stats').select('*').order('entries', { ascending: false }).order('commander'),
+    ])
+    const failed = tournaments.error ?? players.error ?? commanders.error
+    if (failed) throw new Error(failed.message)
+    return {
+      tournaments: tournaments.data as TournamentRow[],
+      players: players.data as PlayerStats[],
+      commanders: commanders.data as CommanderStats[],
+    }
+  },
+  { server: false, watch: [() => cloud.session.value?.user.id, () => cloud.isOrganizer.value] },
+)
+const error = computed(() => fetchError.value?.message)
+
+const normalize = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+const filteredPlayers = computed(() => {
+  const q = normalize(search.value.trim())
+  return (data.value?.players ?? []).filter(p => !q || normalize(p.name).includes(q))
+})
+const filteredCommanders = computed(() => {
+  const q = normalize(search.value.trim())
+  return (data.value?.commanders ?? []).filter(c => !q || normalize(c.commander).includes(q))
+})
+
+const pct = (wins: number, matches: number) => (matches ? `${Math.round((wins / matches) * 100)}%` : '—')
+</script>
+
+<style scoped>
+.empty { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 22px; }
+.card { display: flex; flex-direction: column; transition: transform .1s, box-shadow .1s; }
+.card:hover { transform: translateY(-2px); box-shadow: 0 9px 0 var(--dark); }
+.card__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 18px 22px 0; }
+.card__name { padding: 14px 22px 0; }
+.card__meta { padding: 8px 22px 18px; }
+.card__champ { display: flex; margin-top: auto; border-top: 2px solid var(--lilas); }
+.scroll { overflow-x: auto; }
+.cg-table { min-width: 720px; }
+.num { text-align: right; font-family: var(--f-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cg-table th.num { text-align: right; }
+.cmd { padding: 0; min-width: 280px; }
+.cmd :deep(.pn) { min-height: 48px; }
+.link { font-weight: 600; text-decoration: underline; text-decoration-color: var(--lilas); text-underline-offset: 3px; }
+.link:hover { text-decoration-color: var(--magia); }
+</style>
