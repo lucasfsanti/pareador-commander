@@ -1,8 +1,9 @@
-# Pareador Commander
+# Commander — pareador de torneios
 
 Gerenciador de torneios de **Commander** (casual ou cEDH) da Counter Game House.
 Usa o [Counter-Time-Walk](https://github.com/lucasfsanti/Counter-Time-Walk) como
-timer das rodadas, com a mesma identidade visual.
+timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.boltshorts.com/)
+(Roxo Magia com a estampa C, Amarelo Energia, Anton/Jost/Montserrat).
 
 ## Funcionalidades
 
@@ -25,6 +26,14 @@ timer das rodadas, com a mesma identidade visual.
 - **Top cut:** Top 10 = seeds 1–2 direto na final + semis 3·6·7·10 / 4·5·8·9; Top 16 = 4 semis
   + final. Empate no top cut: avança o melhor seed.
 - **Drop** de jogadores, desfazer pareamento, reabrir torneio.
+- **Arte do comandante atrás do nome** do jogador (mesas, classificação, telão, inscrição):
+  arte do Scryfall (*art crop*) com degradê de transparência — 0% no início, 18% onde o nome
+  termina e 100% na borda direita —, borda de baixo nas cores da identidade do comandante e
+  partners/backgrounds divididos no meio. O recorte procura o **rosto** do personagem (detector
+  SSD MobileNet v1 via `@vladmandic/face-api`, rodando no navegador; modelo em `public/models`);
+  sem rosto, usa o recorte inteligente (`smartcrop`). O organizador pode **arrastar o foco** na
+  inscrição; o ajuste vale para todas as telas e vai junto no backup. Dados e focos ficam em cache
+  no navegador; sem internet, os nomes aparecem sem arte.
 - **Timer do Time Walk** na tela da rodada (picture-in-picture, sons, ajustes) e **telão**
   (`/torneio/:id/telao`) sincronizado com a janela do organizador.
 - Exporta backup (JSON), jogadores e classificação (CSV). Dados ficam no navegador (`localStorage`);
@@ -94,8 +103,12 @@ app/
     exporters.ts   CSV de convidados do EventLink, listas em texto
     importers.ts   CSV/lista e JSON do EventLink
     eventlinkSnippet.ts  script de console para ler inscritos do EventLink
-  composables/   useTournaments (persistência), useRoundTimer (ponte com o Time Walk)
-  components/    PodCard, StandingsTable, TournamentSettingsForm, PlayerImportModal, EventLinkExportModal
+    commanders.ts  parceiros, cores da identidade, foco por rosto e posição da arte no nome
+  composables/   useTournaments (persistência), useRoundTimer (ponte com o Time Walk),
+                 useCommanderArt (Scryfall, detecção de rosto, smartcrop e cache)
+  components/    PlayerName (nome com a arte), PodCard, StandingsTable, TickerBar, ArtFocusEditor,
+                 TournamentSettingsForm, PlayerImportModal, EventLinkExportModal
+  assets/        identidade visual (tokens, estampa C, logos)
   pages/         torneios, novo torneio, inscrição, gestão do torneio, telão
 layers/time-walk/  Counter-Time-Walk (submódulo)
 docs/              estudo do EventLink

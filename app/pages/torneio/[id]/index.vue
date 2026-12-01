@@ -1,87 +1,106 @@
 <template>
-  <UContainer v-if="t" class="py-6 space-y-6">
-    <!-- Cabeçalho -->
-    <div class="flex flex-wrap items-start justify-between gap-4">
-      <div>
-        <h1 class="text-3xl font-bold">{{ t.settings.name }}</h1>
-        <p class="opacity-70">
-          {{ formatDate(t.settings.date) }} · {{ activeCount }} jogadores ativos · {{ t.settings.swissRounds }} rodadas de
-          {{ t.settings.roundMinutes }} min · {{ rulesSummary }}
-        </p>
-      </div>
-      <div class="flex flex-wrap gap-2">
-        <UBadge size="lg" variant="subtle" :label="STATUS_LABEL[t.status]" />
-        <UButton :to="`/torneio/${t.id}/inscricao`" icon="ic:round-how-to-reg" variant="outline" label="Inscrição" />
-        <UButton icon="ic:round-tv" variant="outline" label="Abrir telão" @click="openDisplay" />
-        <UTooltip :text="step.kind === 'blocked' ? step.reason : ''" :disabled="step.kind !== 'blocked'">
-          <UButton
-            :disabled="step.kind === 'blocked'"
-            :icon="step.kind === 'finish' ? 'ic:round-flag' : 'ic:round-shuffle'"
-            :label="stepLabel"
-            @click="runNextStep"
-          />
-        </UTooltip>
-      </div>
-    </div>
+  <div v-if="t">
+    <TickerBar :items="ticker" />
 
-    <UAlert
-      v-if="t.status === 'finished' && champion"
-      color="success"
-      variant="subtle"
-      icon="ic:round-emoji-events"
-      :title="`Campeão: ${champion.name}`"
-      :description="champion.commander"
-    />
-
-    <UTabs v-model="tab" :items="tabs" class="w-full">
-      <!-- Rodada atual -->
-      <template #round>
-        <div v-if="!round" class="py-6 opacity-70">
-          Inscreva os jogadores e clique em “{{ stepLabel }}” para parear a primeira rodada.
+    <div class="cg-inner">
+      <!-- Cabeçalho -->
+      <section class="cg-hero">
+        <div class="cg-hero__main">
+          <div class="cg-hero__chips">
+            <span v-if="round && t.status !== 'finished'" class="cg-chip cg-chip--y"><i class="cg-live" />Ao vivo · {{ roundProgress }}</span>
+            <span v-else class="cg-chip cg-chip--y">{{ STATUS_LABEL[t.status] }}</span>
+            <span class="cg-chip cg-chip--ghost">{{ methodLabel }} · {{ t.settings.roundMinutes }} min</span>
+          </div>
+          <h1 class="cg-h1">{{ t.settings.name }}</h1>
+          <p class="cg-h1 cg-outline-y" aria-hidden="true">{{ formatDateTitle(t.settings.date) }}</p>
+          <p class="cg-lede cg-hero__lede">
+            {{ activeCount }} jogadores ativos · {{ t.settings.swissRounds }} rodadas de {{ t.settings.roundMinutes }} min · {{ rulesSummary }}
+          </p>
         </div>
-        <div v-else class="grid gap-6 pt-4 lg:grid-cols-[minmax(320px,420px)_1fr]">
-          <div class="space-y-3">
-            <div class="round-timer">
-              <Timer :timer-id="timerId" :palette="palette" :show-delete="false" />
+        <div class="cg-hero__acts">
+          <UButton :to="`/torneio/${t.id}/inscricao`" size="lg" variant="outline" icon="ic:round-how-to-reg" label="Inscrição" />
+          <UButton size="lg" variant="outline" icon="ic:round-tv" label="Telão" @click="openDisplay" />
+          <UTooltip v-if="t.status !== 'finished'" :text="step.kind === 'blocked' ? step.reason : ''" :disabled="step.kind !== 'blocked'">
+            <UButton
+              size="xl"
+              :disabled="step.kind === 'blocked'"
+              :icon="step.kind === 'finish' ? 'ic:round-flag' : 'ic:round-shuffle'"
+              :label="stepLabel"
+              @click="runNextStep"
+            />
+          </UTooltip>
+        </div>
+      </section>
+
+      <!-- Campeão -->
+      <section v-if="t.status === 'finished' && champion" class="cg-block cg-block--yellow champion">
+        <div class="champion__label">
+          <UIcon name="ic:round-emoji-events" class="champion__icon" />
+          <span class="cg-kicker">Campeão</span>
+        </div>
+        <PlayerName :player="champion" size="lg" />
+      </section>
+
+      <!-- Abas -->
+      <nav class="cg-tabs" aria-label="Seções do torneio">
+        <button v-for="item in tabs" :key="item.value" type="button" :class="{ on: tab === item.value }" @click="tab = item.value">
+          <UIcon :name="item.icon" class="size-4" />{{ item.label }}
+        </button>
+      </nav>
+
+      <!-- Rodada atual -->
+      <section v-if="tab === 'round'">
+        <div v-if="!round" class="cg-block cg-block__body empty">
+          <p class="cg-h3">Nenhuma rodada pareada</p>
+          <p class="cg-muted">Inscreva os jogadores e clique em “{{ stepLabel }}” para parear a primeira rodada.</p>
+        </div>
+        <div v-else class="round">
+          <div class="round__side">
+            <div class="cg-block cg-block--dark timer-block">
+              <div class="timer-wrap">
+                <Timer :timer-id="timerId" :palette="palette" :show-delete="false" />
+              </div>
+              <div class="timer-acts">
+                <UButton
+                  icon="ic:round-timer"
+                  :label="`Iniciar ${round.label} (${roundMinutes} min)`"
+                  :disabled="t.status === 'finished'"
+                  @click="startRound(t, round)"
+                />
+                <UTooltip :text="pipSupported ? 'Timer flutuante (picture-in-picture)' : 'Requer Chrome ou Edge 116+'">
+                  <UButton icon="ic:round-picture-in-picture-alt" variant="outline" :disabled="!pipSupported" aria-label="Timer flutuante" @click="pipOpen ? closePiP() : openPiP()" />
+                </UTooltip>
+                <UTooltip :text="isMuted ? 'Ativar sons' : 'Mutar sons'">
+                  <UButton :icon="isMuted ? 'ic:round-volume-off' : 'ic:round-volume-up'" variant="outline" :aria-label="isMuted ? 'Ativar sons' : 'Mutar sons'" @click="toggleMute()" />
+                </UTooltip>
+              </div>
             </div>
-            <div class="flex flex-wrap justify-center gap-2">
-              <UButton
-                icon="ic:round-timer"
-                :label="`Iniciar ${round.label} (${roundMinutes} min)`"
-                :disabled="t.status === 'finished'"
-                @click="startRound(t, round)"
-              />
-              <UTooltip :text="pipSupported ? 'Timer flutuante (picture-in-picture)' : 'Requer Chrome ou Edge 116+'">
-                <UButton icon="ic:round-picture-in-picture-alt" variant="outline" :disabled="!pipSupported" @click="pipOpen ? closePiP() : openPiP()" />
-              </UTooltip>
-              <UTooltip :text="isMuted ? 'Ativar sons' : 'Mutar sons'">
-                <UButton :icon="isMuted ? 'ic:round-volume-off' : 'ic:round-volume-up'" variant="outline" @click="toggleMute()" />
-              </UTooltip>
+            <div class="round__stats">
+              <div class="cg-block cg-block--yellow stat"><b class="cg-num">{{ reported }}/{{ playablePods }}</b><span>mesas com resultado</span></div>
+              <div class="cg-block stat">
+                <b class="cg-num">{{ round.startedAt ? new Date(round.startedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '—' }}</b>
+                <span>início do timer</span>
+              </div>
             </div>
-            <p v-if="round.startedAt" class="text-center text-xs opacity-60">
-              Timer iniciado às {{ new Date(round.startedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) }}
-            </p>
           </div>
 
-          <div class="space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <h2 class="text-xl font-bold">
-                {{ round.label }}
-                <span class="text-sm font-normal opacity-70">— {{ reported }}/{{ playablePods }} mesas com resultado</span>
-              </h2>
+          <div class="round__pods">
+            <div class="pods-head">
+              <h2 class="cg-h2">{{ round.label }}<span v-if="t.status !== 'finished'">{{ round.stage === 'swiss' ? 'clique no troféu para lançar a vitória' : 'só o vencedor da mesa avança' }}</span></h2>
               <UButton
                 v-if="!hasReportedResults(round)"
                 size="sm"
-                variant="ghost"
+                variant="outline"
                 icon="ic:round-undo"
                 label="Desfazer pareamento"
                 @click="guard(() => undoCurrentRound(t!))"
               />
             </div>
-            <p v-if="round.advancedIds?.length" class="text-sm opacity-80">
-              Aguardando na final: {{ round.advancedIds.map(id => playerName(t!, id)).join(', ') }}
-            </p>
-            <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <div v-if="round.advancedIds?.length" class="cg-block cg-block--md advanced">
+              <div class="cg-block__head"><span class="cg-h3">Aguardando na final</span></div>
+              <PlayerName v-for="id in round.advancedIds" :key="id" :player="playerById(id)" />
+            </div>
+            <div class="pods">
               <PodCard
                 v-for="pod in round.pods"
                 :key="pod.table"
@@ -94,112 +113,110 @@
             </div>
           </div>
         </div>
-      </template>
+      </section>
 
       <!-- Jogadores -->
-      <template #players>
-        <div class="space-y-4 pt-4">
-          <div class="flex flex-wrap items-center gap-2">
-            <UButton :to="`/torneio/${t.id}/inscricao`" icon="ic:round-person-add" label="Inscrever jogadores (nome, e-mail e lista)" />
+      <section v-else-if="tab === 'players'" class="cg-block">
+        <div class="cg-block__head">
+          <h2 class="cg-h2">Jogadores · {{ t.players.length }}</h2>
+          <div class="flex flex-wrap gap-2">
+            <UButton :to="`/torneio/${t.id}/inscricao`" icon="ic:round-person-add" label="Inscrever" />
             <PlayerImportModal v-if="canRegister" @import="importPlayers" />
             <EventLinkExportModal :players="activePlayers(t)" :file-base="fileBase" />
-            <UButton variant="ghost" icon="ic:round-download" label="Exportar lista (CSV)" :disabled="!t.players.length" @click="exportPlayers" />
+            <UButton variant="outline" icon="ic:round-download" label="CSV" :disabled="!t.players.length" @click="exportPlayers" />
           </div>
-
-          <div class="overflow-x-auto">
-            <table class="players w-full text-sm">
-              <thead>
-                <tr><th>#</th><th class="text-left">Nome</th><th class="text-left">E-mail</th><th class="text-left">Comandante</th><th>Lista</th><th>Origem</th><th /></tr>
-              </thead>
-              <tbody>
-                <tr v-for="(p, i) in t.players" :key="p.id" :class="{ 'opacity-50': p.droppedAfterRound !== undefined }">
-                  <td class="text-center">{{ i + 1 }}</td>
-                  <td><UInput v-model="p.name" variant="ghost" size="sm" class="w-full" /></td>
-                  <td><UInput v-model="p.email" variant="ghost" size="sm" type="email" class="w-full" placeholder="—" /></td>
-                  <td><UInput v-model="p.commander" variant="ghost" size="sm" class="w-full" placeholder="—" /></td>
-                  <td class="text-center">
-                    <UIcon v-if="p.decklist" name="ic:round-check-circle" class="text-success" aria-label="Com lista" />
-                    <span v-else class="opacity-40">—</span>
-                  </td>
-                  <td class="text-center"><UBadge size="sm" variant="outline" :label="SOURCE_LABEL[p.source]" /></td>
-                  <td class="whitespace-nowrap text-right">
-                    <template v-if="t.rounds.length">
-                      <UButton
-                        v-if="p.droppedAfterRound === undefined"
-                        size="xs" variant="ghost" color="warning" icon="ic:round-exit-to-app" label="Drop"
-                        @click="dropPlayer(t!, p.id)"
-                      />
-                      <UButton v-else size="xs" variant="ghost" icon="ic:round-undo" :label="`Voltar (drop após R${p.droppedAfterRound})`" @click="undropPlayer(t!, p.id)" />
-                    </template>
-                    <UButton
-                      v-if="!hasPlayed(p.id)"
-                      size="xs" variant="ghost" color="error" icon="ic:round-delete" aria-label="Remover"
-                      @click="guard(() => removePlayer(t!, p.id))"
-                    />
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p class="text-xs opacity-60">
-            Os e-mails ficam só neste navegador. Trate-os conforme a LGPD: use apenas para comunicação do evento e apague o torneio quando não precisar mais deles.
-          </p>
         </div>
-      </template>
+        <p v-if="!t.players.length" class="cg-block__body cg-muted">Ninguém inscrito ainda.</p>
+        <div v-for="p in t.players" :key="p.id" class="prow" :class="{ 'prow--drop': p.droppedAfterRound !== undefined }">
+          <PlayerName :player="p" :sub="commanderLabel(p.commander) || 'sem comandante'">
+            <template v-if="p.droppedAfterRound !== undefined" #tags>
+              <span class="cg-tag cg-tag--line">drop R{{ p.droppedAfterRound }}</span>
+            </template>
+          </PlayerName>
+          <div class="prow__meta">
+            <span class="prow__email">{{ p.email || 'sem e-mail' }}</span>
+            <span class="cg-tag" :class="p.decklist ? 'cg-tag--dark' : 'cg-tag--line'">{{ p.decklist ? 'com lista' : 'sem lista' }}</span>
+            <span class="cg-tag cg-tag--line">{{ SOURCE_LABEL[p.source] }}</span>
+          </div>
+          <div class="prow__acts">
+            <UButton :to="`/torneio/${t.id}/inscricao?editar=${p.id}`" size="xs" variant="outline" icon="ic:round-edit" label="Editar" />
+            <template v-if="t.rounds.length">
+              <UButton
+                v-if="p.droppedAfterRound === undefined"
+                size="xs" variant="outline" icon="ic:round-exit-to-app" label="Drop"
+                @click="dropPlayer(t!, p.id)"
+              />
+              <UButton v-else size="xs" variant="outline" icon="ic:round-undo" label="Voltar" @click="undropPlayer(t!, p.id)" />
+            </template>
+            <UButton
+              v-if="!hasPlayed(p.id)"
+              size="xs" variant="outline" color="error" icon="ic:round-delete" aria-label="Remover"
+              @click="guard(() => removePlayer(t!, p.id))"
+            />
+          </div>
+        </div>
+        <p class="cg-block__foot">
+          Os e-mails ficam só neste navegador. Trate-os conforme a LGPD: use apenas para comunicação do evento e apague o torneio quando não precisar mais deles.
+        </p>
+      </section>
 
       <!-- Classificação -->
-      <template #standings>
-        <div class="pt-4">
-          <StandingsTable
-            :standings="standings"
-            :cut-line="t.status === 'swiss' || t.status === 'registration' ? cutSize : undefined"
-            :champion-id="t.championId"
-            :floor="t.settings.opponentWinFloor"
-            :placement="t.settings.scoring.type === 'placement'"
-          />
-        </div>
-      </template>
+      <StandingsTable
+        v-else-if="tab === 'standings'"
+        :title="round ? `Classificação · ${round.label}` : 'Classificação'"
+        :standings="standings"
+        :cut-line="t.status === 'swiss' || t.status === 'registration' ? cutSize : undefined"
+        :champion-id="t.championId"
+        :floor="t.settings.opponentWinFloor"
+        :placement="t.settings.scoring.type === 'placement'"
+        exportable
+        @export="exportStandings"
+      />
 
       <!-- Histórico -->
-      <template #history>
-        <div class="space-y-6 pt-4">
-          <p v-if="!pastRounds.length" class="opacity-70">Nenhuma rodada anterior.</p>
-          <section v-for="r in pastRounds" :key="r.number" class="space-y-2">
-            <h3 class="text-lg font-bold">{{ r.label }}</h3>
-            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <PodCard v-for="pod in r.pods" :key="pod.table" :tournament="t" :pod="pod" />
-            </div>
-          </section>
+      <section v-else-if="tab === 'history'" class="history">
+        <div v-if="!pastRounds.length" class="cg-block cg-block__body empty">
+          <p class="cg-h3">Nenhuma rodada anterior</p>
         </div>
-      </template>
+        <section v-for="r in pastRounds" :key="r.number" class="history__round">
+          <h2 class="cg-h2 cg-on-casa">{{ r.label }}</h2>
+          <div class="pods pods--compact">
+            <PodCard v-for="pod in r.pods" :key="pod.table" :tournament="t" :pod="pod" compact />
+          </div>
+        </section>
+      </section>
 
       <!-- Configurações -->
-      <template #settings>
-        <div class="max-w-2xl space-y-6 pt-4">
+      <section v-else-if="tab === 'settings'" class="cg-block settings">
+        <div class="cg-block__head"><h2 class="cg-h2">Regras e dados</h2></div>
+        <div class="cg-block__body">
           <TournamentSettingsForm v-model="t.settings" :player-count="activeCount" :lock-scoring-type="anyResults" />
-          <div class="flex flex-wrap gap-2">
-            <UButton variant="outline" icon="ic:round-save-alt" label="Exportar backup (JSON)" @click="exportBackup" />
-            <UButton variant="outline" icon="ic:round-table-view" label="Exportar classificação (CSV)" @click="exportStandings" />
-            <UButton v-if="t.status === 'finished'" variant="outline" icon="ic:round-lock-open" label="Reabrir torneio" @click="reopen(t!)" />
-            <UButton color="error" variant="soft" icon="ic:round-delete-forever" label="Excluir torneio" @click="deleteTournament" />
-          </div>
         </div>
-      </template>
-    </UTabs>
-  </UContainer>
+        <div class="settings__acts">
+          <UButton variant="outline" icon="ic:round-save-alt" label="Exportar backup (JSON)" @click="exportBackup" />
+          <UButton variant="outline" icon="ic:round-table-view" label="Exportar classificação (CSV)" @click="exportStandings" />
+          <UButton v-if="t.status === 'finished'" variant="outline" icon="ic:round-lock-open" label="Reabrir torneio" @click="reopen(t!)" />
+          <UButton color="error" variant="outline" icon="ic:round-delete-forever" label="Excluir torneio" @click="deleteTournament" />
+        </div>
+      </section>
+    </div>
+  </div>
 
-  <UContainer v-else class="py-10">
-    <p>Torneio não encontrado.</p>
-    <UButton to="/" class="mt-4" label="Voltar" />
-  </UContainer>
+  <div v-else class="cg-inner">
+    <div class="cg-block cg-block__body empty">
+      <p class="cg-h3">Torneio não encontrado</p>
+      <UButton to="/" label="Voltar aos torneios" />
+    </div>
+  </div>
 </template>
 
 <script setup lang="ts">
+import { commanderLabel, splitCommanders } from '~/domain/commanders'
 import { computeStandings } from '~/domain/standings'
 import { PAIRING_METHOD_OPTIONS, SCORING_TYPE_OPTIONS, TOP_CUT_OPTIONS } from '~/domain/settings'
 import { effectiveTopCut } from '~/domain/topcut'
 import {
-  activePlayers, addPlayer, advance, currentRound, dropPlayer, hasReportedResults, nextStep, playerName, removePlayer, reopen,
+  activePlayers, addPlayer, advance, currentRound, dropPlayer, hasReportedResults, nextStep, removePlayer, reopen,
   reportResult, resultKindFor, undoCurrentRound, undropPlayer, type NewPlayer,
 } from '~/domain/tournament'
 import type { PlayerSource } from '~/domain/types'
@@ -216,11 +233,11 @@ const { isMuted, toggleMute } = useSound()
 const SOURCE_LABEL: Record<PlayerSource, string> = { manual: 'manual', csv: 'lista', eventlink: 'EventLink' }
 
 const tabs = [
-  { label: 'Rodada', icon: 'ic:round-table-restaurant', slot: 'round' as const, value: 'round' },
-  { label: 'Jogadores', icon: 'ic:round-people', slot: 'players' as const, value: 'players' },
-  { label: 'Classificação', icon: 'ic:round-leaderboard', slot: 'standings' as const, value: 'standings' },
-  { label: 'Histórico', icon: 'ic:round-history', slot: 'history' as const, value: 'history' },
-  { label: 'Configurações', icon: 'ic:round-settings', slot: 'settings' as const, value: 'settings' },
+  { label: 'Rodada', icon: 'ic:round-table-restaurant', value: 'round' },
+  { label: 'Jogadores', icon: 'ic:round-people', value: 'players' },
+  { label: 'Classificação', icon: 'ic:round-leaderboard', value: 'standings' },
+  { label: 'Histórico', icon: 'ic:round-history', value: 'history' },
+  { label: 'Regras', icon: 'ic:round-settings', value: 'settings' },
 ]
 const tab = ref(t.value?.rounds.length ? 'round' : 'players')
 
@@ -236,6 +253,14 @@ const step = computed(() => nextStep(t.value!))
 const champion = computed(() => t.value?.players.find(p => p.id === t.value?.championId))
 const canRegister = computed(() => t.value?.status === 'registration' || t.value?.status === 'swiss')
 const cutSize = computed(() => (t.value ? effectiveTopCut(t.value.settings.topCut, activeCount.value) || undefined : undefined))
+const ticker = computed(() => (t.value ? tickerItems(t.value) : []))
+const methodLabel = computed(() => PAIRING_METHOD_OPTIONS.find(o => o.value === t.value!.settings.pairing.method)?.label ?? '')
+const roundProgress = computed(() => {
+  const r = round.value
+  if (!r) return ''
+  return r.stage === 'swiss' ? `${r.label} de ${t.value!.settings.swissRounds}` : r.label
+})
+const playerById = (id: string) => t.value?.players.find(p => p.id === id)
 const rulesSummary = computed(() => {
   const s = t.value!.settings
   const method = PAIRING_METHOD_OPTIONS.find(o => o.value === s.pairing.method)?.label
@@ -297,7 +322,10 @@ function openDisplay() {
 const fileBase = computed(() => `${slugify(t.value?.settings.name ?? 'torneio')}-${t.value?.settings.date}`)
 
 function exportBackup() {
-  downloadFile(`${fileBase.value}.json`, JSON.stringify(t.value, null, 2))
+  // Leva junto o foco das artes ajustado à mão para os comandantes deste torneio.
+  const artFocus = manualFocusFor(t.value!.players.flatMap(p => splitCommanders(p.commander)))
+  const data = Object.keys(artFocus).length ? { ...t.value, artFocus: { ...t.value!.artFocus, ...artFocus } } : t.value
+  downloadFile(`${fileBase.value}.json`, JSON.stringify(data, null, 2))
 }
 
 function exportPlayers() {
@@ -325,8 +353,46 @@ function deleteTournament() {
 </script>
 
 <style scoped>
-.players th, .players td { padding: 0.25rem 0.5rem; border-bottom: 1px solid var(--ui-border); }
-.round-timer { container-type: inline-size; }
-.round-timer :deep([data-slot="root"]) { width: 100%; max-width: none; }
-.round-timer :deep(.timer-display) { font-size: 24cqw; text-align: center; }
+.empty { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+
+.champion { display: flex; flex-wrap: wrap; align-items: stretch; }
+.champion__label { display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 18px 24px; border-right: var(--borda); }
+.champion__icon { width: 40px; height: 40px; }
+.champion :deep(.pn) { background: var(--branco); }
+
+.round { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 1000px) { .round { grid-template-columns: minmax(0, 1fr); } }
+.round__side { display: flex; flex-direction: column; gap: 16px; }
+.round__stats { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.stat { padding: 16px 20px; border-radius: 28px; }
+.stat b { display: block; font: 400 38px/1 var(--f-display); }
+.stat span { font: 600 11px/1.3 var(--f-sans); letter-spacing: .16em; text-transform: uppercase; }
+
+.timer-block { padding: 8px 8px 20px; }
+.timer-wrap { container-type: inline-size; }
+.timer-wrap :deep([data-slot="root"]) { width: 100%; max-width: none; background: transparent; border: 0; box-shadow: none; }
+.timer-wrap :deep(.timer-display) { font-family: var(--f-display); font-size: 27cqw; line-height: 1; text-align: center; color: var(--branco); text-shadow: none; margin: 6px 0 16px; letter-spacing: .01em; }
+.timer-wrap :deep(.timer-name-label), .timer-wrap :deep(.timer-name-input) { font: 400 26px/1 var(--f-display); letter-spacing: .05em; text-transform: uppercase; color: var(--amarelo) !important; text-shadow: none; }
+.timer-wrap :deep(.timer-adjustments) { gap: 6px; }
+.timer-wrap :deep(.timer-adjustments button) { padding: 5px 10px; font-size: 11px; gap: 4px; background: rgba(255, 255, 255, .08); border: 2px solid rgba(255, 255, 255, .25); box-shadow: none; color: var(--branco) !important; transform: none; }
+.timer-wrap :deep(.timer-adjustments button:hover) { border-color: var(--amarelo); }
+.timer-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 0 12px; }
+
+.pods-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; color: var(--branco); }
+.pods-head .cg-h2 span { margin-left: 12px; font: 500 15px/1 var(--f-sans); letter-spacing: 0; text-transform: none; color: var(--claro-2); }
+.pods { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 22px; align-items: start; }
+.pods--compact { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.advanced { margin-bottom: 22px; }
+
+.prow { display: flex; flex-wrap: wrap; align-items: stretch; border-bottom: 2px solid var(--lilas); }
+.prow > :deep(.pn) { flex: 1 1 320px; }
+.prow--drop { opacity: .55; }
+.prow__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 16px; flex: 0 1 380px; }
+.prow__email { font: 500 14px/1.2 var(--f-sans); color: var(--tinta-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 160px; }
+.prow__acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; padding: 8px 16px; }
+
+.history { display: flex; flex-direction: column; gap: 28px; }
+.history__round { display: flex; flex-direction: column; gap: 14px; }
+
+.settings__acts { display: flex; flex-wrap: wrap; gap: 10px; padding: 16px 24px; background: var(--nevoa); border-top: 2px solid var(--lilas); }
 </style>

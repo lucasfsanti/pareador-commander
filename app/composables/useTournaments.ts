@@ -54,9 +54,10 @@ export function useTournaments() {
   function importBackup(json: string): Tournament {
     const data = JSON.parse(json) as Tournament
     if (!data?.id || !Array.isArray(data.players) || !Array.isArray(data.rounds) || !data.settings) {
-      throw new Error('Arquivo não parece ser um backup do Pareador Commander.')
+      throw new Error('Arquivo não parece ser um backup do Commander.')
     }
     remove(data.id)
+    importManualFocus(data.artFocus)
     tournaments.value.unshift(migrate(data))
     return tournaments.value[0]!
   }

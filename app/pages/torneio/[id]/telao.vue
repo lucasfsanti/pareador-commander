@@ -1,59 +1,78 @@
 <template>
-  <div v-if="t" class="telao min-h-screen p-4 lg:p-6 flex flex-col gap-4">
-    <header class="flex items-center gap-4">
-      <img :src="logo" alt="Counter Game House" class="h-12 w-auto">
-      <div class="flex-1 min-w-0">
-        <h1 class="text-2xl lg:text-4xl font-bold truncate">{{ t.settings.name }}</h1>
-        <p class="text-lg opacity-80">{{ round?.label ?? 'Inscrições abertas' }}</p>
-      </div>
-      <div class="no-print flex gap-2 opacity-30 hover:opacity-100 transition">
-        <UButton icon="ic:round-fullscreen" variant="ghost" aria-label="Tela cheia (f)" @click="toggleFullscreen" />
-        <UButton :icon="isMuted ? 'ic:round-volume-off' : 'ic:round-volume-up'" variant="ghost" aria-label="Som (m)" @click="toggleMute()" />
+  <div v-if="t" class="tv">
+    <header class="tv__top">
+      <img :src="submarca" alt="Counter Game House" class="tv__logo">
+      <h1 class="tv__title">{{ t.settings.name }}<template v-if="roundTitle"> · {{ roundTitle }}</template></h1>
+      <span v-if="round && t.status !== 'finished'" class="cg-chip cg-chip--y"><i class="cg-live" />Ao vivo</span>
+      <div class="tv__ctrl no-print">
+        <UButton icon="ic:round-fullscreen" variant="outline" size="sm" aria-label="Tela cheia (f)" @click="toggleFullscreen" />
+        <UButton :icon="isMuted ? 'ic:round-volume-off' : 'ic:round-volume-up'" variant="outline" size="sm" aria-label="Som (m)" @click="toggleMute()" />
       </div>
     </header>
 
-    <div class="flex-1 grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start">
-      <section class="telao-timer space-y-3">
-        <Timer :timer-id="timerId" :palette="palette" :show-delete="false" />
-        <div v-if="timeUp && t.settings.extraTurns" class="telao-extra">
-          Tempo! Mais {{ t.settings.extraTurns }} {{ t.settings.extraTurns === 1 ? 'turno' : 'turnos' }}.
+    <div class="tv__body">
+      <section class="tv__timer">
+        <p class="cg-kicker tv__kicker">{{ round?.stage === 'top' ? 'Top cut' : methodLabel }} · {{ minutes }} minutos</p>
+        <p class="tv__round">{{ round?.label ?? 'Inscrições abertas' }}</p>
+        <div class="tv__clock">
+          <Timer :timer-id="timerId" :palette="palette" :show-delete="false" />
         </div>
+        <p v-if="timeUp && t.settings.extraTurns" class="cg-sticker tv__extra">
+          Tempo! Mais {{ t.settings.extraTurns }} {{ t.settings.extraTurns === 1 ? 'turno' : 'turnos' }}
+        </p>
       </section>
 
-      <section v-if="round" class="telao-pods" :style="{ '--cols': columns }">
-        <div v-for="pod in round.pods" :key="pod.table" class="telao-pod" :class="{ 'telao-pod--done': pod.result && !pod.bye }">
-          <div class="telao-pod__title">{{ pod.bye ? 'Bye' : `Mesa ${pod.table}` }}</div>
-          <ol>
-            <li v-for="(id, seat) in pod.playerIds" :key="id" :class="{ 'font-bold': isWinner(pod, id) }">
-              <span v-if="!pod.bye" class="opacity-60">{{ seat + 1 }}º</span> {{ playerName(t, id) }}
-              <UIcon v-if="isWinner(pod, id)" name="ic:round-emoji-events" class="align-middle" />
+      <section v-if="round" class="tv__pods" :style="{ '--cols': columns }">
+        <article v-for="pod in round.pods" :key="pod.table" class="cg-block tvpod" :class="{ 'tvpod--done': pod.result && !pod.bye }">
+          <header class="cg-block__head tvpod__head">
+            <span class="cg-h3">{{ pod.bye ? 'Bye' : `Mesa ${pod.table}` }}</span>
+            <span v-if="pod.bye" class="cg-chip cg-chip--dark">Folga</span>
+            <span v-else-if="pod.result?.kind === 'draw'" class="cg-chip cg-chip--y">Empate</span>
+            <span v-else-if="pod.result" class="cg-chip cg-chip--ok">Fim</span>
+            <span v-else class="cg-chip cg-chip--line">Em jogo</span>
+          </header>
+          <ol class="tvpod__rows">
+            <li v-for="(id, seat) in pod.playerIds" :key="id" class="tvpod__row" :class="{ 'tvpod__row--win': isWinner(pod, id) }">
+              <span v-if="!pod.bye" class="tvpod__seat">{{ seat + 1 }}</span>
+              <PlayerName :player="playerById(id)" size="tv">
+                <template v-if="isWinner(pod, id)" #end>
+                  <span class="tvpod__trophy"><UIcon name="ic:round-emoji-events" /></span>
+                </template>
+              </PlayerName>
             </li>
           </ol>
-        </div>
-        <div v-if="round.advancedIds?.length" class="telao-pod">
-          <div class="telao-pod__title">Aguardando na final</div>
-          <ol>
-            <li v-for="id in round.advancedIds" :key="id">{{ playerName(t, id) }}</li>
+        </article>
+        <article v-if="round.advancedIds?.length" class="cg-block tvpod">
+          <header class="cg-block__head tvpod__head"><span class="cg-h3">Aguardando na final</span></header>
+          <ol class="tvpod__rows">
+            <li v-for="id in round.advancedIds" :key="id" class="tvpod__row">
+              <PlayerName :player="playerById(id)" size="tv" />
+            </li>
           </ol>
-        </div>
+        </article>
       </section>
 
-      <section v-else class="telao-pods" :style="{ '--cols': 3 }">
-        <div v-for="p in t.players" :key="p.id" class="text-lg">{{ p.name }}</div>
+      <section v-else class="cg-block tv__players">
+        <header class="cg-block__head"><span class="cg-h3">Inscritos · {{ t.players.length }}</span></header>
+        <div class="tv__players-grid">
+          <PlayerName v-for="p in t.players" :key="p.id" :player="p" size="tv" />
+        </div>
       </section>
     </div>
 
-    <p class="no-print text-center text-xs opacity-40">
+    <TickerBar :items="ticker" :label="round?.label" class="tv__ticker" />
+    <p class="no-print tv__help">
       espaço: iniciar/pausar · ↑/↓: ±30s · f: tela cheia · m: som — o controle também pode ser feito na janela do organizador
     </p>
   </div>
-  <div v-else class="p-10">Torneio não encontrado.</div>
+  <div v-else class="tv tv--empty"><p class="cg-h2">Torneio não encontrado</p></div>
 </template>
 
 <script setup lang="ts">
-import logo from '#layers/time-walk/app/assets/img/Counter_Just_Logo.png'
+import submarca from '~/assets/img/brand/submarca-escura.png'
+import { PAIRING_METHOD_OPTIONS } from '~/domain/settings'
 import { outcomeFor } from '~/domain/standings'
-import { currentRound, playerName } from '~/domain/tournament'
+import { currentRound } from '~/domain/tournament'
 import type { Pod } from '~/domain/types'
 
 definePageMeta({ display: true })
@@ -62,7 +81,19 @@ const route = useRoute()
 const { useTournament } = useTournaments()
 const t = useTournament(() => String(route.params.id))
 const round = computed(() => (t.value ? currentRound(t.value) : undefined))
-const columns = computed(() => Math.min(4, Math.max(1, Math.ceil((round.value?.pods.length ?? 1) / 4))))
+const columns = computed(() => {
+  const n = (round.value?.pods.length ?? 0) + (round.value?.advancedIds?.length ? 1 : 0)
+  return n <= 1 ? 1 : n <= 4 ? 2 : n <= 9 ? 3 : 4
+})
+const ticker = computed(() => (t.value ? tickerItems(t.value) : []))
+const playerById = (id: string) => t.value?.players.find(p => p.id === id)
+const minutes = computed(() => (round.value?.stage === 'top' ? t.value!.settings.topCutMinutes : t.value!.settings.roundMinutes))
+const methodLabel = computed(() => PAIRING_METHOD_OPTIONS.find(o => o.value === t.value!.settings.pairing.method)?.label ?? '')
+const roundTitle = computed(() => {
+  const r = round.value
+  if (!r) return ''
+  return r.stage === 'swiss' ? `${r.label} de ${t.value!.settings.swissRounds}` : r.label
+})
 
 const { timerId, palette } = useRoundTimer()
 const { isMuted, toggleMute } = useSound()
@@ -104,29 +135,45 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 </script>
 
 <style scoped>
-.telao-timer { container-type: inline-size; }
-.telao-timer :deep([data-slot="root"]) { max-width: none; width: 100%; }
-.telao-timer :deep(.timer-display) { font-size: 26cqw; text-align: center; }
-.telao-timer :deep(.timer-name-label) { font-size: clamp(1.5rem, 6cqw, 4rem); }
-.telao-pods {
-  display: grid;
-  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-  gap: 0.75rem;
-}
-.telao-pod {
-  border: 2px solid var(--ui-border);
-  border-radius: 0.75rem;
-  padding: 0.5rem 0.75rem;
-  font-size: clamp(0.9rem, 1.3vw, 1.4rem);
-  line-height: 1.35;
-  break-inside: avoid;
-}
-.telao-pod--done { opacity: 0.55; }
-.telao-extra {
-  text-align: center;
-  font-size: clamp(1.5rem, 3vw, 3rem);
-  font-weight: 700;
-  color: var(--ui-error);
-}
-.telao-pod__title { font-weight: 700; color: var(--ui-primary); }
+.tv { min-height: 100vh; display: flex; flex-direction: column; background: var(--dark) url('~/assets/img/brand/estampa-dark.svg'); background-size: 74px 81px; color: var(--branco); }
+.tv--empty { display: grid; place-items: center; }
+.tv__top { display: flex; align-items: center; gap: 22px; padding: 18px 36px; background: var(--dark); border-bottom: 3px solid #000; }
+.tv__logo { height: 44px; width: auto; }
+.tv__title { flex: 1; min-width: 0; margin: 0; font: 400 clamp(20px, 2vw, 34px)/1.05 var(--f-display); letter-spacing: .03em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv__ctrl { display: flex; gap: 8px; opacity: .25; transition: opacity .2s; }
+.tv__ctrl:hover { opacity: 1; }
+
+.tv__body { flex: 1; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 36px; padding: 28px 36px; align-items: start; }
+@media (max-width: 1100px) { .tv__body { grid-template-columns: minmax(0, 1fr); } }
+.tv__kicker { color: var(--amarelo); }
+.tv__round { margin: 8px 0 0; font: 400 clamp(40px, 4.4vw, 80px)/1 var(--f-display); text-transform: uppercase; }
+.tv__clock { container-type: inline-size; }
+.tv__clock :deep([data-slot="root"]) { width: 100%; max-width: none; background: transparent; border: 0; box-shadow: none; }
+.tv__clock :deep([data-slot="body"]) { padding: 0; }
+.tv__clock :deep(.timer-name-row) { display: none; }
+.tv__clock :deep(.timer-display) { font-family: var(--f-display); font-size: 36cqw; line-height: .95; color: var(--branco); text-shadow: none; text-align: left; margin: 10px 0 18px; letter-spacing: .01em; }
+.tv__clock :deep(.timer-adjustments) { display: none; }
+.tv__clock :deep(.flex) { justify-content: flex-start; opacity: .2; transition: opacity .2s; }
+.tv__clock :deep(.flex:hover) { opacity: 1; }
+.tv__extra { margin-top: 8px; font-size: clamp(22px, 2.4vw, 40px); padding: 12px 24px; }
+
+.tv__pods { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 18px; align-content: start; }
+.tvpod { border-radius: 24px; border-color: #000; box-shadow: 0 6px 0 #000; }
+.tvpod__head { padding: 10px 18px; }
+.tvpod__head .cg-h3 { font-size: clamp(16px, 1.4vw, 26px); }
+.tvpod__rows { list-style: none; margin: 0; padding: 0; }
+.tvpod__row { display: flex; align-items: stretch; border-bottom: 2px solid var(--lilas); }
+.tvpod__row:last-child { border-bottom: 0; }
+.tvpod__seat { width: 42px; flex: none; display: grid; place-items: center; background: var(--nevoa); border-right: 2px solid var(--lilas); color: var(--magia); font: 400 clamp(16px, 1.3vw, 24px)/1 var(--f-display); }
+.tvpod__row--win .tvpod__seat { background: var(--amarelo); color: var(--dark); }
+.tvpod--done .tvpod__row:not(.tvpod__row--win) { opacity: .5; }
+.tvpod__trophy { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--amarelo); border: 2px solid var(--dark); color: var(--dark); }
+.tvpod__trophy :deep(svg), .tvpod__trophy :deep(span) { width: 18px; height: 18px; }
+
+.tv__players { border-color: #000; }
+.tv__players-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.tv__players-grid > :deep(.pn) { border-bottom: 2px solid var(--lilas); }
+
+.tv__ticker { border-color: #000; }
+.tv__help { margin: 0; padding: 6px; text-align: center; font: 500 12px/1.2 var(--f-sans); color: var(--claro-2); opacity: .5; }
 </style>

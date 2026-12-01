@@ -109,6 +109,8 @@ export interface Tournament {
   topCutSeeds?: string[]
   championId?: string
   eventLinkEventId?: string
+  /** Foco das artes ajustado à mão (chave = nome da carta normalizado), levado junto no backup. */
+  artFocus?: Record<string, { fx: number; fy: number }>
 }
 
 export interface Standing {

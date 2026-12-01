@@ -1,85 +1,78 @@
 <template>
-  <UCard :class="['pod-card w-full max-w-none', { 'pod-card--done': pod.result }]" :ui="{ root: 'max-w-none mx-0' }">
-    <template #header>
-      <div class="flex items-center justify-between gap-2">
-        <span class="text-lg font-bold">{{ pod.bye ? 'Bye' : `Mesa ${pod.table}` }}</span>
-        <UBadge v-if="pod.bye" color="info" variant="subtle" icon="ic:round-weekend" :label="`Folga · ${scoring.bye} pts`" />
-        <UBadge v-else-if="pod.result?.kind === 'win'" color="success" variant="subtle" icon="ic:round-emoji-events" label="Vitória" />
-        <UBadge v-else-if="pod.result?.kind === 'draw'" color="warning" variant="subtle" icon="ic:round-handshake" label="Empate" />
-        <UBadge v-else-if="pod.result?.kind === 'ranking'" color="success" variant="subtle" icon="ic:round-format-list-numbered" label="Colocação" />
-        <UBadge v-else color="neutral" variant="outline" label="Em jogo" />
-      </div>
-    </template>
+  <article class="cg-block cg-block--md pod" :class="{ 'pod--compact': compact }">
+    <header class="cg-block__head pod__head">
+      <span class="cg-h3">{{ pod.bye ? 'Bye' : `Mesa ${pod.table}` }}</span>
+      <span v-if="pod.bye" class="cg-chip cg-chip--dark">Folga · {{ scoring.bye }} pts</span>
+      <span v-else-if="pod.result?.kind === 'win'" class="cg-chip cg-chip--ok">Vitória</span>
+      <span v-else-if="pod.result?.kind === 'draw'" class="cg-chip cg-chip--y">Empate</span>
+      <span v-else-if="pod.result?.kind === 'ranking'" class="cg-chip cg-chip--ok">Colocação</span>
+      <span v-else class="cg-chip cg-chip--line">Em jogo</span>
+    </header>
 
-    <ol class="space-y-1">
-      <li
-        v-for="(id, seat) in pod.playerIds"
-        :key="id"
-        class="flex items-center gap-2 rounded px-2 py-1"
-        :class="rowClass(id)"
-      >
-        <span v-if="!pod.bye" class="w-6 shrink-0 text-sm opacity-70" title="Assento">{{ seat + 1 }}º</span>
-        <UCheckbox
-          v-if="editable && mode === 'draw'"
-          :model-value="drawSelection.includes(id)"
-          :aria-label="`Empate: ${name(id)}`"
-          @update:model-value="toggleDraw(id)"
-        />
-        <span class="flex-1 truncate">
-          {{ name(id) }}
-          <span v-if="seedOf(id)" class="text-xs opacity-60"> (seed {{ seedOf(id) }})</span>
-          <span v-if="commander(id)" class="block text-xs opacity-60 truncate">{{ commander(id) }}</span>
-        </span>
-
-        <!-- Colocação já lançada / em edição -->
-        <UBadge
-          v-if="placeLabel(id)"
-          size="sm"
-          :color="placeLabel(id) === '1º' ? 'success' : 'neutral'"
-          variant="subtle"
-          :label="`${placeLabel(id)} · ${placePoints(id)} pts`"
-        />
-
-        <template v-if="editable && !pod.bye">
-          <UButton
-            v-if="mode === 'idle' && resultKind === 'wdl'"
-            size="xs"
-            :variant="pod.result?.kind === 'win' && pod.result.winnerId === id ? 'solid' : 'ghost'"
-            icon="ic:round-emoji-events"
-            :aria-label="`Vitória de ${name(id)}`"
-            @click="emit('report', { kind: 'win', winnerId: id })"
-          />
-          <UButton
-            v-else-if="mode === 'ranking' && !rankingSelection.includes(id)"
-            size="xs"
-            variant="outline"
-            :label="`${rankingSelection.length + 1}º`"
-            :aria-label="`${rankingSelection.length + 1}º lugar: ${name(id)}`"
-            @click="pickPlace(id)"
-          />
-        </template>
+    <ol class="pod__rows">
+      <li v-for="(id, seat) in pod.playerIds" :key="id" class="pod__row" :class="rowClass(id)">
+        <span v-if="!pod.bye" class="pod__seat" title="Assento">{{ seat + 1 }}</span>
+        <PlayerName :player="player(id)" :size="compact ? 'sm' : 'md'">
+          <template v-if="seedOf(id)" #tags>
+            <span class="cg-tag cg-tag--mana">seed {{ seedOf(id) }}</span>
+          </template>
+          <template v-if="placeLabel(id) || (editable && !pod.bye) || isWinner(id)" #end>
+            <UCheckbox
+              v-if="editable && mode === 'draw'"
+              class="pod__check"
+              :model-value="drawSelection.includes(id)"
+              :aria-label="`Empate: ${name(id)}`"
+              @update:model-value="toggleDraw(id)"
+            />
+            <span v-if="placeLabel(id)" class="cg-chip pod__place" :class="placeLabel(id) === '1º' ? 'cg-chip--y' : 'cg-chip--dark'">
+              {{ placeLabel(id) }} · {{ placePoints(id) }} pts
+            </span>
+            <template v-if="editable && !pod.bye">
+              <button
+                v-if="mode === 'idle' && resultKind === 'wdl'"
+                type="button"
+                class="trophy"
+                :class="{ on: isWinner(id) }"
+                :aria-label="`Vitória de ${name(id)}`"
+                :title="`Vitória de ${name(id)}`"
+                @click="emit('report', { kind: 'win', winnerId: id })"
+              >
+                <UIcon name="ic:round-emoji-events" />
+              </button>
+              <button
+                v-else-if="mode === 'ranking' && !rankingSelection.includes(id)"
+                type="button"
+                class="trophy trophy--place"
+                :aria-label="`${rankingSelection.length + 1}º lugar: ${name(id)}`"
+                @click="pickPlace(id)"
+              >
+                {{ rankingSelection.length + 1 }}º
+              </button>
+            </template>
+            <span v-else-if="isWinner(id)" class="trophy on" aria-label="Vencedor"><UIcon name="ic:round-emoji-events" /></span>
+          </template>
+        </PlayerName>
       </li>
     </ol>
 
-    <template v-if="editable && !pod.bye" #footer>
-      <div class="flex flex-wrap gap-2 justify-end">
-        <template v-if="mode === 'draw'">
-          <UButton size="sm" variant="ghost" label="Cancelar" @click="() => { mode = 'idle' }" />
-          <UButton size="sm" color="warning" :disabled="drawSelection.length < 2" label="Confirmar empate" @click="confirmDraw" />
-        </template>
-        <template v-else-if="mode === 'ranking'">
-          <span class="me-auto self-center text-xs opacity-70">Clique do 1º ao último colocado</span>
-          <UButton size="sm" variant="ghost" label="Cancelar" @click="() => { mode = 'idle' }" />
-          <UButton v-if="rankingSelection.length" size="sm" variant="ghost" icon="ic:round-undo" label="Voltar" @click="() => { rankingSelection.pop() }" />
-        </template>
-        <template v-else>
-          <UButton v-if="resultKind === 'wdl'" size="sm" variant="outline" icon="ic:round-handshake" label="Empate" @click="startDraw" />
-          <UButton v-else size="sm" variant="outline" icon="ic:round-format-list-numbered" :label="pod.result ? 'Refazer colocação' : 'Lançar colocação'" @click="startRanking" />
-          <UButton v-if="pod.result" size="sm" variant="ghost" icon="ic:round-clear" label="Limpar" @click="emit('report', undefined)" />
-        </template>
-      </div>
-    </template>
-  </UCard>
+    <footer v-if="editable && !pod.bye" class="pod__foot">
+      <template v-if="mode === 'draw'">
+        <UButton size="sm" variant="ghost" label="Cancelar" @click="() => { mode = 'idle' }" />
+        <UButton size="sm" :disabled="drawSelection.length < 2" label="Confirmar empate" @click="confirmDraw" />
+      </template>
+      <template v-else-if="mode === 'ranking'">
+        <span class="me-auto self-center cg-muted">Clique do 1º ao último colocado</span>
+        <UButton size="sm" variant="ghost" label="Cancelar" @click="() => { mode = 'idle' }" />
+        <UButton v-if="rankingSelection.length" size="sm" variant="outline" icon="ic:round-undo" label="Voltar" @click="() => { rankingSelection.pop() }" />
+      </template>
+      <template v-else>
+        <span v-if="resultKind === 'wdl' && !pod.result" class="me-auto self-center cg-muted">Troféu = vencedor</span>
+        <UButton v-if="resultKind === 'wdl'" size="sm" variant="outline" icon="ic:round-handshake" label="Empate" @click="startDraw" />
+        <UButton v-else size="sm" variant="outline" icon="ic:round-format-list-numbered" :label="pod.result ? 'Refazer colocação' : 'Lançar colocação'" @click="startRanking" />
+        <UButton v-if="pod.result" size="sm" variant="outline" icon="ic:round-clear" label="Limpar" @click="emit('report', undefined)" />
+      </template>
+    </footer>
+  </article>
 </template>
 
 <script setup lang="ts">
@@ -92,6 +85,8 @@ const props = defineProps<{
   /** Como o resultado é lançado: vencedor/empate ou colocação. */
   resultKind?: 'wdl' | 'ranking'
   editable?: boolean
+  /** Versão menor (histórico). */
+  compact?: boolean
 }>()
 
 const emit = defineEmits<{ report: [result: PodResult | undefined] }>()
@@ -104,7 +99,6 @@ const scoring = computed(() => props.tournament.settings.scoring)
 
 const player = (id: string) => props.tournament.players.find(p => p.id === id)
 const name = (id: string) => player(id)?.name ?? '—'
-const commander = (id: string) => player(id)?.commander
 const seedOf = (id: string) => {
   const index = props.tournament.topCutSeeds?.indexOf(id) ?? -1
   return props.tournament.status !== 'swiss' && index >= 0 ? index + 1 : undefined
@@ -123,12 +117,16 @@ const placeLabel = (id: string) => {
 }
 const placePoints = (id: string) => scoring.value.placement[(currentPlace(id) ?? 1) - 1] ?? 0
 
+function isWinner(id: string) {
+  return !!props.pod.result && !props.pod.bye && outcomeFor(props.pod.result, id) === 'win'
+}
+
 function rowClass(id: string) {
   if (!props.pod.result || props.pod.bye || mode.value !== 'idle') return ''
   const outcome = outcomeFor(props.pod.result, id)
-  if (outcome === 'win') return 'bg-success/15 font-bold'
-  if (outcome === 'draw') return 'bg-warning/15'
-  return props.pod.result.kind === 'ranking' ? '' : 'opacity-60'
+  if (outcome === 'win') return 'pod__row--win'
+  if (outcome === 'draw') return 'pod__row--draw'
+  return props.pod.result.kind === 'ranking' ? '' : 'pod__row--lose'
 }
 
 function startDraw() {
@@ -163,3 +161,31 @@ function pickPlace(id: string) {
   }
 }
 </script>
+
+<style scoped>
+.pod { display: flex; flex-direction: column; }
+.pod__head { padding: 14px 20px; }
+.pod__rows { list-style: none; margin: 0; padding: 0; flex: 1; }
+.pod__row { display: flex; align-items: stretch; border-bottom: 2px solid var(--lilas); }
+.pod__row:last-child { border-bottom: 0; }
+.pod__seat { width: 48px; flex: none; display: grid; place-items: center; font: 400 22px/1 var(--f-display); color: var(--magia); background: var(--nevoa); border-right: 2px solid var(--lilas); }
+.pod__row--win .pod__seat { background: var(--amarelo); color: var(--dark); }
+.pod__row--draw .pod__seat { background: var(--lilas); color: var(--dark); }
+.pod__row--lose { opacity: .55; }
+.pod__place { box-shadow: 0 2px 0 var(--dark); }
+.pod__check { background: var(--branco); border-radius: 6px; padding: 4px; }
+.pod__foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; padding: 12px 18px; background: var(--nevoa); border-top: 2px solid var(--lilas); }
+.pod--compact .pod__head { padding: 10px 16px; }
+.pod--compact .pod__seat { width: 38px; font-size: 18px; }
+
+.trophy {
+  width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 50%;
+  border: 2px solid var(--dark); background: var(--branco); color: var(--dark); box-shadow: 0 3px 0 var(--dark);
+  font: 400 16px/1 var(--f-display); cursor: pointer; transition: transform .08s, box-shadow .08s;
+}
+.trophy :deep(svg), .trophy :deep(span) { width: 20px; height: 20px; }
+button.trophy:hover { transform: translateY(1px); box-shadow: 0 2px 0 var(--dark); }
+.trophy.on { background: var(--amarelo); }
+span.trophy { cursor: default; }
+.trophy--place { background: var(--dark); color: var(--amarelo); }
+</style>

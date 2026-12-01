@@ -1,42 +1,51 @@
 <template>
-  <UContainer class="py-8 space-y-8">
-    <div class="flex flex-wrap items-center justify-between gap-4">
-      <h1 class="text-3xl font-bold">Torneios</h1>
-      <div class="flex gap-2">
-        <label class="cursor-pointer">
-          <input type="file" accept="application/json,.json" class="hidden" @change="importFile">
-          <UButton as="span" variant="outline" icon="ic:round-restore" label="Restaurar backup" />
-        </label>
-        <UButton to="/novo" icon="ic:round-add" label="Novo torneio" />
+  <div class="cg-inner">
+    <section class="cg-hero">
+      <div class="cg-hero__main">
+        <div class="cg-hero__chips">
+          <span class="cg-chip cg-chip--y">Commander · cEDH ou casual</span>
+        </div>
+        <h1 class="cg-h1">Torneios</h1>
+        <p class="cg-lede cg-hero__lede">
+          Inscreva os jogadores com as listas, pareie as mesas e rode o timer do Time Walk no telão.
+        </p>
       </div>
+      <div class="cg-hero__acts">
+        <label class="restore">
+          <input type="file" accept="application/json,.json" class="sr-only" @change="importFile">
+          <UButton as="span" size="lg" variant="outline" icon="ic:round-restore" label="Restaurar backup" />
+        </label>
+        <UButton to="/novo" size="xl" icon="ic:round-add" label="Novo torneio" />
+      </div>
+    </section>
+
+    <div v-if="!tournaments.length" class="cg-block cg-block__body empty">
+      <p class="cg-h3">Nenhum torneio ainda</p>
+      <p class="cg-muted">Crie um novo para inscrever jogadores com suas listas, parear as mesas e rodar o timer do Time Walk.</p>
     </div>
 
-    <p v-if="!tournaments.length" class="opacity-70">
-      Nenhum torneio ainda. Crie um novo para inscrever jogadores com suas listas, parear as mesas e rodar o timer do Time Walk.
-    </p>
-
-    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      <NuxtLink v-for="t in tournaments" :key="t.id" :to="`/torneio/${t.id}`">
-        <UCard class="h-full transition hover:ring-2 hover:ring-primary" :ui="{ root: 'max-w-none mx-0' }">
-          <div class="space-y-1">
-            <div class="flex items-start justify-between gap-2">
-              <h2 class="text-lg font-bold">{{ t.settings.name }}</h2>
-              <UBadge :label="STATUS_LABEL[t.status]" variant="subtle" />
-            </div>
-            <p class="text-sm opacity-70">{{ formatDate(t.settings.date) }} · {{ t.players.length }} jogadores</p>
-            <p v-if="t.championId" class="text-sm">
-              <UIcon name="ic:round-emoji-events" class="align-middle text-warning" />
-              {{ t.players.find(p => p.id === t.championId)?.name }}
-            </p>
-          </div>
-        </UCard>
+    <div class="list">
+      <NuxtLink v-for="t in tournaments" :key="t.id" :to="`/torneio/${t.id}`" class="cg-block cg-block--md card">
+        <div class="card__head">
+          <span class="cg-chip" :class="t.status === 'finished' ? 'cg-chip--dark' : 'cg-chip--y'">{{ STATUS_LABEL[t.status] }}</span>
+          <span class="cg-muted cg-num">{{ formatDate(t.settings.date) }}</span>
+        </div>
+        <h2 class="cg-h2 card__name">{{ t.settings.name }}</h2>
+        <p class="cg-muted card__meta">
+          {{ t.players.length }} jogadores<template v-if="t.rounds.length"> · {{ t.rounds[t.rounds.length - 1]!.label }}</template>
+        </p>
+        <div v-if="t.championId" class="card__champ">
+          <PlayerName :player="t.players.find(p => p.id === t.championId)" size="sm">
+            <template #tags><UIcon name="ic:round-emoji-events" class="size-5 text-magia" aria-label="Campeão" /></template>
+          </PlayerName>
+        </div>
       </NuxtLink>
     </div>
 
-    <p class="text-xs opacity-60">
-      Os dados ficam salvos apenas neste navegador (localStorage). Use “Exportar backup” dentro do torneio para guardar ou levar para outro computador.
+    <p class="cg-on-casa-muted note">
+      Os dados ficam salvos apenas neste navegador (localStorage). Use “Exportar backup” nas regras do torneio para guardar ou levar para outro computador.
     </p>
-  </UContainer>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -55,3 +64,16 @@ async function importFile(event: Event) {
   }
 }
 </script>
+
+<style scoped>
+.restore { cursor: pointer; }
+.empty { display: flex; flex-direction: column; gap: 8px; }
+.list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 22px; }
+.card { display: flex; flex-direction: column; transition: transform .1s, box-shadow .1s; }
+.card:hover { transform: translateY(-2px); box-shadow: 0 9px 0 var(--dark); }
+.card__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 18px 22px 0; }
+.card__name { padding: 14px 22px 0; }
+.card__meta { padding: 8px 22px 18px; }
+.card__champ { display: flex; margin-top: auto; border-top: 2px solid var(--lilas); }
+.note { font: 500 13px/1.5 var(--f-sans); }
+</style>
