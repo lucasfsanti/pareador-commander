@@ -42,11 +42,8 @@ melhorias no Time Walk chegam aqui com `git submodule update --remote`.
 timer, dá nome a ele ("Rodada 2", "Final"...) e sincroniza o estado entre abas via
 `BroadcastChannel`.
 
-> **Patch recomendado no Time Walk:** hoje o botão “reiniciar” do Time Walk volta
-> sempre para 50 min. O arquivo [`docs/time-walk-configurable-duration.patch`](docs/time-walk-configurable-duration.patch)
-> adiciona duração por timer (`addTimer({ duration, name })`) de forma retrocompatível,
-> com testes. Com ele aplicado no repositório do Time Walk, o reset volta para a
-> duração da rodada (ex.: 80 min). Sem ele, tudo funciona, só o reset usa 50 min.
+O timer da rodada tem a duração configurada no torneio (`duration` do Time Walk), então o
+botão/atalho de reiniciar volta para o tempo da rodada (ex.: 80 min), ou do top cut.
 
 ## Desenvolvimento
 
@@ -101,6 +98,6 @@ app/
   components/    PodCard, StandingsTable, TournamentSettingsForm, PlayerImportModal, EventLinkExportModal
   pages/         torneios, novo torneio, inscrição, gestão do torneio, telão
 layers/time-walk/  Counter-Time-Walk (submódulo)
-docs/              estudo do EventLink e patch para o Time Walk
+docs/              estudo do EventLink
 tests/             vitest
 ```

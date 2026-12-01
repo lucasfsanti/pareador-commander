@@ -100,9 +100,8 @@ export function useRoundTimer() {
     const seconds = minutes * 60
     controls!.stopTimer()
     e.name = round.label
-    // `duration` é lida pelo reset do Time Walk quando o patch
-    // docs/time-walk-configurable-duration.patch estiver aplicado upstream.
-    ;(e as typeof e & { duration?: number }).duration = seconds
+    // O reset do Time Walk volta para `duration` (tempo da rodada).
+    e.duration = seconds
     e.currentTime = seconds
     e.isAlarming = false
     controls!.startTimer()
