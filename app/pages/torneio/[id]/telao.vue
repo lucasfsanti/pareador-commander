@@ -175,5 +175,19 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 .tv__players-grid > :deep(.pn) { border-bottom: 2px solid var(--lilas); }
 
 .tv__ticker { border-color: #000; }
+/*
+ * Janela do telão diminuída (ex.: num canto da tela do organizador): mostra só
+ * o timer — nome da rodada e contagem ocupando a janela inteira.
+ */
+@media (max-width: 860px), (max-height: 560px) {
+  .tv__top, .tv__pods, .tv__players, .tv__ticker, .tv__help, .tv__kicker { display: none; }
+  .tv__body { grid-template-columns: minmax(0, 1fr); place-items: center; align-content: center; padding: 3vmin; gap: 0; }
+  .tv__timer { width: 100%; text-align: center; }
+  .tv__round { margin: 0; font-size: min(9vw, 12vh); color: var(--amarelo); }
+  .tv__clock :deep(.timer-display) { font-size: min(31vw, 56vh); text-align: center; margin: .5vh 0 2vh; }
+  .tv__clock :deep(.flex) { justify-content: center; }
+  .tv__extra { font-size: min(5vw, 7vh); padding: 1vh 3vw; }
+}
+
 .tv__help { margin: 0; padding: 6px; text-align: center; font: 500 12px/1.2 var(--f-sans); color: var(--claro-2); opacity: .5; }
 </style>

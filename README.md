@@ -34,8 +34,9 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
   sem rosto, usa o recorte inteligente (`smartcrop`). O organizador pode **arrastar o foco** na
   inscrição; o ajuste vale para todas as telas e vai junto no backup. Dados e focos ficam em cache
   no navegador; sem internet, os nomes aparecem sem arte.
-- **Timer do Time Walk** na tela da rodada (picture-in-picture, sons, ajustes) e **telão**
-  (`/torneio/:id/telao`) sincronizado com a janela do organizador.
+- **Timer do Time Walk** na tela da rodada (sons, ajustes) e **telão** (`/torneio/:id/telao`)
+  sincronizado com a janela do organizador. Com a janela do telão diminuída (até 860 px de
+  largura ou 560 px de altura), ela mostra só o timer — útil num canto da tela do organizador.
 - Exporta backup (JSON), jogadores e classificação (CSV). Dados ficam no navegador (`localStorage`);
   torneios salvos com o nome antigo do projeto (Counter cEDH) são migrados automaticamente.
 
@@ -44,7 +45,7 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
 O Time Walk entra como **[Nuxt layer](https://nuxt.com/docs/getting-started/layers)**
 via submódulo git em `layers/time-walk` (o Nuxt registra automaticamente tudo em `layers/`).
 Assim o app usa diretamente o componente `<Timer>` e os composables
-`useTimerList`, `useTimer`, `usePiP` e `useSound`, sem copiar código —
+`useTimerList`, `useTimer` e `useSound`, sem copiar código —
 melhorias no Time Walk chegam aqui com `git submodule update --remote`.
 
 `app/composables/useRoundTimer.ts` é a ponte: carrega a duração da rodada no
