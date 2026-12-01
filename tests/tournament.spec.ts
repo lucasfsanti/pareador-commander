@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { seededRng } from '../app/domain/random'
+import { DEFAULT_SETTINGS } from '../app/domain/settings'
 import { computeStandings } from '../app/domain/standings'
 import { buildFirstTopRound, buildNextTopRound, effectiveTopCut } from '../app/domain/topcut'
 import {
@@ -95,7 +96,7 @@ describe('torneio completo', () => {
 
 describe('classificação', () => {
   it('pontua vitória/empate/derrota e desempata por OW%', () => {
-    const t = withPlayers(8, { points: { win: 5, draw: 1, loss: 0 } })
+    const t = withPlayers(8, { scoring: { ...DEFAULT_SETTINGS.scoring, win: 5, draw: 1, loss: 0 } })
     const ids = t.players.map(p => p.id)
     t.rounds.push({
       number: 1, stage: 'swiss', label: 'Rodada 1',

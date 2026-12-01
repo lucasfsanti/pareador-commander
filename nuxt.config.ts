@@ -68,7 +68,7 @@ export default defineNuxtConfig({
 
   app: {
     head: {
-      title: 'Counter cEDH',
+      title: 'Pareador Commander',
       htmlAttrs: { lang: 'pt-br' },
     },
   },

@@ -1,5 +1,5 @@
 import { shuffle } from './random'
-import type { Rng } from './types'
+import type { IncompletePods, Rng } from './types'
 
 /**
  * Tamanhos das mesas para `n` jogadores: o máximo possível de mesas de 4,
@@ -15,6 +15,19 @@ export function podSizes(n: number): number[] {
   return [...Array(fours).fill(4), ...Array(threes).fill(3)]
 }
 
+/**
+ * Plano de mesas conforme a regra para jogadores excedentes:
+ * - `threes`: mesas de 3 completam (ver `podSizes`);
+ * - `byes`: só mesas de 4 e o excedente (1 a 3 jogadores) recebe bye.
+ *   Com menos de 4 jogadores ativos, cai para uma mesa única.
+ */
+export function podPlan(n: number, mode: IncompletePods): { sizes: number[]; byes: number } {
+  if (mode === 'byes' && n >= 4) {
+    return { sizes: Array(Math.floor(n / 4)).fill(4), byes: n % 4 }
+  }
+  return { sizes: podSizes(n), byes: 0 }
+}
+
 /** Quantas vezes cada par de jogadores já dividiu mesa. */
 export type OpponentHistory = Map<string, Map<string, number>>
 
@@ -24,13 +37,13 @@ export function timesPaired(history: OpponentHistory, a: string, b: string): num
 
 const REPEAT_WEIGHT = 1000
 
-function podCost(pod: string[], history: OpponentHistory, points: Map<string, number>): number {
+function podCost(pod: string[], history: OpponentHistory, points: Map<string, number>, repeatWeight = REPEAT_WEIGHT): number {
   let cost = 0
   for (let i = 0; i < pod.length; i++) {
     for (let j = i + 1; j < pod.length; j++) {
       const a = pod[i]!
       const b = pod[j]!
-      cost += REPEAT_WEIGHT * timesPaired(history, a, b)
+      cost += repeatWeight * timesPaired(history, a, b)
       cost += Math.abs((points.get(a) ?? 0) - (points.get(b) ?? 0))
     }
   }
@@ -38,11 +51,15 @@ function podCost(pod: string[], history: OpponentHistory, points: Map<string, nu
 }
 
 export interface SwissPairingInput {
-  /** Jogadores ativos, já ordenados pela classificação atual (melhor primeiro). */
+  /** Jogadores a parear, já ordenados pela classificação atual (melhor primeiro). */
   rankedIds: string[]
   points: Map<string, number>
   history: OpponentHistory
   rng?: Rng
+  /** Tamanhos das mesas (padrão: `podSizes`). */
+  sizes?: number[]
+  /** Penalizar reencontros (padrão: sim). */
+  avoidRematches?: boolean
 }
 
 /**
@@ -51,8 +68,8 @@ export interface SwissPairingInput {
  * faz trocas entre mesas enquanto o custo total diminuir
  * (custo = reencontros × 1000 + diferença de pontos dentro da mesa).
  */
-export function pairSwiss({ rankedIds, points, history, rng = Math.random }: SwissPairingInput): string[][] {
-  const sizes = podSizes(rankedIds.length)
+export function pairSwiss({ rankedIds, points, history, rng = Math.random, sizes = podSizes(rankedIds.length), avoidRematches = true }: SwissPairingInput): string[][] {
+  const weight = avoidRematches ? REPEAT_WEIGHT : 0
   const pods: string[][] = []
   let cursor = 0
   for (const size of sizes) {
@@ -60,7 +77,7 @@ export function pairSwiss({ rankedIds, points, history, rng = Math.random }: Swi
     cursor += size
   }
 
-  const costs = pods.map(p => podCost(p, history, points))
+  const costs = pods.map(p => podCost(p, history, points, weight))
   const maxPasses = 50
   for (let pass = 0; pass < maxPasses; pass++) {
     let improved = false
@@ -77,8 +94,8 @@ export function pairSwiss({ rankedIds, points, history, rng = Math.random }: Swi
             const b = podB[y]!
             podA[x] = b
             podB[y] = a
-            const newA = podCost(podA, history, points)
-            const newB = podCost(podB, history, points)
+            const newA = podCost(podA, history, points, weight)
+            const newB = podCost(podB, history, points, weight)
             if (newA + newB < costs[i]! + costs[j]!) {
               costs[i] = newA
               costs[j] = newB
@@ -101,6 +118,19 @@ export function pairSwiss({ rankedIds, points, history, rng = Math.random }: Swi
     .map((pod, index) => ({ pod, index }))
     .sort((a, b) => (b.pod.length - a.pod.length) || (avg(b.pod) - avg(a.pod)) || (a.index - b.index))
     .map(p => p.pod)
+}
+
+/**
+ * Escolhe quem recebe bye: primeiro quem ainda não recebeu nenhum, depois
+ * os piores colocados (`rankedIds` vem do melhor para o pior).
+ */
+export function pickByes(rankedIds: string[], count: number, byesReceived: Map<string, number>): string[] {
+  if (count <= 0) return []
+  return rankedIds
+    .map((id, rank) => ({ id, rank, byes: byesReceived.get(id) ?? 0 }))
+    .sort((a, b) => (a.byes - b.byes) || (b.rank - a.rank))
+    .slice(0, count)
+    .map(p => p.id)
 }
 
 /**

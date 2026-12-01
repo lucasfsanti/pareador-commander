@@ -10,7 +10,7 @@ import type { Round, Tournament } from '~/domain/types'
  *   (projetor/TV) mostra a mesma contagem.
  */
 
-const CHANNEL_NAME = 'counter-cedh:round-timer'
+const CHANNEL_NAME = 'pareador-commander:round-timer'
 
 type Message =
   | { type: 'state'; currentTime: number; running: boolean; name: string; sentAt: number }
@@ -96,7 +96,8 @@ export function useRoundTimer() {
   /** Carrega a duração da rodada no timer e começa a contagem. */
   function startRound(t: Tournament, round: Round) {
     const e = entry()
-    const seconds = t.settings.roundMinutes * 60
+    const minutes = round.stage === 'top' ? t.settings.topCutMinutes : t.settings.roundMinutes
+    const seconds = minutes * 60
     controls!.stopTimer()
     e.name = round.label
     // `duration` é lida pelo reset do Time Walk quando o patch

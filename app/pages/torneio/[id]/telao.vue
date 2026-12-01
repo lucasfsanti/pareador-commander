@@ -13,16 +13,19 @@
     </header>
 
     <div class="flex-1 grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start">
-      <section class="telao-timer">
+      <section class="telao-timer space-y-3">
         <Timer :timer-id="timerId" :palette="palette" :show-delete="false" />
+        <div v-if="timeUp && t.settings.extraTurns" class="telao-extra">
+          Tempo! Mais {{ t.settings.extraTurns }} {{ t.settings.extraTurns === 1 ? 'turno' : 'turnos' }}.
+        </div>
       </section>
 
       <section v-if="round" class="telao-pods" :style="{ '--cols': columns }">
-        <div v-for="pod in round.pods" :key="pod.table" class="telao-pod" :class="{ 'telao-pod--done': pod.result }">
-          <div class="telao-pod__title">Mesa {{ pod.table }}</div>
+        <div v-for="pod in round.pods" :key="pod.table" class="telao-pod" :class="{ 'telao-pod--done': pod.result && !pod.bye }">
+          <div class="telao-pod__title">{{ pod.bye ? 'Bye' : `Mesa ${pod.table}` }}</div>
           <ol>
             <li v-for="(id, seat) in pod.playerIds" :key="id" :class="{ 'font-bold': isWinner(pod, id) }">
-              <span class="opacity-60">{{ seat + 1 }}º</span> {{ playerName(t, id) }}
+              <span v-if="!pod.bye" class="opacity-60">{{ seat + 1 }}º</span> {{ playerName(t, id) }}
               <UIcon v-if="isWinner(pod, id)" name="ic:round-emoji-events" class="align-middle" />
             </li>
           </ol>
@@ -64,6 +67,7 @@ const columns = computed(() => Math.min(4, Math.max(1, Math.ceil((round.value?.p
 const { timerId, palette } = useRoundTimer()
 const { isMuted, toggleMute } = useSound()
 const controls = useTimer(timerId.value)
+const timeUp = computed(() => useTimerList().timers.value.find(x => x.timerId === timerId.value)?.currentTime === 0)
 
 useHead({ title: () => `${t.value?.settings.name ?? 'Telão'} — ${round.value?.label ?? ''}` })
 
@@ -118,5 +122,11 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
   break-inside: avoid;
 }
 .telao-pod--done { opacity: 0.55; }
+.telao-extra {
+  text-align: center;
+  font-size: clamp(1.5rem, 3vw, 3rem);
+  font-weight: 700;
+  color: var(--ui-error);
+}
 .telao-pod__title { font-weight: 700; color: var(--ui-primary); }
 </style>

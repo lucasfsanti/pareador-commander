@@ -1,24 +1,15 @@
-import { assignSeats, pairSwiss } from './pods'
+import { assignSeats, pairSwiss, pickByes, podPlan } from './pods'
 import { newId, shuffle } from './random'
-import { computeStandings, opponentHistory, seatHistory } from './standings'
+import { normalizeSettings } from './settings'
+import { byeHistory, computeStandings, opponentHistory, seatHistory } from './standings'
 import { buildFirstTopRound, buildNextTopRound, effectiveTopCut, podAdvancer } from './topcut'
-import type { Player, PlayerSource, PodResult, Rng, Round, Tournament, TournamentSettings } from './types'
-
-export const DEFAULT_SETTINGS: TournamentSettings = {
-  name: 'Torneio cEDH',
-  date: new Date().toISOString().slice(0, 10),
-  roundMinutes: 80,
-  swissRounds: 4,
-  topCut: 4,
-  points: { win: 5, draw: 1, loss: 0 },
-  opponentWinFloor: 0.25,
-}
+import type { Player, PlayerSource, Pod, PodResult, Rng, Round, Tournament, TournamentSettings } from './types'
 
 export function createTournament(settings: Partial<TournamentSettings> = {}): Tournament {
   return {
     id: newId(),
     createdAt: new Date().toISOString(),
-    settings: { ...DEFAULT_SETTINGS, ...settings, points: { ...DEFAULT_SETTINGS.points, ...settings.points } },
+    settings: normalizeSettings(settings),
     players: [],
     rounds: [],
     status: 'registration',
@@ -29,6 +20,7 @@ export interface NewPlayer {
   name: string
   email?: string
   commander?: string
+  decklist?: string
   externalId?: string
   source?: PlayerSource
 }
@@ -57,6 +49,7 @@ export function addPlayer(t: Tournament, p: NewPlayer, rng: Rng = Math.random): 
     name: p.name.trim(),
     email: p.email?.trim() || undefined,
     commander: p.commander?.trim() || undefined,
+    decklist: p.decklist?.trim() || undefined,
     externalId: p.externalId,
     source: p.source ?? 'manual',
     seed: rng(),
@@ -128,21 +121,31 @@ export function advance(t: Tournament, rng: Rng = Math.random): Round | null {
       throw new Error(step.reason)
 
     case 'swiss': {
+      const { pairing } = t.settings
       const standings = computeStandings(t).filter(s => !s.dropped)
-      const points = new Map(standings.map(s => [s.player.id, s.points]))
-      const seats = seatHistory(t)
-      const pods = pairSwiss({
-        rankedIds: step.number === 1 ? shuffle(standings.map(s => s.player.id), rng) : standings.map(s => s.player.id),
+      const randomOrder = pairing.method === 'random' || step.number === 1
+      let ranked = standings.map(s => s.player.id)
+      if (randomOrder) ranked = shuffle(ranked, rng)
+
+      const plan = podPlan(ranked.length, pairing.incompletePods)
+      const byeIds = pickByes(ranked, plan.byes, byeHistory(t))
+      const points = randomOrder ? new Map<string, number>() : new Map(standings.map(s => [s.player.id, s.points]))
+      const groups = pairSwiss({
+        rankedIds: ranked.filter(id => !byeIds.includes(id)),
         points,
         history: opponentHistory(t),
         rng,
+        sizes: plan.sizes,
+        avoidRematches: pairing.avoidRematches,
       })
-      const round: Round = {
-        number: step.number,
-        stage: 'swiss',
-        label: `Rodada ${step.number}`,
-        pods: pods.map((ids, i) => ({ table: i + 1, playerIds: assignSeats(ids, seats, rng) })),
-      }
+      const seats = seatHistory(t)
+      const pods: Pod[] = groups.map((ids, i) => ({
+        table: i + 1,
+        playerIds: pairing.seating === 'balanced' ? assignSeats(ids, seats, rng) : shuffle(ids, rng),
+      }))
+      byeIds.forEach((id, i) => pods.push({ table: groups.length + i + 1, playerIds: [id], bye: true, result: { kind: 'bye' } }))
+
+      const round: Round = { number: step.number, stage: 'swiss', label: `Rodada ${step.number}`, pods }
       t.rounds.push(round)
       t.status = 'swiss'
       return round
@@ -168,7 +171,7 @@ export function advance(t: Tournament, rng: Rng = Math.random): Round | null {
     case 'finish': {
       const last = currentRound(t)
       if (t.status === 'top' && last?.pods[0]?.result) {
-        t.championId = podAdvancer(last.pods[0].result, t.topCutSeeds ?? [])
+        t.championId = podAdvancer(last.pods[0].result, t.topCutSeeds ?? [], last.pods[0].playerIds)
       }
       else {
         t.championId = computeStandings(t).find(s => !s.dropped)?.player.id
@@ -185,19 +188,34 @@ export function reportResult(t: Tournament, roundNumber: number, table: number, 
   if (round !== currentRound(t) || t.status === 'finished') throw new Error('Só é possível alterar resultados da rodada atual.')
   const pod = round.pods.find(p => p.table === table)
   if (!pod) throw new Error(`Mesa ${table} não existe.`)
+  if (pod.bye) throw new Error('Mesas de bye não recebem resultado.')
   if (result) {
-    const ids = result.kind === 'win' ? [result.winnerId] : result.drawIds
+    const expected = resultKindFor(t, round)
+    if (expected === 'ranking' && result.kind !== 'ranking') throw new Error('Este torneio pontua por colocação: informe a ordem da mesa.')
+    if (expected !== 'ranking' && (result.kind === 'ranking' || result.kind === 'bye')) throw new Error('Informe vencedor ou empate.')
+    const ids = result.kind === 'win' ? [result.winnerId] : result.kind === 'draw' ? result.drawIds : result.kind === 'ranking' ? result.order : []
     if (ids.length === 0 || ids.some(id => !pod.playerIds.includes(id))) throw new Error('Resultado com jogador fora da mesa.')
     if (result.kind === 'draw' && result.drawIds.length < 2) throw new Error('Um empate precisa de pelo menos 2 jogadores.')
+    if (result.kind === 'ranking' && new Set(result.order).size !== pod.playerIds.length) throw new Error('A colocação precisa incluir todos os jogadores da mesa, uma vez cada.')
   }
   pod.result = result
+}
+
+/** Como os resultados desta rodada são lançados: colocação (suíço por colocação) ou vencedor/empate. */
+export function resultKindFor(t: Tournament, round: Round): 'ranking' | 'wdl' {
+  return round.stage === 'swiss' && t.settings.scoring.type === 'placement' ? 'ranking' : 'wdl'
+}
+
+/** Já há algum resultado lançado (fora byes automáticos)? */
+export function hasReportedResults(round: Round): boolean {
+  return round.pods.some(p => p.result && !p.bye)
 }
 
 /** Desfaz o pareamento da rodada atual (somente se nenhum resultado foi lançado). */
 export function undoCurrentRound(t: Tournament) {
   const round = currentRound(t)
   if (!round) return
-  if (round.pods.some(p => p.result)) throw new Error('Apague os resultados antes de desfazer o pareamento.')
+  if (hasReportedResults(round)) throw new Error('Apague os resultados antes de desfazer o pareamento.')
   t.rounds.pop()
   if (round.stage === 'top' && !t.rounds.some(r => r.stage === 'top')) {
     t.status = 'swiss'

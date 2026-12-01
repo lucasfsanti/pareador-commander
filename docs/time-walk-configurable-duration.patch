@@ -7,7 +7,7 @@ MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
 
-Permite que apps que usam o Time Walk como layer (ex.: Counter cEDH)
+Permite que apps que usam o Time Walk como layer (ex.: Pareador Commander)
 definam a duração da rodada: addTimer({ duration, name }) e o reset
 volta para a duração do próprio timer em vez dos 50 min fixos.
 Compatível com o comportamento atual (padrão continua 50 min).

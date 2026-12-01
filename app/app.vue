@@ -1,9 +1,9 @@
 <template>
   <UApp>
-    <UHeader v-if="!isDisplay" to="/" title="Counter cEDH">
+    <UHeader v-if="!isDisplay" to="/" title="Pareador Commander">
       <template #title>
         <img :src="logo" alt="Counter Game House" class="h-12 w-auto">
-        <span class="text-xl font-bold">cEDH</span>
+        <span class="text-xl font-bold">Pareador Commander</span>
       </template>
       <template #right>
         <UColorModeButton color="primary" variant="solid" />
@@ -16,7 +16,7 @@
 
     <UFooter v-if="!isDisplay">
       <div class="text-xs text-neutral-400">
-        Counter cEDH v{{ config.public.version }} · timer por
+        Pareador Commander v{{ config.public.version }} · timer por
         <a class="font-semibold hover:text-white" href="https://github.com/lucasfsanti/Counter-Time-Walk" target="_blank" rel="noopener">Time Walk</a>
       </div>
     </UFooter>

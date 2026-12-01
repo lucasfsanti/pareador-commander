@@ -1,35 +1,152 @@
 <template>
-  <div class="grid gap-4 sm:grid-cols-2">
-    <UFormField label="Nome do torneio" class="sm:col-span-2">
-      <UInput v-model="settings.name" class="w-full" />
-    </UFormField>
-    <UFormField label="Data">
-      <UInput v-model="settings.date" type="date" class="w-full" />
-    </UFormField>
-    <UFormField label="Duração da rodada (min)" help="Usada no timer do Time Walk">
-      <UInputNumber v-model="settings.roundMinutes" :min="10" :max="180" :step="5" class="w-full" />
-    </UFormField>
-    <UFormField label="Rodadas suíças" :help="playerCount ? `Sugestão para ${playerCount} jogadores: ${suggested}` : undefined">
-      <UInputNumber v-model="settings.swissRounds" :min="1" :max="15" class="w-full" />
-    </UFormField>
-    <UFormField label="Top cut">
-      <USelect v-model="settings.topCut" :items="TOP_CUT_OPTIONS" class="w-full" />
-    </UFormField>
-    <UFormField label="Pontos por vitória">
-      <UInputNumber v-model="settings.points.win" :min="1" class="w-full" />
-    </UFormField>
-    <UFormField label="Pontos por empate">
-      <UInputNumber v-model="settings.points.draw" :min="0" class="w-full" />
-    </UFormField>
+  <div class="space-y-8">
+    <!-- Geral -->
+    <section class="space-y-4">
+      <h3 class="section-title">Evento</h3>
+      <div class="grid gap-4 sm:grid-cols-[2fr_1fr]">
+        <UFormField label="Nome do torneio" required>
+          <UInput v-model="settings.name" class="w-full" />
+        </UFormField>
+        <UFormField label="Data">
+          <UInput v-model="settings.date" type="date" class="w-full" />
+        </UFormField>
+      </div>
+    </section>
+
+    <!-- Rodadas e tempo -->
+    <section class="space-y-4">
+      <h3 class="section-title">Rodadas e tempo</h3>
+      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <UFormField label="Rodadas" :help="playerCount ? `Sugestão para ${playerCount} jogadores: ${suggested}` : undefined">
+          <UInputNumber v-model="settings.swissRounds" :min="1" :max="15" class="w-full" />
+        </UFormField>
+        <UFormField label="Tempo da rodada (min)">
+          <UInputNumber v-model="settings.roundMinutes" :min="10" :max="240" :step="5" class="w-full" />
+        </UFormField>
+        <UFormField v-if="settings.topCut" label="Tempo do top cut (min)">
+          <UInputNumber v-model="settings.topCutMinutes" :min="10" :max="240" :step="5" class="w-full" />
+        </UFormField>
+        <UFormField label="Turnos extras após o tempo" help="0 = nenhum; aparece no telão quando o tempo acaba">
+          <UInputNumber v-model="settings.extraTurns" :min="0" :max="10" class="w-full" />
+        </UFormField>
+      </div>
+    </section>
+
+    <!-- Pareamento -->
+    <section class="space-y-4">
+      <h3 class="section-title">Pareamento</h3>
+      <UFormField label="Tipo de pareamento">
+        <URadioGroup v-model="settings.pairing.method" :items="PAIRING_METHOD_OPTIONS" variant="card" orientation="horizontal" class="w-full" :ui="radioUi" />
+      </UFormField>
+      <UFormField label="Quando sobram jogadores (total não múltiplo de 4)">
+        <URadioGroup v-model="settings.pairing.incompletePods" :items="INCOMPLETE_POD_OPTIONS" variant="card" orientation="horizontal" class="w-full" :ui="radioUi" />
+      </UFormField>
+      <UFormField label="Ordem de assento">
+        <URadioGroup v-model="settings.pairing.seating" :items="SEATING_OPTIONS" variant="card" orientation="horizontal" class="w-full" :ui="radioUi" />
+      </UFormField>
+      <USwitch v-model="settings.pairing.avoidRematches" label="Evitar reencontros" description="Minimiza jogadores que já dividiram mesa no torneio." />
+    </section>
+
+    <!-- Pontuação -->
+    <section class="space-y-4">
+      <h3 class="section-title">Pontuação</h3>
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-sm opacity-80">Modelos:</span>
+        <UButton
+          v-for="preset in availablePresets"
+          :key="preset.label"
+          size="xs"
+          variant="outline"
+          :label="preset.label"
+          @click="applyPreset(preset.scoring)"
+        />
+      </div>
+      <UFormField label="Tipo de pontuação" :help="lockScoringType ? 'Não pode mudar depois que há resultados lançados.' : undefined">
+        <URadioGroup
+          v-model="settings.scoring.type"
+          :items="SCORING_TYPE_OPTIONS"
+          :disabled="lockScoringType"
+          variant="card"
+          orientation="horizontal"
+          class="w-full"
+          :ui="radioUi"
+        />
+      </UFormField>
+      <div v-if="settings.scoring.type === 'wdl'" class="grid gap-4 grid-cols-2 sm:grid-cols-4">
+        <UFormField label="Vitória"><UInputNumber v-model="settings.scoring.win" :min="1" class="w-full" /></UFormField>
+        <UFormField label="Empate"><UInputNumber v-model="settings.scoring.draw" :min="0" class="w-full" /></UFormField>
+        <UFormField label="Derrota"><UInputNumber v-model="settings.scoring.loss" :min="0" class="w-full" /></UFormField>
+        <UFormField v-if="settings.pairing.incompletePods === 'byes'" label="Bye"><UInputNumber v-model="settings.scoring.bye" :min="0" class="w-full" /></UFormField>
+      </div>
+      <div v-else class="grid gap-4 grid-cols-2 sm:grid-cols-5">
+        <UFormField v-for="(_, i) in 4" :key="i" :label="`${i + 1}º lugar`">
+          <UInputNumber v-model="settings.scoring.placement[i]" :min="0" class="w-full" />
+        </UFormField>
+        <UFormField v-if="settings.pairing.incompletePods === 'byes'" label="Bye"><UInputNumber v-model="settings.scoring.bye" :min="0" class="w-full" /></UFormField>
+      </div>
+      <p class="text-xs opacity-70">
+        <template v-if="settings.scoring.type === 'wdl'">
+          Empate: os jogadores ainda vivos no fim do tempo empatam; quem foi eliminado antes leva derrota.
+        </template>
+        <template v-else>
+          Na mesa, marque os jogadores na ordem de colocação (1º = último sobrevivente). Mesas de 3 usam os pontos de 1º a 3º.
+          No top cut, vale apenas quem vence a mesa.
+        </template>
+        Desempates: pontos → OW% → vitórias → sorteio.
+      </p>
+    </section>
+
+    <!-- Top cut -->
+    <section class="space-y-4">
+      <h3 class="section-title">Top cut</h3>
+      <USwitch
+        :model-value="settings.topCut > 0"
+        label="Com top cut"
+        description="Depois das rodadas, os melhores colocados disputam semifinais e/ou final."
+        @update:model-value="toggleTopCut"
+      />
+      <UFormField v-if="settings.topCut" label="Formato">
+        <USelect v-model="settings.topCut" :items="TOP_CUT_OPTIONS.filter(o => o.value)" class="w-full sm:w-96" />
+      </UFormField>
+    </section>
   </div>
 </template>
 
 <script setup lang="ts">
 import { suggestedSwissRounds } from '~/domain/pods'
-import { TOP_CUT_OPTIONS } from '~/domain/topcut'
-import type { TournamentSettings } from '~/domain/types'
+import {
+  INCOMPLETE_POD_OPTIONS, PAIRING_METHOD_OPTIONS, SCORING_PRESETS, SCORING_TYPE_OPTIONS, SEATING_OPTIONS, TOP_CUT_OPTIONS,
+} from '~/domain/settings'
+import type { ScoringConfig, TopCutSize, TournamentSettings } from '~/domain/types'
 
-const props = defineProps<{ playerCount?: number }>()
+const props = defineProps<{ playerCount?: number; lockScoringType?: boolean }>()
 const settings = defineModel<TournamentSettings>({ required: true })
 const suggested = computed(() => suggestedSwissRounds(props.playerCount ?? 0))
+const radioUi = { fieldset: 'grid gap-2 sm:grid-cols-2 w-full', item: 'w-full' }
+
+const availablePresets = computed(() =>
+  props.lockScoringType ? SCORING_PRESETS.filter(p => p.scoring.type === settings.value.scoring.type) : SCORING_PRESETS,
+)
+
+function applyPreset(preset: Partial<ScoringConfig>) {
+  settings.value.scoring = { ...settings.value.scoring, ...preset, placement: [...(preset.placement ?? settings.value.scoring.placement)] }
+}
+
+let lastTopCut: TopCutSize = settings.value.topCut || 4
+function toggleTopCut(on: boolean) {
+  if (on) settings.value.topCut = lastTopCut
+  else {
+    lastTopCut = settings.value.topCut || lastTopCut
+    settings.value.topCut = 0
+  }
+}
 </script>
+
+<style scoped>
+.section-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  border-bottom: 1px solid var(--ui-border);
+  padding-bottom: 0.25rem;
+}
+</style>

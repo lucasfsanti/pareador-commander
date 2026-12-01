@@ -23,7 +23,7 @@
               variant="subtle"
               icon="ic:round-science"
               title="Experimental"
-              description="O EventLink não tem API pública. Este script usa a sua sessão de organizador no navegador para ler os inscritos pela API interna do EventLink e pode parar de funcionar se a Wizards mudar o sistema. Nada é enviado para servidores do Counter cEDH."
+              description="O EventLink não tem API pública. Este script usa a sua sessão de organizador no navegador para ler os inscritos pela API interna do EventLink e pode parar de funcionar se a Wizards mudar o sistema. Nada é enviado para servidores do Pareador Commander."
             />
             <ol class="list-decimal ps-5 space-y-2">
               <li>Abra o evento no <a class="underline" href="https://eventlink.wizards.com" target="_blank" rel="noopener">EventLink</a>, logado como organizador.</li>

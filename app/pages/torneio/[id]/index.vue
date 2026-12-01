@@ -6,11 +6,12 @@
         <h1 class="text-3xl font-bold">{{ t.settings.name }}</h1>
         <p class="opacity-70">
           {{ formatDate(t.settings.date) }} · {{ activeCount }} jogadores ativos · {{ t.settings.swissRounds }} rodadas de
-          {{ t.settings.roundMinutes }} min · {{ topCutLabel }}
+          {{ t.settings.roundMinutes }} min · {{ rulesSummary }}
         </p>
       </div>
       <div class="flex flex-wrap gap-2">
         <UBadge size="lg" variant="subtle" :label="STATUS_LABEL[t.status]" />
+        <UButton :to="`/torneio/${t.id}/inscricao`" icon="ic:round-how-to-reg" variant="outline" label="Inscrição" />
         <UButton icon="ic:round-tv" variant="outline" label="Abrir telão" @click="openDisplay" />
         <UTooltip :text="step.kind === 'blocked' ? step.reason : ''" :disabled="step.kind !== 'blocked'">
           <UButton
@@ -46,7 +47,7 @@
             <div class="flex flex-wrap justify-center gap-2">
               <UButton
                 icon="ic:round-timer"
-                :label="`Iniciar ${round.label} (${t.settings.roundMinutes} min)`"
+                :label="`Iniciar ${round.label} (${roundMinutes} min)`"
                 :disabled="t.status === 'finished'"
                 @click="startRound(t, round)"
               />
@@ -66,10 +67,10 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h2 class="text-xl font-bold">
                 {{ round.label }}
-                <span class="text-sm font-normal opacity-70">— {{ reported }}/{{ round.pods.length }} mesas com resultado</span>
+                <span class="text-sm font-normal opacity-70">— {{ reported }}/{{ playablePods }} mesas com resultado</span>
               </h2>
               <UButton
-                v-if="!round.pods.some(p => p.result)"
+                v-if="!hasReportedResults(round)"
                 size="sm"
                 variant="ghost"
                 icon="ic:round-undo"
@@ -86,6 +87,7 @@
                 :key="pod.table"
                 :tournament="t"
                 :pod="pod"
+                :result-kind="resultKindFor(t, round)"
                 :editable="t.status !== 'finished'"
                 @report="result => guard(() => reportResult(t!, round!.number, pod.table, result))"
               />
@@ -97,27 +99,17 @@
       <!-- Jogadores -->
       <template #players>
         <div class="space-y-4 pt-4">
-          <form v-if="canRegister" class="flex flex-wrap items-end gap-2" @submit.prevent="addOne">
-            <UFormField label="Nome">
-              <UInput v-model="newPlayer.name" required placeholder="Nome do jogador" />
-            </UFormField>
-            <UFormField label="E-mail">
-              <UInput v-model="newPlayer.email" type="email" placeholder="opcional" />
-            </UFormField>
-            <UFormField label="Comandante">
-              <UInput v-model="newPlayer.commander" placeholder="opcional" />
-            </UFormField>
-            <UButton type="submit" icon="ic:round-person-add" label="Inscrever" />
-            <PlayerImportModal @import="importPlayers" />
-          </form>
-          <div class="flex flex-wrap gap-2">
-            <UButton size="sm" variant="ghost" icon="ic:round-download" label="Exportar lista (CSV)" :disabled="!t.players.length" @click="exportPlayers" />
+          <div class="flex flex-wrap items-center gap-2">
+            <UButton :to="`/torneio/${t.id}/inscricao`" icon="ic:round-person-add" label="Inscrever jogadores (nome, e-mail e lista)" />
+            <PlayerImportModal v-if="canRegister" @import="importPlayers" />
+            <EventLinkExportModal :players="activePlayers(t)" :file-base="fileBase" />
+            <UButton variant="ghost" icon="ic:round-download" label="Exportar lista (CSV)" :disabled="!t.players.length" @click="exportPlayers" />
           </div>
 
           <div class="overflow-x-auto">
             <table class="players w-full text-sm">
               <thead>
-                <tr><th>#</th><th class="text-left">Nome</th><th class="text-left">E-mail</th><th class="text-left">Comandante</th><th>Origem</th><th /></tr>
+                <tr><th>#</th><th class="text-left">Nome</th><th class="text-left">E-mail</th><th class="text-left">Comandante</th><th>Lista</th><th>Origem</th><th /></tr>
               </thead>
               <tbody>
                 <tr v-for="(p, i) in t.players" :key="p.id" :class="{ 'opacity-50': p.droppedAfterRound !== undefined }">
@@ -125,6 +117,10 @@
                   <td><UInput v-model="p.name" variant="ghost" size="sm" class="w-full" /></td>
                   <td><UInput v-model="p.email" variant="ghost" size="sm" type="email" class="w-full" placeholder="—" /></td>
                   <td><UInput v-model="p.commander" variant="ghost" size="sm" class="w-full" placeholder="—" /></td>
+                  <td class="text-center">
+                    <UIcon v-if="p.decklist" name="ic:round-check-circle" class="text-success" aria-label="Com lista" />
+                    <span v-else class="opacity-40">—</span>
+                  </td>
                   <td class="text-center"><UBadge size="sm" variant="outline" :label="SOURCE_LABEL[p.source]" /></td>
                   <td class="whitespace-nowrap text-right">
                     <template v-if="t.rounds.length">
@@ -159,6 +155,7 @@
             :cut-line="t.status === 'swiss' || t.status === 'registration' ? cutSize : undefined"
             :champion-id="t.championId"
             :floor="t.settings.opponentWinFloor"
+            :placement="t.settings.scoring.type === 'placement'"
           />
         </div>
       </template>
@@ -179,7 +176,7 @@
       <!-- Configurações -->
       <template #settings>
         <div class="max-w-2xl space-y-6 pt-4">
-          <TournamentSettingsForm v-model="t.settings" :player-count="activeCount" />
+          <TournamentSettingsForm v-model="t.settings" :player-count="activeCount" :lock-scoring-type="anyResults" />
           <div class="flex flex-wrap gap-2">
             <UButton variant="outline" icon="ic:round-save-alt" label="Exportar backup (JSON)" @click="exportBackup" />
             <UButton variant="outline" icon="ic:round-table-view" label="Exportar classificação (CSV)" @click="exportStandings" />
@@ -199,10 +196,11 @@
 
 <script setup lang="ts">
 import { computeStandings } from '~/domain/standings'
-import { effectiveTopCut, TOP_CUT_OPTIONS } from '~/domain/topcut'
+import { PAIRING_METHOD_OPTIONS, SCORING_TYPE_OPTIONS, TOP_CUT_OPTIONS } from '~/domain/settings'
+import { effectiveTopCut } from '~/domain/topcut'
 import {
-  activePlayers, addPlayer, advance, currentRound, dropPlayer, nextStep, playerName, removePlayer, reopen,
-  reportResult, undoCurrentRound, undropPlayer, type NewPlayer,
+  activePlayers, addPlayer, advance, currentRound, dropPlayer, hasReportedResults, nextStep, playerName, removePlayer, reopen,
+  reportResult, resultKindFor, undoCurrentRound, undropPlayer, type NewPlayer,
 } from '~/domain/tournament'
 import type { PlayerSource } from '~/domain/types'
 
@@ -228,14 +226,26 @@ const tab = ref(t.value?.rounds.length ? 'round' : 'players')
 
 const round = computed(() => (t.value ? currentRound(t.value) : undefined))
 const pastRounds = computed(() => (t.value ? t.value.rounds.slice(0, -1).reverse() : []))
-const reported = computed(() => round.value?.pods.filter(p => p.result).length ?? 0)
+const reported = computed(() => round.value?.pods.filter(p => p.result && !p.bye).length ?? 0)
+const playablePods = computed(() => round.value?.pods.filter(p => !p.bye).length ?? 0)
+const anyResults = computed(() => t.value?.rounds.some(hasReportedResults) ?? false)
+const roundMinutes = computed(() => (round.value?.stage === 'top' ? t.value!.settings.topCutMinutes : t.value!.settings.roundMinutes))
 const activeCount = computed(() => (t.value ? activePlayers(t.value).length : 0))
 const standings = computed(() => (t.value ? computeStandings(t.value) : []))
 const step = computed(() => nextStep(t.value!))
 const champion = computed(() => t.value?.players.find(p => p.id === t.value?.championId))
 const canRegister = computed(() => t.value?.status === 'registration' || t.value?.status === 'swiss')
 const cutSize = computed(() => (t.value ? effectiveTopCut(t.value.settings.topCut, activeCount.value) || undefined : undefined))
-const topCutLabel = computed(() => TOP_CUT_OPTIONS.find(o => o.value === t.value?.settings.topCut)?.label ?? '')
+const rulesSummary = computed(() => {
+  const s = t.value!.settings
+  const method = PAIRING_METHOD_OPTIONS.find(o => o.value === s.pairing.method)?.label
+  const scoring = s.scoring.type === 'wdl'
+    ? `${s.scoring.win}/${s.scoring.draw}/${s.scoring.loss}`
+    : `${SCORING_TYPE_OPTIONS.find(o => o.value === 'placement')!.label.toLowerCase()} ${s.scoring.placement.slice(0, 4).join('/')}`
+  const leftovers = s.pairing.incompletePods === 'byes' ? 'byes' : 'mesas de 3'
+  const top = TOP_CUT_OPTIONS.find(o => o.value === s.topCut)?.label ?? ''
+  return `${method} · ${leftovers} · pontuação ${scoring} · ${top}`
+})
 
 const stepLabel = computed(() => {
   const s = step.value
@@ -263,17 +273,6 @@ function runNextStep() {
     else {
       toast.add({ title: 'Torneio encerrado', color: 'success' })
     }
-  })
-}
-
-const newPlayer = reactive<NewPlayer>({ name: '', email: '', commander: '' })
-function addOne() {
-  guard(() => {
-    const added = addPlayer(t.value!, { ...newPlayer, source: 'manual' })
-    if (!added) toast.add({ title: 'Jogador já inscrito', color: 'warning' })
-    newPlayer.name = ''
-    newPlayer.email = ''
-    newPlayer.commander = ''
   })
 }
 
@@ -310,9 +309,9 @@ function exportPlayers() {
 
 function exportStandings() {
   downloadFile(`${fileBase.value}-classificacao.csv`, toCsv([
-    ['posicao', 'nome', 'email', 'comandante', 'pontos', 'vitorias', 'empates', 'derrotas', 'ow%', 'drop'],
+    ['posicao', 'nome', 'email', 'comandante', 'pontos', 'vitorias', 'empates', 'derrotas', 'byes', 'ow%', 'drop'],
     ...standings.value.map(s => [
-      s.rank, s.player.name, s.player.email, s.player.commander, s.points, s.wins, s.draws, s.losses,
+      s.rank, s.player.name, s.player.email, s.player.commander, s.points, s.wins, s.draws, s.losses, s.byes,
       (s.opponentWinRate * 100).toFixed(2), s.dropped ? 'sim' : '',
     ]),
   ]), 'text/csv')

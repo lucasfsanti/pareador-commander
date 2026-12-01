@@ -3,8 +3,12 @@ export type PlayerSource = 'manual' | 'csv' | 'eventlink'
 export interface Player {
   id: string
   name: string
+  /** E-mail (de preferência o da Wizards Account, para exportar ao EventLink). */
   email?: string
+  /** Comandante(s), extraído(s) da lista ou digitado(s). */
   commander?: string
+  /** Lista do deck no formato do MTG Arena, como foi colada. */
+  decklist?: string
   /** Id do jogador na origem (ex.: personaId do EventLink), usado para evitar duplicatas. */
   externalId?: string
   source: PlayerSource
@@ -17,17 +21,22 @@ export interface Player {
 /**
  * Resultado de uma mesa de Commander multiplayer:
  * - win: um único vencedor, os demais perdem;
- * - draw: os jogadores listados empatam, os demais (eliminados antes) perdem.
+ * - draw: os jogadores listados empatam, os demais (eliminados antes) perdem;
+ * - ranking: ordem de colocação (1º primeiro), para pontuação por colocação;
+ * - bye: mesa de um jogador só (folga), pontuada com `scoring.bye`.
  */
 export type PodResult =
   | { kind: 'win'; winnerId: string }
   | { kind: 'draw'; drawIds: string[] }
+  | { kind: 'ranking'; order: string[] }
+  | { kind: 'bye' }
 
 export interface Pod {
   table: number
   /** Em ordem de assento: índice 0 joga primeiro. */
   playerIds: string[]
   result?: PodResult
+  bye?: boolean
 }
 
 export type RoundStage = 'swiss' | 'top'
@@ -42,10 +51,31 @@ export interface Round {
   startedAt?: string
 }
 
-export interface PointsConfig {
+/** suíço: agrupa por pontuação · aleatório: sorteia as mesas a cada rodada. */
+export type PairingMethod = 'swiss' | 'random'
+/** Quando o número de jogadores não é múltiplo de 4: mesas de 3 ou folgas (byes). */
+export type IncompletePods = 'threes' | 'byes'
+/** Ordem de assento: equilibrada pelo histórico ou sorteada. */
+export type SeatingMethod = 'balanced' | 'random'
+
+export interface PairingConfig {
+  method: PairingMethod
+  incompletePods: IncompletePods
+  seating: SeatingMethod
+  avoidRematches: boolean
+}
+
+/** wdl: vitória/empate/derrota · placement: pontos pela colocação na mesa. */
+export type ScoringType = 'wdl' | 'placement'
+
+export interface ScoringConfig {
+  type: ScoringType
   win: number
   draw: number
   loss: number
+  /** Pontos por colocação: [1º, 2º, 3º, 4º, 5º]. */
+  placement: number[]
+  bye: number
 }
 
 export type TopCutSize = 0 | 4 | 10 | 16
@@ -54,9 +84,14 @@ export interface TournamentSettings {
   name: string
   date: string
   roundMinutes: number
+  /** Duração das rodadas do top cut (semifinais e final). */
+  topCutMinutes: number
+  /** Turnos adicionais após o fim do tempo (0 = nenhum), exibidos no telão. */
+  extraTurns: number
   swissRounds: number
+  pairing: PairingConfig
+  scoring: ScoringConfig
   topCut: TopCutSize
-  points: PointsConfig
   /** Piso aplicado ao aproveitamento de cada oponente no cálculo do OW%. */
   opponentWinFloor: number
 }
@@ -83,8 +118,9 @@ export interface Standing {
   wins: number
   draws: number
   losses: number
+  byes: number
   matches: number
-  /** Aproveitamento: pontos / pontos possíveis. */
+  /** Aproveitamento: pontos / pontos máximos possíveis. */
   winRate: number
   /** Média do aproveitamento dos oponentes (com piso). */
   opponentWinRate: number

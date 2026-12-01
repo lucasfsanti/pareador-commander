@@ -6,6 +6,20 @@
  */
 @import "../../../layers/time-walk/app/assets/css/main.css";
 
+/*
+ * Na paleta do Time Walk, textos "muted"/"dimmed" (ajuda, descrições,
+ * placeholders) ficam roxo-escuro sobre fundo roxo. Aqui há muito texto de
+ * apoio em formulários, então clareamos esses tons.
+ */
+.dark {
+  --ui-text-muted: #c4b5fd;
+  --ui-text-dimmed: #9d8cc9;
+}
+:root:not(.dark) {
+  --ui-text-muted: #5b4a86;
+  --ui-text-dimmed: #7a6aa3;
+}
+
 @media print {
   header, footer, .no-print { display: none !important; }
   body { background: white !important; color: black !important; }

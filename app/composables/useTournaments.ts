@@ -1,14 +1,22 @@
 import { computed, ref, watch } from 'vue'
+import { normalizeSettings } from '~/domain/settings'
 import { createTournament } from '~/domain/tournament'
 import type { Tournament, TournamentSettings } from '~/domain/types'
 
-const STORAGE_KEY = 'counter-cedh:tournaments:v1'
+const STORAGE_KEY = 'pareador-commander:tournaments:v1'
+/** Chave usada quando o projeto se chamava "Counter cEDH". */
+const LEGACY_STORAGE_KEY = 'counter-cedh:tournaments:v1'
+
+/** Garante que torneios salvos por versões anteriores tenham todos os campos atuais. */
+function migrate(t: Tournament): Tournament {
+  return { ...t, settings: normalizeSettings(t.settings) }
+}
 
 function load(): Tournament[] {
   if (typeof localStorage === 'undefined') return []
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    return raw ? JSON.parse(raw) as Tournament[] : []
+    const raw = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY)
+    return raw ? (JSON.parse(raw) as Tournament[]).map(migrate) : []
   }
   catch {
     return []
@@ -28,7 +36,7 @@ if (typeof window !== 'undefined') {
   // Mantém várias abas/janelas (ex.: telão no projetor) com os mesmos dados.
   window.addEventListener('storage', (event) => {
     if (event.key !== STORAGE_KEY || saving || !event.newValue) return
-    tournaments.value = JSON.parse(event.newValue) as Tournament[]
+    tournaments.value = (JSON.parse(event.newValue) as Tournament[]).map(migrate)
   })
 }
 
@@ -46,10 +54,10 @@ export function useTournaments() {
   function importBackup(json: string): Tournament {
     const data = JSON.parse(json) as Tournament
     if (!data?.id || !Array.isArray(data.players) || !Array.isArray(data.rounds) || !data.settings) {
-      throw new Error('Arquivo não parece ser um backup do Counter cEDH.')
+      throw new Error('Arquivo não parece ser um backup do Pareador Commander.')
     }
     remove(data.id)
-    tournaments.value.unshift(data)
+    tournaments.value.unshift(migrate(data))
     return tournaments.value[0]!
   }
 

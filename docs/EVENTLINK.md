@@ -1,11 +1,38 @@
-# Estudo: importar participantes do Wizards EventLink
+# Estudo: integração com o Wizards EventLink
 
-**Pergunta:** é possível pegar nomes e e-mails dos inscritos num evento do
-EventLink para inscrevê-los automaticamente no torneio de cEDH?
+Duas perguntas:
 
-**Resposta curta:** os **nomes, sim** (de forma não oficial). Os **e-mails,
-provavelmente não**. O app já traz uma importação experimental por script e
-uma importação por CSV que funciona com qualquer fonte.
+1. **Exportar** os participantes do Pareador Commander **para** um evento do EventLink?
+   **Sim, de forma oficial** — pelo CSV de convidados (seção 0).
+2. **Importar** nomes e e-mails dos inscritos de um evento do EventLink?
+   **Nomes sim, de forma não oficial; e-mails provavelmente não** (seções 1–5).
+
+## 0. Exportar para o EventLink (implementado)
+
+O guia oficial do WPN diz que, ao criar o evento, o organizador pode enviar
+uma lista de convidados: um arquivo **.CSV com o e-mail da Wizards Account
+ou um nome de exibição na primeira coluna** para preencher os inscritos.
+Segundo o mesmo guia, só a
+primeira coluna é lida, linhas repetidas são recusadas e e-mails sem
+Wizards Account não entram.
+
+No app: **Inscrição → Exportar para EventLink** (também na aba Jogadores).
+
+- Formato gerado: uma pessoa por linha, **sem cabeçalho** (um cabeçalho
+  seria lido como jogador), só a coluna A, sem duplicatas, apenas
+  jogadores ativos.
+- Opção **E-mail (recomendado)**: usa o e-mail quando houver, senão o nome.
+  O formulário de inscrição pede o e-mail da conta Wizards exatamente para isso.
+- Opção **Só nomes**: todos por nome de exibição.
+
+**Não há como enviar automaticamente** pela API: a criação/inscrição no
+EventLink não tem API pública. O TopDeck.gg faz esse envio automático
+pedindo login e senha do EventLink do organizador e usando a API interna —
+caminho não oficial, que exigiria guardar credenciais da Wizards e não foi
+adotado. O upload do CSV é manual, na tela do EventLink, e leva segundos.
+
+Ponto a confirmar num evento real: se o EventLink aceita nomes livres no
+CSV como convidados (guest) ou só nomes de contas existentes.
 
 ## 1. O que existe oficialmente
 
@@ -95,9 +122,10 @@ cabeçalho (`nome`, `email`, `comandante`; também `First Name`, `Last Name`,
 
 ## Fontes
 
+- [WPN — The Definitive Guide to Wizards EventLink (upload de lista de convidados em CSV)](https://wpn.wizards.com/en/news/definitive-guide-wizards-eventlink)
+
 - [Scrap Trawler — extensão open source para EventLink (GitHub)](https://github.com/Guibod/scrap-trawler) · [site](https://scraptrawler.app/)
 - [How To Register Players In EventLink Using Their Wizards Account Email (WPN)](https://askwpn-na.wizards.com/hc/en-us/articles/42437873207955-How-To-Register-Players-In-EventLink-Using-Their-Wizards-Account-Email)
-- [The Definitive Guide to Wizards EventLink (WPN)](https://wpn.wizards.com/en/news/definitive-guide-wizards-eventlink)
 - [TopDeck.gg — Event Link Export](https://topdeck.gg/blog/event-link-export-system-20250724) · [Roster, check-in, and waitlist](https://topdeck.gg/help/player-management)
 - [Spicerack — Post-Event Tasks (export CSV / import no EventLink)](https://docs.spicerack.gg/essentials/post-event)
 - [companion-api (wrapper não oficial do Companion/EventLink)](https://github.com/matheusrps/companion-api)

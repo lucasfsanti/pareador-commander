@@ -1,7 +1,7 @@
 import type { Pod, PodResult, Round, TopCutSize } from './types'
 
 /**
- * Formatos de top cut usuais em cEDH (mesas de 4):
+ * Formatos de top cut usuais em Commander competitivo (mesas de 4):
  * - Top 4: mesa final direta.
  * - Top 10: seeds 1 e 2 vão direto à final; 3–10 jogam duas semifinais
  *   (3·6·7·10 e 4·5·8·9) e os vencedores completam a final.
@@ -13,13 +13,6 @@ const BRACKETS: Record<Exclude<TopCutSize, 0 | 4>, { pods: number[][]; byes: num
   10: { pods: [[3, 6, 7, 10], [4, 5, 8, 9]], byes: [1, 2] },
   16: { pods: [[1, 8, 9, 16], [2, 7, 10, 15], [3, 6, 11, 14], [4, 5, 12, 13]], byes: [] },
 }
-
-export const TOP_CUT_OPTIONS: { value: TopCutSize; label: string }[] = [
-  { value: 0, label: 'Sem top cut' },
-  { value: 4, label: 'Top 4 (mesa final)' },
-  { value: 10, label: 'Top 10 (2 semis + seeds 1–2 na final)' },
-  { value: 16, label: 'Top 16 (4 semis + final)' },
-]
 
 /** Maior top cut configurável que cabe no número de jogadores ativos. */
 export function effectiveTopCut(requested: TopCutSize, activePlayers: number): TopCutSize {
@@ -51,9 +44,13 @@ export function buildFirstTopRound(size: Exclude<TopCutSize, 0>, seeds: string[]
 }
 
 /** Quem avança de uma mesa do top cut (empate → melhor seed). */
-export function podAdvancer(result: PodResult, seeds: string[]): string {
-  if (result.kind === 'win') return result.winnerId
-  return bySeed(result.drawIds, seeds)[0]!
+export function podAdvancer(result: PodResult, seeds: string[], podIds: string[] = []): string {
+  switch (result.kind) {
+    case 'win': return result.winnerId
+    case 'draw': return bySeed(result.drawIds, seeds)[0]!
+    case 'ranking': return result.order[0]!
+    case 'bye': return bySeed(podIds, seeds)[0]!
+  }
 }
 
 /** Monta a final a partir de uma semifinal completa, ou `null` se `round` já era a final. */
@@ -61,7 +58,7 @@ export function buildNextTopRound(round: Round, seeds: string[]): Round | null {
   if (round.label === 'Final') return null
   const winners = round.pods.map((pod) => {
     if (!pod.result) throw new Error(`Mesa ${pod.table} ainda sem resultado.`)
-    return podAdvancer(pod.result, seeds)
+    return podAdvancer(pod.result, seeds, pod.playerIds)
   })
   const finalists = bySeed([...(round.advancedIds ?? []), ...winners], seeds)
   return { number: round.number + 1, stage: 'top', label: 'Final', pods: [{ table: 1, playerIds: finalists }] }

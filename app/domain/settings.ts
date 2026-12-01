@@ -1,0 +1,74 @@
+import type { IncompletePods, PairingMethod, ScoringConfig, ScoringType, SeatingMethod, TopCutSize, TournamentSettings } from './types'
+
+export const DEFAULT_SETTINGS: TournamentSettings = {
+  name: 'Torneio de Commander',
+  date: new Date().toISOString().slice(0, 10),
+  roundMinutes: 80,
+  topCutMinutes: 90,
+  extraTurns: 0,
+  swissRounds: 4,
+  pairing: { method: 'swiss', incompletePods: 'threes', seating: 'balanced', avoidRematches: true },
+  scoring: { type: 'wdl', win: 5, draw: 1, loss: 0, placement: [4, 3, 2, 1, 0], bye: 5 },
+  topCut: 4,
+  opponentWinFloor: 0.25,
+}
+
+export const PAIRING_METHOD_OPTIONS: { value: PairingMethod; label: string; description: string }[] = [
+  { value: 'swiss', label: 'Suíço', description: 'Rodada 1 sorteada; depois, mesas com pontuação parecida.' },
+  { value: 'random', label: 'Aleatório', description: 'Mesas sorteadas a cada rodada (bom para eventos casuais).' },
+]
+
+export const INCOMPLETE_POD_OPTIONS: { value: IncompletePods; label: string; description: string }[] = [
+  { value: 'threes', label: 'Mesas de 3', description: 'Ninguém fica de fora: completa com mesas de 3 jogadores.' },
+  { value: 'byes', label: 'Byes (folga)', description: 'Só mesas de 4; quem sobra recebe bye (pontos configuráveis).' },
+]
+
+export const SEATING_OPTIONS: { value: SeatingMethod; label: string; description: string }[] = [
+  { value: 'balanced', label: 'Equilibrada', description: 'Quem jogou mais vezes por último ganha prioridade para começar.' },
+  { value: 'random', label: 'Sorteada', description: 'Ordem de assento sorteada a cada mesa.' },
+]
+
+export const SCORING_TYPE_OPTIONS: { value: ScoringType; label: string; description: string }[] = [
+  { value: 'wdl', label: 'Vitória / empate / derrota', description: 'Um vencedor por mesa ou empate entre os sobreviventes.' },
+  { value: 'placement', label: 'Por colocação', description: 'Pontos pela ordem de eliminação (1º, 2º, 3º, 4º).' },
+]
+
+export const SCORING_PRESETS: { label: string; scoring: Partial<ScoringConfig> }[] = [
+  { label: 'cEDH (5 / 1 / 0)', scoring: { type: 'wdl', win: 5, draw: 1, loss: 0, bye: 5 } },
+  { label: 'Clássico (3 / 1 / 0)', scoring: { type: 'wdl', win: 3, draw: 1, loss: 0, bye: 3 } },
+  { label: 'Colocação (4 / 3 / 2 / 1)', scoring: { type: 'placement', placement: [4, 3, 2, 1, 0], bye: 3 } },
+]
+
+export const TOP_CUT_OPTIONS: { value: TopCutSize; label: string }[] = [
+  { value: 0, label: 'Sem top cut' },
+  { value: 4, label: 'Top 4 (mesa final)' },
+  { value: 10, label: 'Top 10 (2 semis + seeds 1–2 na final)' },
+  { value: 16, label: 'Top 16 (4 semis + final)' },
+]
+
+/** Pontos de uma vitória / 1º lugar (base do aproveitamento). */
+export function maxMatchPoints(scoring: ScoringConfig): number {
+  return scoring.type === 'placement' ? Math.max(...scoring.placement) : scoring.win
+}
+
+type LegacySettings = Partial<TournamentSettings> & { points?: { win: number; draw: number; loss: number } }
+
+/** Completa configurações antigas/parciais com os padrões (migração de backups). */
+export function normalizeSettings(input: LegacySettings = {}): TournamentSettings {
+  const legacyPoints = input.points
+  const scoring: ScoringConfig = {
+    ...DEFAULT_SETTINGS.scoring,
+    ...(legacyPoints ? { ...legacyPoints, bye: legacyPoints.win } : {}),
+    ...input.scoring,
+  }
+  const placement = [...scoring.placement]
+  while (placement.length < 5) placement.push(0)
+  const { points: _points, ...rest } = input
+  return {
+    ...DEFAULT_SETTINGS,
+    ...rest,
+    pairing: { ...DEFAULT_SETTINGS.pairing, ...input.pairing },
+    scoring: { ...scoring, placement },
+    topCutMinutes: input.topCutMinutes ?? input.roundMinutes ?? DEFAULT_SETTINGS.topCutMinutes,
+  }
+}

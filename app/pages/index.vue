@@ -7,23 +7,12 @@
           <input type="file" accept="application/json,.json" class="hidden" @change="importFile">
           <UButton as="span" variant="outline" icon="ic:round-restore" label="Restaurar backup" />
         </label>
-        <UModal v-model:open="creating" title="Novo torneio" :ui="{ content: 'sm:max-w-xl' }">
-          <UButton icon="ic:round-add" label="Novo torneio" />
-          <template #body>
-            <TournamentSettingsForm v-model="draft" />
-          </template>
-          <template #footer>
-            <div class="flex w-full justify-end gap-2">
-              <UButton variant="ghost" label="Cancelar" @click="() => { creating = false }" />
-              <UButton label="Criar" icon="ic:round-check" :disabled="!draft.name.trim()" @click="createAndOpen" />
-            </div>
-          </template>
-        </UModal>
+        <UButton to="/novo" icon="ic:round-add" label="Novo torneio" />
       </div>
     </div>
 
     <p v-if="!tournaments.length" class="opacity-70">
-      Nenhum torneio ainda. Crie um novo para inscrever jogadores, parear mesas de 4 e rodar o timer do Time Walk.
+      Nenhum torneio ainda. Crie um novo para inscrever jogadores com suas listas, parear as mesas e rodar o timer do Time Walk.
     </p>
 
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -51,25 +40,8 @@
 </template>
 
 <script setup lang="ts">
-import { DEFAULT_SETTINGS } from '~/domain/tournament'
-import type { TournamentSettings } from '~/domain/types'
-
-const { tournaments, create, importBackup } = useTournaments()
+const { tournaments, importBackup } = useTournaments()
 const toast = useToast()
-
-const creating = ref(false)
-const draft = ref<TournamentSettings>(freshDraft())
-
-function freshDraft(): TournamentSettings {
-  return { ...DEFAULT_SETTINGS, date: new Date().toISOString().slice(0, 10), points: { ...DEFAULT_SETTINGS.points } }
-}
-
-function createAndOpen() {
-  const t = create(draft.value)
-  creating.value = false
-  draft.value = freshDraft()
-  navigateTo(`/torneio/${t.id}`)
-}
 
 async function importFile(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0]

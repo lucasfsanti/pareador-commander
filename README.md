@@ -1,29 +1,34 @@
-# Counter cEDH
+# Pareador Commander
 
-Gerenciador de torneios de **cEDH** (Commander competitivo) da Counter Game House.
+Gerenciador de torneios de **Commander** (casual ou cEDH) da Counter Game House.
 Usa o [Counter-Time-Walk](https://github.com/lucasfsanti/Counter-Time-Walk) como
 timer das rodadas, com a mesma identidade visual.
 
 ## Funcionalidades
 
-- **Inscrição** manual, por lista/CSV ou (experimental) a partir de um evento do
-  **Wizards EventLink** → veja [docs/EVENTLINK.md](docs/EVENTLINK.md).
-- **Suíço em mesas de 4** (completa com mesas de 3, sem byes; 5 jogadores = mesa de 5).
-  O pareamento agrupa pontuações próximas e evita reencontros.
-- **Ordem de assento equilibrada:** quem jogou mais vezes por último tem prioridade para começar.
-- **Resultados por mesa:** vitória de um jogador ou empate entre os sobreviventes
-  (quem foi eliminado antes leva derrota).
-- **Pontuação configurável** (padrão: vitória 5, empate 1, derrota 0).
+- **Criação com regras configuráveis** (`/novo`):
+  - **Pareamento:** suíço (agrupa por pontuação) ou aleatório; jogadores excedentes em
+    **mesas de 3** ou com **bye**; ordem de assento **equilibrada** ou sorteada; evitar reencontros.
+  - **Tempo:** duração da rodada, duração do top cut e turnos extras após o tempo (aviso no telão).
+  - **Pontuação:** vitória/empate/derrota (modelos cEDH 5/1/0 e clássico 3/1/0) ou
+    **por colocação** (ex.: 4/3/2/1); pontos do bye configuráveis.
+  - **Top cut:** sem top cut, Top 4, Top 10 ou Top 16.
+- **Página de inscrição** (`/torneio/:id/inscricao`): nome, e-mail e **lista do deck no formato
+  MTG Arena**, com validação na hora (comandante(s), 100 cartas, singleton, básicos e exceções
+  como Relentless Rats/Seven Dwarves). Edição, busca, visualização e download das listas.
+- **Exportar para o EventLink:** gera o CSV de convidados aceito pelo EventLink na criação
+  do evento (e-mail da Wizards Account ou nome na 1ª coluna). Veja [docs/EVENTLINK.md](docs/EVENTLINK.md).
+- **Importar jogadores** por lista/CSV ou (experimental) a partir de um evento do EventLink.
+- **Resultados por mesa:** vencedor, empate entre sobreviventes, ou ordem de colocação.
 - **Desempates:** pontos → OW% (média do aproveitamento dos oponentes, piso de 25%)
-  → vitórias → sorteio.
-- **Top cut:** Top 4 (mesa final), Top 10 (seeds 1–2 direto na final + 2 semis
-  3·6·7·10 / 4·5·8·9) ou Top 16 (4 semis + final). Empate no top cut: avança o melhor seed.
+  → vitórias/1º lugares → sorteio. Byes contam pontos, mas não entram no OW%.
+- **Top cut:** Top 10 = seeds 1–2 direto na final + semis 3·6·7·10 / 4·5·8·9; Top 16 = 4 semis
+  + final. Empate no top cut: avança o melhor seed.
 - **Drop** de jogadores, desfazer pareamento, reabrir torneio.
-- **Timer do Time Walk** na tela da rodada, com picture-in-picture, sons e ajustes de tempo.
-- **Telão** (`/torneio/:id/telao`) para projetor/TV: timer gigante + mesas. O timer fica
-  **sincronizado entre janelas** (organizador controla numa janela, o telão acompanha).
-- Exporta backup (JSON), lista de jogadores e classificação (CSV).
-- Roda 100% no navegador (dados em `localStorage`), funciona offline depois de carregado.
+- **Timer do Time Walk** na tela da rodada (picture-in-picture, sons, ajustes) e **telão**
+  (`/torneio/:id/telao`) sincronizado com a janela do organizador.
+- Exporta backup (JSON), jogadores e classificação (CSV). Dados ficam no navegador (`localStorage`);
+  torneios salvos com o nome antigo do projeto (Counter cEDH) são migrados automaticamente.
 
 ## Integração com o Counter-Time-Walk
 
@@ -57,7 +62,7 @@ npm install
 npm run dev
 ```
 
-Testes da lógica do torneio (pareamento, classificação, top cut, importadores):
+Testes da lógica do torneio (pareamento, byes, pontuação, top cut, listas, importação/exportação):
 
 ```bash
 npm test
@@ -80,15 +85,18 @@ git submodule update --remote layers/time-walk
 ```
 app/
   domain/        regras do torneio, puras e testadas (sem Vue)
-    pods.ts        tamanhos de mesa, pareamento suíço, assentos
-    standings.ts   pontuação e desempates
+    settings.ts    regras configuráveis, padrões, modelos e migração
+    pods.ts        tamanhos de mesa, byes, pareamento suíço/aleatório, assentos
+    standings.ts   pontuação (V/E/D ou colocação) e desempates
     topcut.ts      chaves de Top 4 / 10 / 16
     tournament.ts  operações (inscrever, avançar rodada, lançar resultado, drop…)
+    decklist.ts    leitura e validação de listas no formato MTG Arena
+    exporters.ts   CSV de convidados do EventLink, listas em texto
     importers.ts   CSV/lista e JSON do EventLink
     eventlinkSnippet.ts  script de console para ler inscritos do EventLink
   composables/   useTournaments (persistência), useRoundTimer (ponte com o Time Walk)
-  components/    PodCard, StandingsTable, PlayerImportModal, TournamentSettingsForm
-  pages/         lista de torneios, gestão do torneio, telão
+  components/    PodCard, StandingsTable, TournamentSettingsForm, PlayerImportModal, EventLinkExportModal
+  pages/         torneios, novo torneio, inscrição, gestão do torneio, telão
 layers/time-walk/  Counter-Time-Walk (submódulo)
 docs/              estudo do EventLink e patch para o Time Walk
 tests/             vitest
