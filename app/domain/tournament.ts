@@ -1,0 +1,220 @@
+import { assignSeats, pairSwiss } from './pods'
+import { newId, shuffle } from './random'
+import { computeStandings, opponentHistory, seatHistory } from './standings'
+import { buildFirstTopRound, buildNextTopRound, effectiveTopCut, podAdvancer } from './topcut'
+import type { Player, PlayerSource, PodResult, Rng, Round, Tournament, TournamentSettings } from './types'
+
+export const DEFAULT_SETTINGS: TournamentSettings = {
+  name: 'Torneio cEDH',
+  date: new Date().toISOString().slice(0, 10),
+  roundMinutes: 80,
+  swissRounds: 4,
+  topCut: 4,
+  points: { win: 5, draw: 1, loss: 0 },
+  opponentWinFloor: 0.25,
+}
+
+export function createTournament(settings: Partial<TournamentSettings> = {}): Tournament {
+  return {
+    id: newId(),
+    createdAt: new Date().toISOString(),
+    settings: { ...DEFAULT_SETTINGS, ...settings, points: { ...DEFAULT_SETTINGS.points, ...settings.points } },
+    players: [],
+    rounds: [],
+    status: 'registration',
+  }
+}
+
+export interface NewPlayer {
+  name: string
+  email?: string
+  commander?: string
+  externalId?: string
+  source?: PlayerSource
+}
+
+function normalize(value?: string) {
+  return value?.trim().toLowerCase() || undefined
+}
+
+export function findDuplicate(t: Tournament, p: NewPlayer): Player | undefined {
+  const email = normalize(p.email)
+  const name = normalize(p.name)
+  return t.players.find(existing =>
+    (p.externalId && existing.externalId === p.externalId)
+    || (email && normalize(existing.email) === email)
+    || (!email && !existing.email && name && normalize(existing.name) === name),
+  )
+}
+
+/** Inscreve um jogador; retorna `null` se já existir (mesmo id externo, e-mail ou nome sem e-mail). */
+export function addPlayer(t: Tournament, p: NewPlayer, rng: Rng = Math.random): Player | null {
+  if (t.status === 'finished' || t.status === 'top') throw new Error('Inscrições encerradas.')
+  if (!p.name.trim()) throw new Error('Nome é obrigatório.')
+  if (findDuplicate(t, p)) return null
+  const player: Player = {
+    id: newId(),
+    name: p.name.trim(),
+    email: p.email?.trim() || undefined,
+    commander: p.commander?.trim() || undefined,
+    externalId: p.externalId,
+    source: p.source ?? 'manual',
+    seed: rng(),
+  }
+  t.players.push(player)
+  return player
+}
+
+export function removePlayer(t: Tournament, playerId: string) {
+  const played = t.rounds.some(r => r.pods.some(p => p.playerIds.includes(playerId)))
+  if (played) throw new Error('Jogador já participou de rodadas — use "drop" em vez de remover.')
+  t.players = t.players.filter(p => p.id !== playerId)
+}
+
+export function swissRoundsPlayed(t: Tournament): number {
+  return t.rounds.filter(r => r.stage === 'swiss').length
+}
+
+export function dropPlayer(t: Tournament, playerId: string) {
+  const player = t.players.find(p => p.id === playerId)
+  if (player) player.droppedAfterRound = swissRoundsPlayed(t)
+}
+
+export function undropPlayer(t: Tournament, playerId: string) {
+  const player = t.players.find(p => p.id === playerId)
+  if (player) delete player.droppedAfterRound
+}
+
+export function activePlayers(t: Tournament): Player[] {
+  return t.players.filter(p => p.droppedAfterRound === undefined)
+}
+
+export function currentRound(t: Tournament): Round | undefined {
+  return t.rounds[t.rounds.length - 1]
+}
+
+export function isRoundComplete(round: Round): boolean {
+  return round.pods.every(p => p.result !== undefined)
+}
+
+export type NextStep =
+  | { kind: 'swiss'; number: number }
+  | { kind: 'top-start' }
+  | { kind: 'top-next' }
+  | { kind: 'finish' }
+  | { kind: 'blocked'; reason: string }
+
+/** O que o botão "próxima rodada" vai fazer agora. */
+export function nextStep(t: Tournament): NextStep {
+  if (t.status === 'finished') return { kind: 'blocked', reason: 'Torneio encerrado.' }
+  const round = currentRound(t)
+  if (round && !isRoundComplete(round)) return { kind: 'blocked', reason: `Faltam resultados da rodada ${round.number}.` }
+
+  if (t.status === 'top') return round && buildNextTopRound(round, t.topCutSeeds ?? []) ? { kind: 'top-next' } : { kind: 'finish' }
+
+  const played = swissRoundsPlayed(t)
+  if (played < t.settings.swissRounds) {
+    if (activePlayers(t).length < 3) return { kind: 'blocked', reason: 'São necessários pelo menos 3 jogadores ativos.' }
+    return { kind: 'swiss', number: played + 1 }
+  }
+  return effectiveTopCut(t.settings.topCut, activePlayers(t).length) > 0 ? { kind: 'top-start' } : { kind: 'finish' }
+}
+
+/** Avança o torneio: pareia a próxima rodada suíça, inicia/continua o top cut ou encerra. */
+export function advance(t: Tournament, rng: Rng = Math.random): Round | null {
+  const step = nextStep(t)
+  switch (step.kind) {
+    case 'blocked':
+      throw new Error(step.reason)
+
+    case 'swiss': {
+      const standings = computeStandings(t).filter(s => !s.dropped)
+      const points = new Map(standings.map(s => [s.player.id, s.points]))
+      const seats = seatHistory(t)
+      const pods = pairSwiss({
+        rankedIds: step.number === 1 ? shuffle(standings.map(s => s.player.id), rng) : standings.map(s => s.player.id),
+        points,
+        history: opponentHistory(t),
+        rng,
+      })
+      const round: Round = {
+        number: step.number,
+        stage: 'swiss',
+        label: `Rodada ${step.number}`,
+        pods: pods.map((ids, i) => ({ table: i + 1, playerIds: assignSeats(ids, seats, rng) })),
+      }
+      t.rounds.push(round)
+      t.status = 'swiss'
+      return round
+    }
+
+    case 'top-start': {
+      const standings = computeStandings(t).filter(s => !s.dropped)
+      const size = effectiveTopCut(t.settings.topCut, standings.length)
+      if (size === 0) throw new Error('Jogadores insuficientes para o top cut.')
+      t.topCutSeeds = standings.map(s => s.player.id)
+      const round = buildFirstTopRound(size, t.topCutSeeds, t.rounds.length + 1)
+      t.rounds.push(round)
+      t.status = 'top'
+      return round
+    }
+
+    case 'top-next': {
+      const round = buildNextTopRound(currentRound(t)!, t.topCutSeeds ?? [])!
+      t.rounds.push(round)
+      return round
+    }
+
+    case 'finish': {
+      const last = currentRound(t)
+      if (t.status === 'top' && last?.pods[0]?.result) {
+        t.championId = podAdvancer(last.pods[0].result, t.topCutSeeds ?? [])
+      }
+      else {
+        t.championId = computeStandings(t).find(s => !s.dropped)?.player.id
+      }
+      t.status = 'finished'
+      return null
+    }
+  }
+}
+
+export function reportResult(t: Tournament, roundNumber: number, table: number, result: PodResult | undefined) {
+  const round = t.rounds.find(r => r.number === roundNumber)
+  if (!round) throw new Error(`Rodada ${roundNumber} não existe.`)
+  if (round !== currentRound(t) || t.status === 'finished') throw new Error('Só é possível alterar resultados da rodada atual.')
+  const pod = round.pods.find(p => p.table === table)
+  if (!pod) throw new Error(`Mesa ${table} não existe.`)
+  if (result) {
+    const ids = result.kind === 'win' ? [result.winnerId] : result.drawIds
+    if (ids.length === 0 || ids.some(id => !pod.playerIds.includes(id))) throw new Error('Resultado com jogador fora da mesa.')
+    if (result.kind === 'draw' && result.drawIds.length < 2) throw new Error('Um empate precisa de pelo menos 2 jogadores.')
+  }
+  pod.result = result
+}
+
+/** Desfaz o pareamento da rodada atual (somente se nenhum resultado foi lançado). */
+export function undoCurrentRound(t: Tournament) {
+  const round = currentRound(t)
+  if (!round) return
+  if (round.pods.some(p => p.result)) throw new Error('Apague os resultados antes de desfazer o pareamento.')
+  t.rounds.pop()
+  if (round.stage === 'top' && !t.rounds.some(r => r.stage === 'top')) {
+    t.status = 'swiss'
+    delete t.topCutSeeds
+  }
+  else if (t.rounds.length === 0) {
+    t.status = 'registration'
+  }
+}
+
+/** Reabre um torneio encerrado (ex.: resultado da final lançado errado). */
+export function reopen(t: Tournament) {
+  if (t.status !== 'finished') return
+  delete t.championId
+  t.status = t.rounds.some(r => r.stage === 'top') ? 'top' : t.rounds.length ? 'swiss' : 'registration'
+}
+
+export function playerName(t: Tournament, id: string): string {
+  return t.players.find(p => p.id === id)?.name ?? '—'
+}

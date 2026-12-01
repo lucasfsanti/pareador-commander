@@ -1,0 +1,75 @@
+// https://nuxt.com/docs/api/configuration/nuxt-config
+// O timer do Counter-Time-Walk está em layers/time-walk (git submodule) e é
+// carregado automaticamente pelo Nuxt como layer: componentes (Timer,
+// PiPView), composables (useTimerList, useTimer, usePiP, useSound, ...),
+// fontes e identidade visual ficam disponíveis aqui sem copiar código.
+import pkg from './package.json'
+
+export default defineNuxtConfig({
+  compatibilityDate: '2025-07-15',
+  devtools: { enabled: true },
+  // App 100% no navegador (dados em localStorage), publicável como site estático.
+  ssr: false,
+
+  modules: ['@nuxt/eslint', '@nuxt/ui', '@nuxt/fonts', '@nuxt/image'],
+
+  css: ['~/assets/css/main.css'],
+
+  colorMode: { preference: 'dark' },
+
+  // Empacota os ícones no build para funcionar sem internet no local do evento.
+  icon: {
+    clientBundle: {
+      scan: true,
+      sizeLimitKb: 512,
+      // Ícones internos do Nuxt UI (não aparecem no código do app).
+      icons: [
+        'lucide:arrow-down',
+        'lucide:arrow-left',
+        'lucide:arrow-right',
+        'lucide:arrow-up',
+        'lucide:check',
+        'lucide:chevron-down',
+        'lucide:chevron-left',
+        'lucide:chevron-right',
+        'lucide:chevron-up',
+        'lucide:chevrons-left',
+        'lucide:chevrons-right',
+        'lucide:circle-alert',
+        'lucide:circle-check',
+        'lucide:circle-x',
+        'lucide:copy',
+        'lucide:copy-check',
+        'lucide:ellipsis',
+        'lucide:eye',
+        'lucide:eye-off',
+        'lucide:grip-vertical',
+        'lucide:info',
+        'lucide:loader-circle',
+        'lucide:menu',
+        'lucide:minus',
+        'lucide:monitor',
+        'lucide:moon',
+        'lucide:plus',
+        'lucide:rotate-ccw',
+        'lucide:search',
+        'lucide:square',
+        'lucide:sun',
+        'lucide:triangle-alert',
+        'lucide:upload',
+        'lucide:x',
+      ],
+    },
+  },
+
+  runtimeConfig: {
+    public: { version: pkg.version },
+  },
+
+  app: {
+    head: {
+      title: 'Counter cEDH',
+      htmlAttrs: { lang: 'pt-br' },
+    },
+  },
+})
