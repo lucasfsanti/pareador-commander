@@ -24,7 +24,8 @@ export interface ScenarioRound {
 }
 
 export interface Scenario {
-  participantes: string[]
+  /** Lista de inscritos; se omitida, são os nomes que aparecem nas mesas. */
+  participantes?: string[]
   rodadas: ScenarioRound[]
   /** Regras do torneio; omitido = configurações padrão do app. */
   regras?: Partial<TournamentSettings>
@@ -54,7 +55,9 @@ export function parseParticipants(text: string): string[] {
 export function pairNextRound(scenario: Scenario): NextPairing {
   const rng = seededRng(scenario.semente ?? 1)
   const t = createTournament(scenario.regras)
-  for (const name of scenario.participantes) {
+  const participantes = scenario.participantes
+    ?? [...new Map(scenario.rodadas.flatMap(r => r.mesas.flat()).map(n => [normalizeName(n), n.trim()])).values()]
+  for (const name of participantes) {
     if (!addPlayer(t, { name: name.trim() }, rng)) throw new Error(`Participante repetido: ${name}`)
   }
 

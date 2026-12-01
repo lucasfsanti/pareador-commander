@@ -1,20 +1,59 @@
 /**
- * Teste de pareamento por cenário: informe os participantes, as mesas já
- * jogadas e os resultados (por nome) e confira o pareamento da próxima
- * rodada gerado pelo app, com as configurações padrão:
+ * Testes de pareamento por cenário: informe as mesas já jogadas e os
+ * resultados (por nome) e confira o pareamento da próxima rodada gerado
+ * pelo app, com as configurações padrão:
  * suíço · mesas de 3 para completar · assento equilibrado · evitar
  * reencontros · vitória 5 / empate 1 / derrota 0.
  *
- * Para testar outro evento, copie o bloco `cenario` e troque os nomes, as
- * mesas e os resultados. Nomes são comparados sem acento, maiúsculas ou
- * espaços extras ("Vinicius Mello" = "Vinícius Mello ").
+ * Para testar outro evento, copie um bloco `describe` e troque as mesas e
+ * os resultados. `participantes` é opcional: sem ele, os inscritos são os
+ * nomes das mesas. Nomes são comparados sem acento, maiúsculas ou espaços
+ * extras ("Vinicius Mello" = "Vinícius Mello ").
  */
 import { describe, expect, it } from 'vitest'
 import { normalizedSeat } from '../app/domain/pods'
-import { formatPairing, pairNextRound, parseParticipants, type Scenario } from './support/scenario'
+import { formatPairing, pairNextRound, parseParticipants, type NextPairing, type Scenario } from './support/scenario'
 
-// Lista como foi colada (com a numeração e espaços sobrando).
-const participantes = parseParticipants(`
+const SEMENTES = Array.from({ length: 200 }, (_, i) => i + 1)
+
+/** Regras que todo pareamento suíço do app precisa cumprir. */
+function verificarRegrasGerais(cenario: Scenario, resultado: NextPairing) {
+  const { mesas, byes, classificacao } = resultado
+  const jogadas = cenario.rodadas.flatMap(r => r.mesas)
+  const todos = classificacao.map(s => s.player.name)
+
+  // Todos jogam uma única vez.
+  expect([...mesas.flat(), ...byes].sort()).toEqual([...todos].sort())
+
+  // Ninguém reencontra quem já esteve na sua mesa.
+  for (const mesa of mesas) {
+    for (const anterior of jogadas) {
+      expect(mesa.filter(n => anterior.includes(n)).length, `${mesa.join(', ')} repete ${anterior.join(', ')}`).toBeLessThanOrEqual(1)
+    }
+  }
+
+  // Mesas em ordem de pontuação: a média de pontos não sobe de uma mesa para a seguinte.
+  const pontos = new Map(classificacao.map(s => [s.player.name, s.points]))
+  const media = (mesa: string[]) => mesa.reduce((t, n) => t + pontos.get(n)!, 0) / mesa.length
+  const tamanho = mesas[0]!.length
+  const mesasCheias = mesas.filter(m => m.length === tamanho)
+  for (let i = 1; i < mesasCheias.length; i++) expect(media(mesasCheias[i]!)).toBeLessThanOrEqual(media(mesasCheias[i - 1]!))
+
+  // Assento equilibrado (com base na última rodada): quem sentou mais para o fim joga antes.
+  const ultima = cenario.rodadas[cenario.rodadas.length - 1]!.mesas
+  const posicaoAnterior = new Map<string, number>()
+  for (const mesa of ultima) mesa.forEach((n, i) => posicaoAnterior.set(n, normalizedSeat(i, mesa.length)))
+  if (cenario.rodadas.length === 1) {
+    for (const mesa of mesas) {
+      const posicoes = mesa.map(n => posicaoAnterior.get(n)!)
+      expect(posicoes, `ordem de assento da mesa ${mesa.join(', ')}`).toEqual([...posicoes].sort((a, b) => b - a))
+    }
+  }
+}
+
+describe('cenário 1: 17 jogadores, rodada 1 com um empate de 4 e quatro vitórias', () => {
+  // Lista como foi colada (com a numeração e espaços sobrando).
+  const participantes = parseParticipants(`
 1 Murilo
 2 countergamehouse
 3 Rei do Crime
@@ -34,111 +73,152 @@ const participantes = parseParticipants(`
 16 Ruivo
 `)
 
-const cenario: Scenario = {
-  participantes,
-  rodadas: [
-    {
-      // Cada mesa em ordem de assento.
-      mesas: [
-        ['Nathan Cezar', 'lucasfsanti', 'Viana', 'amdrekioshark'],
-        ['countergamehouse', 'Vinícius Mello', 'Bruning', 'Ruivo'],
-        ['Murilo', 'Ragnar Metaleiro', 'Cezinha'],
-        ['Kevin', 'Neeff', 'LIP'],
-        ['Kalel', 'Rei do Crime', 'LukeVil21'],
-      ],
-      resultados: [
-        'empate', // Mesa 1: todos empataram
-        'Vinicius Mello', // Mesa 2
-        'Murilo', // Mesa 3
-        'Neeff', // Mesa 4
-        'Rei do Crime', // Mesa 5
-      ],
-    },
-  ],
-}
+  const cenario: Scenario = {
+    participantes,
+    rodadas: [
+      {
+        // Cada mesa em ordem de assento.
+        mesas: [
+          ['Nathan Cezar', 'lucasfsanti', 'Viana', 'amdrekioshark'],
+          ['countergamehouse', 'Vinícius Mello', 'Bruning', 'Ruivo'],
+          ['Murilo', 'Ragnar Metaleiro', 'Cezinha'],
+          ['Kevin', 'Neeff', 'LIP'],
+          ['Kalel', 'Rei do Crime', 'LukeVil21'],
+        ],
+        resultados: [
+          'empate', // Mesa 1: todos empataram
+          'Vinicius Mello', // Mesa 2
+          'Murilo', // Mesa 3
+          'Neeff', // Mesa 4
+          'Rei do Crime', // Mesa 5
+        ],
+      },
+    ],
+  }
 
-const vencedores = ['Vinícius Mello', 'Murilo', 'Neeff', 'Rei do Crime']
-const empataram = ['Nathan Cezar', 'lucasfsanti', 'Viana', 'amdrekioshark']
+  const vencedores = ['Vinícius Mello', 'Murilo', 'Neeff', 'Rei do Crime']
+  const empataram = ['Nathan Cezar', 'lucasfsanti', 'Viana', 'amdrekioshark']
 
-describe('cenário: 17 jogadores, rodada 1 com um empate de 4 e quatro vitórias', () => {
   it('lê os 17 participantes da lista colada', () => {
     expect(participantes).toHaveLength(17)
     expect(participantes).toContain('Rei do Crime')
-    expect(participantes).toContain('lucasfsanti')
   })
 
   it('classificação após a rodada 1', () => {
-    const { classificacao } = pairNextRound(cenario)
-    const pontos = Object.fromEntries(classificacao.map(s => [s.player.name, s.points]))
+    const pontos = Object.fromEntries(pairNextRound(cenario).classificacao.map(s => [s.player.name, s.points]))
     for (const n of vencedores) expect(pontos[n]).toBe(5)
     for (const n of empataram) expect(pontos[n]).toBe(1)
     expect(Object.values(pontos).filter(p => p === 0)).toHaveLength(9)
   })
 
   it('pareamento da rodada 2 (semente 1)', () => {
-    const resultado = pairNextRound({ ...cenario, semente: 1 })
-    // Entre pareamentos igualmente bons, a semente decide qual sai.
+    // A semente sorteia os desempates exatos e a ordem de assento entre empatados.
     // Se o algoritmo mudar, esta saída pode mudar; as regras do teste abaixo não.
-    expect(formatPairing(resultado)).toBe([
+    expect(formatPairing(pairNextRound({ ...cenario, semente: 1 }))).toBe([
       'Mesa 1: 1º Rei do Crime (5) | 2º Neeff (5) | 3º Vinícius Mello (5) | 4º Murilo (5)',
-      'Mesa 2: 1º Cezinha (0) | 2º lucasfsanti (1) | 3º Kevin (0) | 4º countergamehouse (0)',
-      'Mesa 3: 1º LIP (0) | 2º Viana (1) | 3º Kalel (0)',
-      'Mesa 4: 1º LukeVil21 (0) | 2º Bruning (0) | 3º Nathan Cezar (1)',
-      'Mesa 5: 1º Ruivo (0) | 2º amdrekioshark (1) | 3º Ragnar Metaleiro (0)',
+      'Mesa 2: 1º Bruning (0) | 2º lucasfsanti (1) | 3º Kevin (0) | 4º Kalel (0)',
+      'Mesa 3: 1º LIP (0) | 2º LukeVil21 (0) | 3º Viana (1)',
+      'Mesa 4: 1º amdrekioshark (1) | 2º Ragnar Metaleiro (0) | 3º countergamehouse (0)',
+      'Mesa 5: 1º Cezinha (0) | 2º Ruivo (0) | 3º Nathan Cezar (1)',
     ].join('\n'))
   })
 
-  it.each(Array.from({ length: 200 }, (_, i) => i + 1))('regras do pareamento suíço valem para qualquer sorteio (semente %i)', (semente) => {
-    const { mesas, byes, tournament } = pairNextRound({ ...cenario, semente })
-    const rodada1 = cenario.rodadas[0]!.mesas
+  it.each(SEMENTES)('regras do suíço valem para qualquer sorteio (semente %i)', (semente) => {
+    const resultado = pairNextRound({ ...cenario, semente })
+    verificarRegrasGerais(cenario, resultado)
+    const { mesas, byes } = resultado
 
-    // Todos os 17 jogam, uma vez cada, em 2 mesas de 4 e 3 mesas de 3, sem byes.
+    // 2 mesas de 4 e 3 mesas de 3, sem byes.
     expect(byes).toEqual([])
     expect(mesas.map(m => m.length)).toEqual([4, 4, 3, 3, 3])
-    expect(mesas.flat().sort()).toEqual([...participantes].sort())
-
-    // Ninguém reencontra quem já esteve na sua mesa na rodada 1.
-    for (const mesa of mesas) {
-      for (const anterior of rodada1) {
-        expect(mesa.filter(n => anterior.includes(n)).length, `${mesa.join(', ')} repete a mesa ${anterior.join(', ')}`).toBeLessThanOrEqual(1)
-      }
-    }
-
     // Mesa 1 = os quatro vencedores (5 pontos).
     expect([...mesas[0]!].sort()).toEqual([...vencedores].sort())
-
     // Quem empatou (1 ponto) fica um em cada mesa restante, com jogadores de 0 ponto.
+    for (const mesa of mesas.slice(1)) expect(mesa.filter(n => empataram.includes(n))).toHaveLength(1)
+  })
+})
+
+describe('cenário 2: 16 jogadores, rodada 1 com três vitórias e um empate de 4', () => {
+  const cenario: Scenario = {
+    rodadas: [
+      {
+        // Cada mesa em ordem de assento.
+        mesas: [
+          ['GDamian', 'Rei do Crime', 'Kalel', 'countergamehouse'],
+          ['MarDog06', 'Nathan Cezar', 'Bruning', 'Ragnar Metaleiro'],
+          ['lucasfsanti', 'LukeVil21', 'Salsichão', 'Tuka Mu'],
+          ['LIP', 'Vinícius Mello', 'Cezinha', 'Viana'],
+        ],
+        resultados: [
+          'countergamehouse', // Mesa 1
+          'Bruning', // Mesa 2
+          'empate', // Mesa 3
+          'Vinícius Mello', // Mesa 4
+        ],
+      },
+    ],
+  }
+
+  const vencedores = ['countergamehouse', 'Bruning', 'Vinícius Mello']
+  const empataram = ['lucasfsanti', 'LukeVil21', 'Salsichão', 'Tuka Mu']
+
+  it('classificação após a rodada 1', () => {
+    const { classificacao } = pairNextRound(cenario)
+    expect(classificacao).toHaveLength(16)
+    expect(classificacao.slice(0, 3).map(s => s.player.name).sort()).toEqual([...vencedores].sort())
+    expect(classificacao.slice(3, 7).map(s => s.player.name).sort()).toEqual([...empataram].sort())
+    expect(classificacao.slice(7).every(s => s.points === 0)).toBe(true)
+  })
+
+  it('pareamento da rodada 2 (semente 1)', () => {
+    expect(formatPairing(pairNextRound({ ...cenario, semente: 1 }))).toBe(SAIDA_CENARIO_2)
+  })
+
+  it.each(SEMENTES)('regras do suíço valem para qualquer sorteio (semente %i)', (semente) => {
+    const resultado = pairNextRound({ ...cenario, semente })
+    verificarRegrasGerais(cenario, resultado)
+    const { mesas, byes, classificacao } = resultado
+
+    // 16 jogadores = 4 mesas de 4.
+    expect(byes).toEqual([])
+    expect(mesas.map(m => m.length)).toEqual([4, 4, 4, 4])
+
+    // Mesa 1: os três vencedores + quem sobe do grupo de 1 ponto,
+    // que é o melhor colocado entre os empatados (o 4º da classificação).
+    expect(mesas[0]!.filter(n => vencedores.includes(n))).toHaveLength(3)
+    expect(mesas[0]).toContain(classificacao[3]!.player.name)
+
+    // Os outros três empatados (todos da mesma mesa na rodada 1) ficam um em
+    // cada mesa restante, com três jogadores de 0 ponto, um de cada mesa
+    // da rodada 1 (GDamian/Rei/Kalel · MarDog06/Nathan/Ragnar · LIP/Cezinha/Viana).
     for (const mesa of mesas.slice(1)) {
       expect(mesa.filter(n => empataram.includes(n))).toHaveLength(1)
+      expect(mesa.filter(n => !empataram.includes(n) && !vencedores.includes(n))).toHaveLength(3)
     }
-
-    // Assento equilibrado: quem sentou mais para o fim na rodada 1 joga antes agora.
-    const posicaoAnterior = new Map<string, number>()
-    for (const mesa of rodada1) mesa.forEach((n, i) => posicaoAnterior.set(n, normalizedSeat(i, mesa.length)))
-    for (const mesa of mesas) {
-      const posicoes = mesa.map(n => posicaoAnterior.get(n)!)
-      expect(posicoes, `ordem de assento da mesa ${mesa.join(', ')}`).toEqual([...posicoes].sort((a, b) => b - a))
-    }
-
-    expect(tournament.rounds).toHaveLength(2)
   })
 })
 
 describe('validação do cenário', () => {
+  const base: Scenario = {
+    rodadas: [{ mesas: [['A', 'B', 'C', 'D'], ['E', 'F', 'G', 'H']], resultados: ['A', 'empate'] }],
+  }
+
   it('acusa nome que não está na lista de participantes', () => {
-    const errado: Scenario = { ...cenario, rodadas: [{ ...cenario.rodadas[0]!, resultados: ['empate', 'Vinicius', 'Murilo', 'Neeff', 'Rei do Crime'] }] }
-    expect(() => pairNextRound(errado)).toThrow(/“Vinicius” não está na lista/)
+    expect(() => pairNextRound({ ...base, participantes: ['A', 'B', 'C', 'D', 'E', 'F', 'G'] })).toThrow(/“H” não está na lista/)
   })
 
   it('acusa jogador em duas mesas', () => {
-    const mesas = cenario.rodadas[0]!.mesas.map(m => [...m])
-    mesas[4]![0] = 'Murilo'
-    expect(() => pairNextRound({ ...cenario, rodadas: [{ mesas, resultados: cenario.rodadas[0]!.resultados }] })).toThrow(/Murilo aparece em mais de uma mesa/)
+    expect(() => pairNextRound({ rodadas: [{ mesas: [['A', 'B', 'C', 'D'], ['E', 'F', 'G', 'A']], resultados: ['A', 'E'] }] })).toThrow(/A aparece em mais de uma mesa/)
   })
 
   it('acusa vencedor que não estava na mesa', () => {
-    const resultados = [...cenario.rodadas[0]!.resultados]
-    resultados[2] = 'Neeff'
-    expect(() => pairNextRound({ ...cenario, rodadas: [{ mesas: cenario.rodadas[0]!.mesas, resultados }] })).toThrow(/fora da mesa/)
+    expect(() => pairNextRound({ rodadas: [{ mesas: base.rodadas[0]!.mesas, resultados: ['E', 'empate'] }] })).toThrow(/fora da mesa/)
   })
 })
+
+const SAIDA_CENARIO_2 = [
+  'Mesa 1: 1º countergamehouse (5) | 2º Bruning (5) | 3º Vinícius Mello (5) | 4º lucasfsanti (1)',
+  'Mesa 2: 1º Salsichão (1) | 2º Nathan Cezar (0) | 3º Rei do Crime (0) | 4º LIP (0)',
+  'Mesa 3: 1º Viana (0) | 2º Ragnar Metaleiro (0) | 3º Tuka Mu (1) | 4º Kalel (0)',
+  'Mesa 4: 1º Cezinha (0) | 2º LukeVil21 (1) | 3º GDamian (0) | 4º MarDog06 (0)',
+].join('\n')

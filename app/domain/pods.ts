@@ -101,8 +101,9 @@ function localSearch(pods: number[][], costs: number[], cost: CostFn, rng: Rng) 
  * 3. Como algumas correções exigem mover 3 ou mais jogadores de uma vez
  *    (toda troca simples criaria um reencontro), a busca é iterada: a
  *    melhor solução é perturbada com trocas aleatórias e otimizada de
- *    novo, até várias tentativas seguidas sem melhora. Nunca piora o
- *    resultado da etapa 1.
+ *    novo, até várias tentativas seguidas sem melhora. Só troca a
+ *    solução por uma estritamente melhor, então nunca piora a etapa 1 e,
+ *    entre opções equivalentes, mantém a ordem da classificação.
  */
 export function pairSwiss({ rankedIds, points, history, rng = Math.random, sizes = podSizes(rankedIds.length), avoidRematches = true }: SwissPairingInput): string[][] {
   const n = rankedIds.length
@@ -172,13 +173,15 @@ export function pairSwiss({ rankedIds, points, history, rng = Math.random, sizes
       }
       localSearch(pods, costs, cost, rng)
       const total = totalCost(costs)
-      stale = total < bestTotal ? 0 : stale + 1
-      // "<=" deixa a busca andar por soluções de mesmo custo.
-      if (total <= bestTotal) {
+      // Só aceita melhora estrita: entre soluções de mesmo custo vale a
+      // montada pela classificação (quem sobe de mesa é o melhor colocado).
+      if (total < bestTotal) {
         best = pods
         bestCosts = costs
         bestTotal = total
+        stale = 0
       }
+      else stale++
     }
     pods = best
   }
