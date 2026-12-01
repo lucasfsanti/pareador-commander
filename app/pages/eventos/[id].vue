@@ -29,10 +29,6 @@
         <b class="mine__table cg-num">{{ myPod.bye ? 'Bye' : `Mesa ${myPod.table}` }}</b>
         <span v-if="!myPod.bye" class="mine__seat">Você joga em {{ mySeat }}º</span>
       </div>
-      <div v-if="clock" class="mine__clock">
-        <b class="cg-num">{{ clock }}</b>
-        <span>{{ clockLabel }}</span>
-      </div>
     </section>
 
     <!-- Campeão -->
@@ -101,7 +97,6 @@
     <section v-if="tab === 'round' && round" class="rounds">
       <div class="round-head">
         <h2 class="cg-h2 cg-on-casa">{{ round.label }}</h2>
-        <span v-if="clock && !myPod" class="cg-chip cg-chip--ghost cg-num">{{ clock }} · {{ clockLabel }}</span>
       </div>
       <div v-if="round.advancedIds?.length" class="cg-block cg-block--md">
         <div class="cg-block__head"><span class="cg-h3">Aguardando na final</span></div>
@@ -229,21 +224,17 @@ const error = computed(() => fetchError.value?.message)
 const t = computed(() => data.value?.tournament)
 
 // Acompanhamento ao vivo: recarrega enquanto o torneio não termina e a página está visível.
-const now = ref(Date.now())
 const onVisible = () => {
   if (document.visibilityState === 'visible' && t.value && t.value.status !== 'finished') void refresh()
 }
-let tick: ReturnType<typeof setInterval> | undefined
 let poll: ReturnType<typeof setInterval> | undefined
 onMounted(() => {
-  tick = setInterval(() => { now.value = Date.now() }, 1000)
   poll = setInterval(() => {
     if (document.visibilityState === 'visible' && t.value?.status !== 'finished' && !pending.value) void refresh()
   }, REFRESH_SECONDS * 1000)
   document.addEventListener('visibilitychange', onVisible)
 })
 onBeforeUnmount(() => {
-  clearInterval(tick)
   clearInterval(poll)
   document.removeEventListener('visibilitychange', onVisible)
 })
@@ -264,23 +255,6 @@ const sortedPods = computed(() => {
   const pods = round.value?.pods ?? []
   return myPod.value ? [myPod.value, ...pods.filter(p => p !== myPod.value)] : pods
 })
-
-/** Tempo da rodada estimado a partir do início do timer (o timer de verdade fica com o organizador). */
-const roundMinutes = computed(() => (round.value?.stage === 'top' ? t.value!.settings.topCutMinutes : t.value?.settings.roundMinutes ?? 0))
-const remainingMs = computed(() => {
-  const start = round.value?.startedAt
-  if (!start || !live.value) return undefined
-  return Date.parse(start) + roundMinutes.value * 60_000 - now.value
-})
-const clock = computed(() => {
-  const ms = remainingMs.value
-  if (ms === undefined) return ''
-  const total = Math.ceil(Math.abs(ms) / 1000)
-  const mm = String(Math.floor(total / 60)).padStart(2, '0')
-  const ss = String(total % 60).padStart(2, '0')
-  return `${ms < 0 ? '+' : ''}${mm}:${ss}`
-})
-const clockLabel = computed(() => (remainingMs.value !== undefined && remainingMs.value < 0 ? 'tempo esgotado (estimado)' : 'restantes (estimado)'))
 
 // ---------- inscrição ----------
 const myRegistration = ref<MyRegistration | null>(null)
@@ -472,9 +446,6 @@ async function deleteHere() {
 .mine__head { display: flex; flex-direction: column; gap: 4px; }
 .mine__table { font: 400 56px/1 var(--f-display); text-transform: uppercase; }
 .mine__seat { font: 600 16px/1.2 var(--f-sans); }
-.mine__clock { display: flex; flex-direction: column; align-items: flex-end; }
-.mine__clock b { font: 400 48px/1 var(--f-display); }
-.mine__clock span { font: 600 11px/1.3 var(--f-sans); letter-spacing: .16em; text-transform: uppercase; }
 
 .champion { display: flex; flex-wrap: wrap; align-items: stretch; }
 .champion__label { display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 18px 24px; border-right: var(--borda); }
@@ -502,6 +473,5 @@ a.prow__name:hover :deep(.pn__nm) { text-decoration: underline; }
 
 @media (max-width: 720px) {
   .mine__table { font-size: 44px; }
-  .mine__clock { align-items: flex-start; }
 }
 </style>

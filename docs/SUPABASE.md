@@ -15,11 +15,12 @@ Com isso, o site ganha um lado público:
   inscrições estiverem abertas. O app do organizador baixa as inscrições a cada 15 s e elas entram
   no torneio sozinhas (com um aviso na tela).
 - **Acompanhamento ao vivo.** A mesma página mostra a rodada atual com **a mesa e o assento do
-  jogador** em destaque e o tempo restante estimado, a classificação e as rodadas anteriores. Ela se
-  atualiza sozinha a cada 15 s.
+  jogador** em destaque, a classificação e as rodadas anteriores. Ela se atualiza sozinha a cada 15 s.
+  O timer da rodada fica só com o organizador (e no telão).
 - **Listas secretas até o fim.** Antes do torneio terminar, as listas não são gravadas em nenhuma
-  tabela pública: cada jogador vê só a própria inscrição, e o organizador vê todas. Com o torneio
-  encerrado, as listas ficam públicas no evento e na página de cada jogador.
+  tabela pública. Cada jogador vê só as próprias listas — na página de jogador dele, logado, e no
+  formulário de inscrição —, e o organizador vê todas. Com o torneio encerrado, as listas ficam
+  públicas no evento e na página de cada jogador.
 
 O que fica guardado:
 
@@ -35,7 +36,8 @@ O que fica guardado:
 | `player_stats` / `commander_stats` | views com o retrospecto de jogadores e comandantes (torneios encerrados) | público |
 
 Só organizadores gravam torneios; jogadores só mexem na própria inscrição e no próprio nome, pelas
-funções `register_for_tournament`, `withdraw_registration` e `update_profile`.
+funções `register_for_tournament`, `withdraw_registration` e `update_profile`. A função `my_decklists`
+devolve ao jogador logado as próprias listas de torneios ainda não encerrados.
 
 Inscrições feitas pela conta já chegam ligadas ao jogador. As digitadas pelo organizador (quem não
 tem conta, importação do EventLink) são ligadas ao cadastro pelo **e-mail**, senão pelo **id do EventLink**,
@@ -53,6 +55,7 @@ continuar um torneio em outro computador, abra-o pela página do evento → **Ab
    **Run**:
    1. [`supabase/migrations/20261201000000_historico.sql`](../supabase/migrations/20261201000000_historico.sql)
    2. [`supabase/migrations/20261202000000_inscricoes_online.sql`](../supabase/migrations/20261202000000_inscricoes_online.sql)
+   3. [`supabase/migrations/20261203000000_minhas_listas.sql`](../supabase/migrations/20261203000000_minhas_listas.sql)
 
    (Ou, com a [CLI do Supabase](https://supabase.com/docs/guides/cli): `supabase link` e `supabase db push`.)
 3. Autenticação, em **Authentication**:
@@ -96,12 +99,11 @@ Organizador:
 3. Ao parear a 1ª rodada as inscrições online se encerram. Inscrições que chegarem até o organizador
    sincronizar entram no suíço como inscrição atrasada.
 4. O botão do canto superior direito mostra o envio: *Salvo online*, *A enviar*, *Offline* ou
-   *Erro ao salvar*. O login fica guardado e continua valendo se o app abrir sem internet. O tempo da
-   rodada na página pública é estimado pelo início do timer — pausas e ajustes do timer não aparecem lá.
+   *Erro ao salvar*. O login fica guardado e continua valendo se o app abrir sem internet.
 
 Jogador: **Eventos** (menu) → evento → **Entrar ou criar conta** → colar a lista → **Inscrever-me**.
 Durante o torneio, a mesma página mostra a mesa dele. **Minha conta** lista as inscrições e leva ao
-histórico pessoal.
+histórico pessoal, onde ele vê as próprias listas mesmo antes de o torneio terminar.
 
 - **Excluir deste navegador** (Regras do torneio) apaga só a cópia local. Para apagar do banco,
   use **Excluir do histórico** na página pública do evento (organizadores).

@@ -33,8 +33,11 @@
         <PlayerName class="erow__cmd" :name="commanderLabel(e.commander ?? undefined) || 'sem comandante'" :commander="e.commander ?? undefined" :sub="false" size="sm" />
         <div class="erow__res">
           <span class="cg-tag" :class="e.champion ? 'cg-tag--dark' : 'cg-tag--line'">{{ finish(e) }}</span>
-          <span class="cg-muted cg-num">{{ e.points }} pts · {{ e.wins }}-{{ e.draws }}-{{ e.losses }}</span>
-          <UButton v-if="e.decklist" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" @click="() => { viewing = e }" />
+          <span v-if="!e.registrationOnly" class="cg-muted cg-num">{{ e.points }} pts · {{ e.wins }}-{{ e.draws }}-{{ e.losses }}</span>
+          <UTooltip v-if="e.decklist && e.privateList" text="Só você vê esta lista até o torneio terminar">
+            <UButton size="xs" variant="outline" icon="ic:round-lock" label="Minha lista" @click="() => { viewing = e }" />
+          </UTooltip>
+          <UButton v-else-if="e.decklist" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" @click="() => { viewing = e }" />
         </div>
       </div>
     </section>
@@ -49,6 +52,7 @@
 
     <UModal :open="!!viewing" :title="viewing ? `${viewing.tournaments.name} — ${commanderLabel(viewing.commander ?? undefined) || 'lista'}` : ''" @update:open="v => { if (!v) viewing = null }">
       <template #body>
+        <p v-if="viewing?.privateList" class="cg-muted mb-3">Só você vê esta lista até o torneio terminar.</p>
         <pre class="whitespace-pre-wrap text-xs font-mono">{{ viewing?.decklist }}</pre>
       </template>
       <template #footer>
@@ -98,6 +102,20 @@ interface EntryRow {
   champion: boolean
   dropped_after_round: number | null
   tournaments: { name: string; date: string | null; player_count: number; status: string }
+  /** Lista do próprio jogador num torneio não encerrado (só ele vê). */
+  privateList?: boolean
+  /** Inscrição online que ainda não entrou no torneio. */
+  registrationOnly?: boolean
+}
+interface MyDecklist {
+  tournament_id: string
+  entry_id: string | null
+  name: string
+  date: string | null
+  status: string
+  player_count: number
+  commander: string | null
+  decklist: string
 }
 
 const route = useRoute()
@@ -129,12 +147,39 @@ const { data, pending, error: fetchError } = useAsyncData(
 const isMe = computed(() => cloud.profile.value?.id === id.value)
 const error = computed(() => fetchError.value?.message)
 
-const entries = computed(() => [...(data.value?.entries ?? [])].sort((a, b) => (b.tournaments.date ?? '').localeCompare(a.tournaments.date ?? '')))
+// Na própria página, o jogador vê as listas que mandou mesmo antes do torneio terminar.
+const { data: myLists } = useAsyncData(
+  () => `minhas-listas-${id.value}`,
+  async () => {
+    if (!sb || !isMe.value) return []
+    const { data: rows, error: e } = await sb.rpc('my_decklists')
+    return e ? [] : (rows ?? []) as MyDecklist[]
+  },
+  { server: false, watch: [isMe] },
+)
+
+const entries = computed(() => {
+  const own = myLists.value ?? []
+  const rows: EntryRow[] = (data.value?.entries ?? []).map((e) => {
+    const mine = own.find(m => m.tournament_id === e.tournament_id && m.entry_id === e.id)
+    return mine && !e.decklist ? { ...e, decklist: mine.decklist, privateList: true } : e
+  })
+  for (const m of own) {
+    if (m.entry_id || rows.some(r => r.tournament_id === m.tournament_id)) continue
+    rows.push({
+      tournament_id: m.tournament_id, id: `inscricao-${m.tournament_id}`, commander: m.commander, decklist: m.decklist,
+      rank: null, points: 0, wins: 0, draws: 0, losses: 0, top_cut_seed: null, champion: false, dropped_after_round: null,
+      tournaments: { name: m.name, date: m.date, player_count: m.player_count, status: m.status },
+      privateList: true, registrationOnly: true,
+    })
+  }
+  return rows.sort((a, b) => (b.tournaments.date ?? '').localeCompare(a.tournaments.date ?? ''))
+})
 
 const commanders = computed(() => {
   const map = new Map<string, { commander: string; count: number; titles: number }>()
   for (const e of entries.value) {
-    if (!e.commander) continue
+    if (!e.commander || e.registrationOnly) continue
     const row = map.get(e.commander) ?? { commander: e.commander, count: 0, titles: 0 }
     row.count++
     if (e.champion) row.titles++
@@ -144,6 +189,7 @@ const commanders = computed(() => {
 })
 
 function finish(e: EntryRow): string {
+  if (e.registrationOnly) return e.tournaments.status === 'registration' ? 'Inscrito' : 'Inscrição pendente'
   if (e.champion) return 'Campeão'
   if (e.tournaments.status !== 'finished') return 'Em andamento'
   if (e.top_cut_seed) return `Top cut · seed ${e.top_cut_seed}`
