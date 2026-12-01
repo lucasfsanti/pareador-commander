@@ -1,21 +1,28 @@
 <template>
-  <UContainer class="py-8 max-w-4xl space-y-6">
-    <div class="flex items-center gap-3">
-      <UButton to="/" variant="ghost" icon="ic:round-arrow-back" aria-label="Voltar" />
-      <h1 class="text-3xl font-bold">Novo torneio</h1>
-    </div>
-    <p class="opacity-80">
-      Defina as regras agora; elas podem ser ajustadas depois em <strong>Configurações</strong>
-      (só o tipo de pontuação fica travado quando já houver resultados).
-    </p>
+  <div class="cg-inner">
+    <section class="cg-hero">
+      <div class="cg-hero__main">
+        <div class="cg-hero__chips">
+          <NuxtLink to="/" class="cg-chip cg-chip--ghost"><UIcon name="ic:round-arrow-back" />Torneios</NuxtLink>
+        </div>
+        <h1 class="cg-h1">Novo torneio</h1>
+        <p class="cg-lede cg-hero__lede">
+          Defina as regras agora; elas podem ser ajustadas depois em <strong>Regras</strong>
+          (só o tipo de pontuação fica travado quando já houver resultados).
+        </p>
+      </div>
+    </section>
 
-    <TournamentSettingsForm v-model="draft" />
-
-    <div class="flex justify-end gap-2 border-t border-default pt-4">
-      <UButton to="/" variant="ghost" label="Cancelar" />
-      <UButton icon="ic:round-check" label="Criar e abrir inscrições" :disabled="!draft.name.trim()" @click="createAndOpen" />
-    </div>
-  </UContainer>
+    <section class="cg-block form">
+      <div class="cg-block__body">
+        <TournamentSettingsForm v-model="draft" />
+      </div>
+      <div class="form__acts">
+        <UButton to="/" variant="outline" label="Cancelar" />
+        <UButton size="lg" icon="ic:round-check" label="Criar e abrir inscrições" :disabled="!draft.name.trim()" @click="createAndOpen" />
+      </div>
+    </section>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -30,3 +37,8 @@ function createAndOpen() {
   navigateTo(`/torneio/${t.id}/inscricao`)
 }
 </script>
+
+<style scoped>
+.form { max-width: 980px; }
+.form__acts { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; padding: 16px 24px; background: var(--nevoa); border-top: 2px solid var(--lilas); }
+</style>

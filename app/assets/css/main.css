@@ -1,26 +1,186 @@
 /*
- * Visual identity comes from the Counter-Time-Walk layer (tailwind, Nuxt UI,
- * Counter Game House palette and fonts). The layer's own `css` entry uses
- * `~/`, which Nuxt resolves against *this* project, so it has to be imported
- * explicitly here.
+ * Identidade visual "Palco" da Counter Game House — a mesma das Ligas
+ * (liga.boltshorts.com): Roxo Magia com a estampa C, barra Dark, faixa
+ * Amarelo Energia, blocos brancos com borda grossa e sombra sólida.
+ * Anton nos títulos e nomes, Jost no texto e Montserrat (tabular) nos números.
+ * As fontes vêm do npm (@fontsource) e entram no build: funcionam sem internet.
+ *
+ * O CSS do layer Counter-Time-Walk ainda é importado (Tailwind, Nuxt UI e as
+ * fontes do timer), mas os tokens dele são sobrescritos aqui.
  */
+@import "@fontsource/anton/400.css";
+@import "@fontsource/jost/400.css";
+@import "@fontsource/jost/500.css";
+@import "@fontsource/jost/600.css";
+@import "@fontsource/jost/700.css";
+@import "@fontsource/montserrat/500.css";
+@import "@fontsource/montserrat/600.css";
+@import "@fontsource/montserrat/700.css";
+@import "@fontsource/montserrat/800.css";
 @import "../../../layers/time-walk/app/assets/css/main.css";
 
-/*
- * Na paleta do Time Walk, textos "muted"/"dimmed" (ajuda, descrições,
- * placeholders) ficam roxo-escuro sobre fundo roxo. Aqui há muito texto de
- * apoio em formulários, então clareamos esses tons.
- */
+@theme static {
+  --font-sans: 'Jost', system-ui, sans-serif;
+  --font-display: 'Anton', Impact, sans-serif;
+  --font-num: 'Montserrat', system-ui, sans-serif;
+
+  --color-magia: #422872;
+  --color-luz: #5E277A;
+  --color-amarelo: #FECF05;
+  --color-mana: #104777;
+  --color-dark: #1E172D;
+  --color-nevoa: #F4F1FA;
+  --color-lilas: #E4DCF2;
+  --color-tinta: #55496B;
+  --color-claro: #C9BFDD;
+  --color-verde: #0F6B3A;
+  --color-vermelho: #B3261E;
+}
+
+/* Tema único (como na Liga): os mesmos tokens com ou sem a classe .dark. */
+:root,
+:root.dark,
 .dark {
-  --ui-text-muted: #c4b5fd;
-  --ui-text-dimmed: #9d8cc9;
+  --magia: #422872;
+  --luz: #5E277A;
+  --amarelo: #FECF05;
+  --mana: #104777;
+  --dark: #1E172D;
+  --branco: #FFFFFF;
+  --nevoa: #F4F1FA;
+  --lilas: #E4DCF2;
+  --tinta-2: #55496B;
+  --claro-2: #C9BFDD;
+  --verde: #0F6B3A;
+  --vermelho: #B3261E;
+  --borda: 3px solid var(--dark);
+  --sombra: 0 7px 0 var(--dark);
+  --f-display: 'Anton', Impact, sans-serif;
+  --f-sans: 'Jost', system-ui, sans-serif;
+  --f-num: 'Montserrat', system-ui, sans-serif;
+
+  --ui-primary: var(--magia);
+  --ui-secondary: var(--mana);
+  --ui-success: var(--verde);
+  --ui-info: var(--mana);
+  --ui-warning: #8A6100;
+  --ui-error: var(--vermelho);
+
+  --ui-text-dimmed: #7A6E8F;
+  --ui-text-muted: var(--tinta-2);
+  --ui-text-toned: #3B3150;
+  --ui-text: var(--dark);
+  --ui-text-highlighted: var(--dark);
+  --ui-text-inverted: var(--branco);
+
+  --ui-bg: var(--branco);
+  --ui-bg-muted: var(--nevoa);
+  --ui-bg-elevated: var(--nevoa);
+  --ui-bg-accented: var(--lilas);
+  --ui-bg-inverted: var(--dark);
+
+  --ui-border: var(--lilas);
+  --ui-border-muted: var(--lilas);
+  --ui-border-accented: var(--claro-2);
+  --ui-border-inverted: var(--dark);
+
+  --ui-radius: 0.75rem;
+  --ui-header-height: 72px;
+  color-scheme: light;
 }
-:root:not(.dark) {
-  --ui-text-muted: #5b4a86;
-  --ui-text-dimmed: #7a6aa3;
+
+html,
+body {
+  background: var(--magia) url('../img/brand/estampa-magia.svg');
+  background-size: 74px 81px;
+  color: var(--dark);
+  font-family: var(--f-sans);
+  -webkit-font-smoothing: antialiased;
 }
+
+:focus-visible { outline: 4px solid var(--amarelo); outline-offset: 2px; }
+
+/* ---------------- tipografia ---------------- */
+.cg-kicker { font: 600 13px/1.1 var(--f-sans); letter-spacing: .22em; text-transform: uppercase; }
+.cg-h1 { margin: 0; font: 400 clamp(44px, 6.4vw, 96px)/1 var(--f-display); text-transform: uppercase; color: var(--branco); overflow-wrap: anywhere; }
+.cg-h2 { margin: 0; font: 400 30px/1 var(--f-display); letter-spacing: .03em; text-transform: uppercase; }
+.cg-h3 { margin: 0; font: 400 22px/1.05 var(--f-display); letter-spacing: .04em; text-transform: uppercase; }
+.cg-outline-y { color: transparent; -webkit-text-stroke: 3px var(--amarelo); }
+.cg-lede { font: 500 18px/1.45 var(--f-sans); color: var(--claro-2); }
+.cg-muted { font: 500 14px/1.45 var(--f-sans); color: var(--tinta-2); }
+.cg-num { font-family: var(--f-num); font-variant-numeric: tabular-nums; }
+.cg-on-casa { color: var(--branco); }
+.cg-on-casa .cg-muted, .cg-on-casa-muted { color: var(--claro-2); }
+@media (max-width: 720px) { .cg-h2 { font-size: 25px; } .cg-outline-y { -webkit-text-stroke-width: 2px; } }
+
+/* ---------------- página ---------------- */
+.cg-inner { width: 100%; max-width: 1360px; margin: 0 auto; padding: 44px 32px 72px; display: flex; flex-direction: column; gap: 28px; }
+@media (max-width: 720px) { .cg-inner { padding: 24px 16px 64px; gap: 20px; } }
+
+.cg-hero { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 24px 28px; color: var(--branco); }
+.cg-hero__main { flex: 999 1 560px; min-width: 0; }
+.cg-hero__chips { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 20px; }
+.cg-hero__lede { margin-top: 16px; max-width: 820px; }
+.cg-hero__acts { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+
+/* ---------------- blocos ---------------- */
+.cg-block { position: relative; min-width: 0; border: var(--borda); border-radius: 36px; box-shadow: var(--sombra); overflow: hidden; background: var(--branco); color: var(--dark); }
+.cg-block--md { border-radius: 28px; }
+.cg-block--dark { background: var(--dark); color: var(--branco); }
+.cg-block--yellow { background: var(--amarelo); }
+.cg-block__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; padding: 18px 24px; border-bottom: var(--borda); }
+.cg-block--dark .cg-block__head { border-bottom-color: rgba(255, 255, 255, .16); }
+.cg-block__body { padding: 22px 24px; }
+.cg-block__foot { padding: 14px 24px; background: var(--nevoa); border-top: 2px solid var(--lilas); font: 500 13px/1.5 var(--f-sans); color: var(--tinta-2); }
+@media (max-width: 720px) {
+  .cg-block { border-radius: 26px; box-shadow: 0 5px 0 var(--dark); }
+  .cg-block__head, .cg-block__body { padding-left: 18px; padding-right: 18px; }
+}
+
+/* ---------------- chips e adesivos ---------------- */
+.cg-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 14px; border-radius: 999px; font: 600 12px/1 var(--f-sans); letter-spacing: .15em; text-transform: uppercase; white-space: nowrap; }
+.cg-chip--y { background: var(--amarelo); color: var(--dark); }
+.cg-chip--dark { background: var(--dark); color: var(--branco); }
+.cg-chip--ok { background: var(--verde); color: var(--branco); }
+.cg-chip--line { border: 2px solid var(--dark); color: var(--dark); }
+.cg-chip--ghost { border: 2px solid rgba(255, 255, 255, .45); color: var(--branco); }
+.cg-live { width: 10px; height: 10px; border-radius: 50%; background: #FF4B3E; box-shadow: 0 0 0 4px rgba(255, 75, 62, .28); animation: cg-pulse 1.6s ease-in-out infinite; }
+@keyframes cg-pulse { 50% { box-shadow: 0 0 0 8px rgba(255, 75, 62, 0); } }
+.cg-tag { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; font: 700 10px/1 var(--f-num); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; flex: none; }
+.cg-tag--dark { background: var(--dark); color: var(--amarelo); }
+.cg-tag--line { border: 2px solid var(--dark); color: var(--dark); }
+.cg-tag--mana { background: var(--mana); color: var(--branco); }
+.cg-sticker { display: inline-flex; align-items: center; gap: 8px; padding: 7px 16px; border: 3px solid var(--dark); border-radius: 999px; background: var(--amarelo); color: var(--dark);
+  font: 400 16px/1 var(--f-display); letter-spacing: .06em; text-transform: uppercase; box-shadow: 3px 3px 0 var(--dark); transform: rotate(-4deg); white-space: nowrap; }
+
+/* ---------------- abas (pílula escura) ---------------- */
+.cg-tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 5px; border-radius: 28px; background: var(--dark); align-self: flex-start; }
+.cg-tabs button { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 18px; border-radius: 999px; font: 600 13px/1 var(--f-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--branco); }
+.cg-tabs button:hover { background: rgba(255, 255, 255, .08); }
+.cg-tabs button.on { background: var(--amarelo); color: var(--dark); }
+@media (max-width: 720px) {
+  .cg-tabs { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .cg-tabs button { flex: none; padding: 0 14px; }
+}
+
+/* ---------------- faixa amarela (letreiro) ---------------- */
+.cg-ticker { background: var(--amarelo); border-top: 3px solid var(--dark); border-bottom: 3px solid var(--dark); overflow: hidden; white-space: nowrap; color: var(--dark); }
+.cg-ticker__run { display: inline-flex; align-items: center; gap: 26px; padding: 12px 0 12px 26px; animation: cg-run var(--run, 48s) linear infinite; }
+.cg-ticker__run span { font: 400 19px/1 var(--f-display); letter-spacing: .05em; text-transform: uppercase; }
+.cg-ticker__run img { width: 22px; height: 22px; }
+@keyframes cg-run { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .cg-ticker__run, .cg-live { animation: none; } }
+
+/* ---------------- campos (rótulos da Liga) ---------------- */
+.cg-section-title { font: 400 22px/1.05 var(--f-display); letter-spacing: .04em; text-transform: uppercase; color: var(--dark); }
+
+/* ---------------- tabelas simples ---------------- */
+.cg-table { width: 100%; border-collapse: collapse; font: 500 14px/1.3 var(--f-sans); }
+.cg-table th { height: 46px; padding: 0 14px; background: var(--dark); color: var(--claro-2); font: 600 12px/1 var(--f-sans); letter-spacing: .17em; text-transform: uppercase; text-align: left; white-space: nowrap; }
+.cg-table td { padding: 8px 14px; border-bottom: 2px solid var(--lilas); vertical-align: middle; }
+.cg-table tr:last-child td { border-bottom: 0; }
 
 @media print {
   header, footer, .no-print { display: none !important; }
-  body { background: white !important; color: black !important; }
+  html, body { background: white !important; color: black !important; }
 }

@@ -33,3 +33,12 @@ function csvCell(value: string | number | undefined): string {
 export function toCsv(rows: (string | number | undefined)[][]): string {
   return '\uFEFF' + rows.map(r => r.map(csvCell).join(';')).join('\n')
 }
+
+const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
+
+/** "2026-12-04" → "04 dezembro 26" (título vazado do cabeçalho, no estilo da Liga). */
+export function formatDateTitle(iso: string): string {
+  const [y, m, d] = iso.split('-')
+  const month = MONTHS[Number(m) - 1]
+  return y && month && d ? `${d} ${month} ${y.slice(-2)}` : iso
+}

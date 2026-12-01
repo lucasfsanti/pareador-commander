@@ -1,19 +1,22 @@
 <template>
-  <UContainer v-if="t" class="py-6 space-y-6">
-    <div class="flex flex-wrap items-start justify-between gap-4">
-      <div>
-        <div class="flex items-center gap-2">
-          <UButton :to="`/torneio/${t.id}`" variant="ghost" icon="ic:round-arrow-back" aria-label="Voltar ao torneio" />
-          <h1 class="text-3xl font-bold">Inscrição</h1>
+  <div v-if="t" class="cg-inner">
+    <section class="cg-hero">
+      <div class="cg-hero__main">
+        <div class="cg-hero__chips">
+          <NuxtLink :to="`/torneio/${t.id}`" class="cg-chip cg-chip--ghost back"><UIcon name="ic:round-arrow-back" />{{ t.settings.name }}</NuxtLink>
+          <span class="cg-chip cg-chip--y">{{ canRegister ? 'Inscrições abertas' : 'Inscrições encerradas' }}</span>
         </div>
-        <p class="opacity-70">{{ t.settings.name }} · {{ formatDate(t.settings.date) }} · {{ t.players.length }} inscritos · {{ withDeck }} com lista</p>
+        <h1 class="cg-h1">Inscrição</h1>
+        <p class="cg-lede cg-hero__lede">
+          {{ formatDate(t.settings.date) }} · {{ t.players.length }} inscritos · {{ withDeck }} com lista
+        </p>
       </div>
-      <div class="flex flex-wrap gap-2">
+      <div class="cg-hero__acts">
         <EventLinkExportModal :players="activePlayersList" :file-base="fileBase" />
         <UButton variant="outline" icon="ic:round-description" label="Baixar listas (.txt)" :disabled="!withDeck" @click="downloadDecklists" />
-        <UButton :to="`/torneio/${t.id}`" icon="ic:round-table-restaurant" label="Ir para as rodadas" />
+        <UButton :to="`/torneio/${t.id}`" size="lg" icon="ic:round-table-restaurant" label="Ir para as rodadas" />
       </div>
-    </div>
+    </section>
 
     <UAlert
       v-if="!canRegister"
@@ -24,79 +27,86 @@
       description="O torneio já está no top cut ou terminou. Ainda é possível corrigir nome, e-mail e lista dos inscritos."
     />
 
-    <div class="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+    <div class="reg">
       <!-- Formulário -->
-      <UCard :ui="{ root: 'max-w-none mx-0 w-full' }">
-        <template #header>
-          <h2 class="text-lg font-bold">{{ editingId ? 'Editar inscrição' : 'Nova inscrição' }}</h2>
-        </template>
-        <form class="space-y-4" @submit.prevent="save">
+      <section class="cg-block">
+        <div class="cg-block__head">
+          <h2 class="cg-h2">{{ editingId ? 'Editar inscrição' : 'Nova inscrição' }}</h2>
+        </div>
+        <form class="cg-block__body space-y-4" @submit.prevent="save">
           <UFormField label="Nome" required>
-            <UInput ref="nameInput" v-model="form.name" class="w-full" placeholder="Nome do jogador" autocomplete="off" />
+            <UInput ref="nameInput" v-model="form.name" size="lg" class="w-full" placeholder="Nome do jogador" autocomplete="off" />
           </UFormField>
-          <UFormField label="E-mail" help="Use o e-mail da conta Wizards para o jogador ser reconhecido no EventLink.">
-            <UInput v-model="form.email" type="email" class="w-full" placeholder="jogador@email.com" autocomplete="off" />
+          <UFormField label="E-mail (Wizards Account)" help="Use o e-mail da conta Wizards para o jogador ser reconhecido no EventLink.">
+            <UInput v-model="form.email" size="lg" type="email" class="w-full" placeholder="jogador@email.com" autocomplete="off" />
           </UFormField>
           <UFormField label="Lista do deck (formato MTG Arena)" help="No Moxfield/Archidekt: Export → MTG Arena. Inclua a seção “Commander”.">
-            <UTextarea v-model="form.decklist" :rows="12" class="w-full font-mono text-xs" :placeholder="DECK_PLACEHOLDER" />
+            <UTextarea v-model="form.decklist" :rows="10" class="w-full font-mono text-xs" :placeholder="DECK_PLACEHOLDER" />
           </UFormField>
 
-          <div v-if="deck" class="space-y-1 text-sm">
-            <p v-if="deck.commanders.length">
-              <UIcon name="ic:round-shield" class="align-middle" />
-              <strong>{{ deck.commanders.join(' + ') }}</strong>
-              <span class="opacity-70"> · {{ deck.mainCount }} cartas</span>
-              <span v-if="deck.name" class="opacity-70"> · “{{ deck.name }}”</span>
+          <div v-if="deck" class="deck">
+            <p v-if="deck.commanders.length" class="deck__ok">
+              <UIcon name="ic:round-shield" />
+              <span><strong>{{ deck.commanders.join(' + ') }}</strong> · {{ deck.mainCount }} cartas<template v-if="deck.name"> · “{{ deck.name }}”</template></span>
             </p>
-            <p v-for="e in deck.errors" :key="e" class="text-error">✕ {{ e }}</p>
-            <p v-for="w in deck.warnings" :key="w" class="text-warning">⚠ {{ w }}</p>
-            <p v-if="!deck.errors.length && !deck.warnings.length" class="text-success">✓ Lista válida.</p>
+            <p v-for="e in deck.errors" :key="e" class="deck__err">✕ {{ e }}</p>
+            <p v-for="w in deck.warnings" :key="w" class="deck__warn">⚠ {{ w }}</p>
+            <p v-if="!deck.errors.length && !deck.warnings.length" class="deck__ok">✓ Lista válida.</p>
           </div>
 
-          <UFormField v-if="!deck?.commanders.length" label="Comandante" help="Opcional quando a lista não identifica o comandante.">
-            <UInput v-model="form.commander" class="w-full" />
+          <UFormField v-if="!deck?.commanders.length" label="Comandante" help="Opcional quando a lista não identifica o comandante. Partners: “Tymna the Weaver + Thrasios, Triton Hero”.">
+            <UInput v-model="form.commander" size="lg" class="w-full" />
           </UFormField>
 
-          <div class="flex justify-end gap-2">
-            <UButton v-if="editingId" variant="ghost" label="Cancelar edição" @click="resetForm" />
+          <div v-if="previewCommander || form.name.trim()" class="preview">
+            <PlayerName :name="form.name.trim() || 'Nome do jogador'" :commander="previewCommander" />
+          </div>
+          <ArtFocusEditor v-if="previewCommander" :commander="previewCommander" @change="rememberFocus" />
+
+          <div class="flex justify-end gap-2 pt-2">
+            <UButton v-if="editingId" variant="outline" label="Cancelar edição" @click="resetForm" />
             <UButton
               type="submit"
+              size="lg"
               :icon="editingId ? 'ic:round-save' : 'ic:round-person-add'"
               :label="editingId ? 'Salvar alterações' : 'Inscrever'"
               :disabled="!form.name.trim() || !!deck?.errors.length || (!editingId && !canRegister)"
             />
           </div>
         </form>
-      </UCard>
+      </section>
 
       <!-- Inscritos -->
-      <div class="space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <h2 class="text-lg font-bold">Inscritos ({{ t.players.length }})</h2>
-          <UInput v-model="search" icon="ic:round-search" placeholder="Buscar" size="sm" />
+      <section class="cg-block">
+        <div class="cg-block__head">
+          <h2 class="cg-h2">Inscritos · {{ t.players.length }}</h2>
+          <UInput v-model="search" icon="ic:round-search" placeholder="Buscar" />
         </div>
-        <p v-if="!t.players.length" class="opacity-70">Ninguém inscrito ainda.</p>
-        <ul class="divide-y divide-default">
-          <li v-for="p in filteredPlayers" :key="p.id" class="flex items-center gap-3 py-2" :class="{ 'opacity-50': p.droppedAfterRound !== undefined, 'bg-elevated/30': p.id === editingId }">
-            <div class="min-w-0 flex-1">
-              <p class="font-semibold truncate">{{ p.name }}</p>
-              <p class="text-xs opacity-70 truncate">
-                {{ p.email || 'sem e-mail' }}<template v-if="p.commander"> · {{ p.commander }}</template>
-              </p>
-            </div>
-            <UBadge v-if="deckStatus(p).kind === 'ok'" color="success" variant="subtle" size="sm" label="lista ok" />
-            <UBadge v-else-if="deckStatus(p).kind === 'warn'" color="warning" variant="subtle" size="sm" :label="`${deckStatus(p).count} aviso(s)`" />
-            <UBadge v-else color="neutral" variant="outline" size="sm" label="sem lista" />
-            <UButton v-if="p.decklist" size="xs" variant="ghost" icon="ic:round-visibility" aria-label="Ver lista" @click="() => { viewing = p }" />
-            <UButton size="xs" variant="ghost" icon="ic:round-edit" aria-label="Editar" @click="edit(p)" />
+        <p v-if="!t.players.length" class="cg-block__body cg-muted">Ninguém inscrito ainda.</p>
+        <div
+          v-for="p in filteredPlayers"
+          :key="p.id"
+          class="urow"
+          :class="{ 'urow--drop': p.droppedAfterRound !== undefined, 'urow--editing': p.id === editingId }"
+        >
+          <PlayerName :player="p" :sub="[p.email || 'sem e-mail', commanderLabel(p.commander)].filter(Boolean).join(' · ')">
+            <template #tags>
+              <span v-if="deckStatus(p).kind === 'ok'" class="cg-tag cg-tag--dark">lista ok</span>
+              <span v-else-if="deckStatus(p).kind === 'warn'" class="cg-tag cg-tag--warn">{{ deckStatus(p).count }} aviso(s)</span>
+              <span v-else class="cg-tag cg-tag--line">sem lista</span>
+            </template>
+          </PlayerName>
+          <div class="urow__acts">
+            <UButton v-if="p.decklist" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" @click="() => { viewing = p }" />
+            <UButton size="xs" variant="outline" icon="ic:round-edit" label="Editar" @click="edit(p)" />
             <UButton
               v-if="!hasPlayed(p.id)"
-              size="xs" variant="ghost" color="error" icon="ic:round-delete" aria-label="Remover"
+              size="xs" variant="outline" color="error" icon="ic:round-delete" aria-label="Remover"
               @click="remove(p)"
             />
-          </li>
-        </ul>
-      </div>
+          </div>
+        </div>
+      </section>
     </div>
 
     <UModal :open="!!viewing" :title="viewing ? `${viewing.name} — ${viewing.commander ?? 'lista'}` : ''" @update:open="v => { if (!v) viewing = null }">
@@ -110,15 +120,18 @@
         </div>
       </template>
     </UModal>
-  </UContainer>
+  </div>
 
-  <UContainer v-else class="py-10">
-    <p>Torneio não encontrado.</p>
-    <UButton to="/" class="mt-4" label="Voltar" />
-  </UContainer>
+  <div v-else class="cg-inner">
+    <div class="cg-block cg-block__body">
+      <p class="cg-h3">Torneio não encontrado</p>
+      <UButton to="/" class="mt-4" label="Voltar aos torneios" />
+    </div>
+  </div>
 </template>
 
 <script setup lang="ts">
+import { commanderLabel } from '~/domain/commanders'
 import { parseArenaDecklist } from '~/domain/decklist'
 import { decklistsText } from '~/domain/exporters'
 import { activePlayers, addPlayer, findDuplicate, removePlayer } from '~/domain/tournament'
@@ -160,6 +173,23 @@ function deckStatus(p: Player): { kind: 'ok' | 'warn' | 'none'; count: number } 
   const count = parsed.errors.length + parsed.warnings.length
   return { kind: count ? 'warn' : 'ok', count }
 }
+
+const previewCommander = computed(() => commanderFromForm())
+
+/** Guarda no torneio o foco ajustado à mão, para ir junto no backup. */
+function rememberFocus(key: string, focus: { fx: number; fy: number } | undefined) {
+  const tournament = t.value!
+  const next = Object.fromEntries(Object.entries(tournament.artFocus ?? {}).filter(([k]) => k !== key))
+  if (focus) next[key] = focus
+  tournament.artFocus = Object.keys(next).length ? next : undefined
+}
+
+// "Editar" vindo da aba Jogadores do torneio.
+onMounted(() => {
+  const id = route.query.editar
+  const player = typeof id === 'string' ? t.value?.players.find(p => p.id === id) : undefined
+  if (player) edit(player)
+})
 
 function commanderFromForm(): string | undefined {
   return deck.value?.commanders.length ? deck.value.commanders.join(' + ') : form.commander.trim() || undefined
@@ -234,3 +264,22 @@ async function copyDeck() {
   toast.add({ title: 'Lista copiada', color: 'success' })
 }
 </script>
+
+<style scoped>
+.back:hover { border-color: var(--amarelo); }
+.reg { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 24px; align-items: start; }
+@media (max-width: 1000px) { .reg { grid-template-columns: minmax(0, 1fr); } }
+.deck { display: flex; flex-direction: column; gap: 6px; font: 500 14px/1.35 var(--f-sans); }
+.deck p { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 12px; border-radius: 12px; }
+.deck__ok { background: #E2F3E9; color: var(--verde); }
+.deck__err { background: #FBE4E2; color: var(--vermelho); }
+.deck__warn { background: #FFF3C4; color: #6B4B00; }
+.preview { display: flex; margin: 4px -24px 0; border-top: 2px solid var(--lilas); }
+.urow { display: flex; flex-wrap: wrap; align-items: stretch; border-bottom: 2px solid var(--lilas); }
+.urow:last-child { border-bottom: 0; }
+.urow > :deep(.pn) { flex: 1 1 320px; }
+.urow--drop { opacity: .55; }
+.urow--editing { background: var(--nevoa); }
+.urow__acts { display: flex; align-items: center; gap: 6px; padding: 8px 16px; margin-left: auto; }
+.cg-tag--warn { background: #FFF3C4; color: #6B4B00; }
+</style>

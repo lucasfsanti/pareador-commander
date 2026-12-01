@@ -51,7 +51,7 @@
     <section class="space-y-4">
       <h3 class="section-title">Pontuação</h3>
       <div class="flex flex-wrap items-center gap-2">
-        <span class="text-sm opacity-80">Modelos:</span>
+        <span class="text-sm text-tinta">Modelos:</span>
         <UButton
           v-for="preset in availablePresets"
           :key="preset.label"
@@ -84,7 +84,7 @@
         </UFormField>
         <UFormField v-if="settings.pairing.incompletePods === 'byes'" label="Bye"><UInputNumber v-model="settings.scoring.bye" :min="0" class="w-full" /></UFormField>
       </div>
-      <p class="text-xs opacity-70">
+      <p class="text-sm text-tinta">
         <template v-if="settings.scoring.type === 'wdl'">
           Empate: os jogadores ainda vivos no fim do tempo empatam; quem foi eliminado antes leva derrota.
         </template>
@@ -144,9 +144,11 @@ function toggleTopCut(on: boolean) {
 
 <style scoped>
 .section-title {
-  font-size: 1.1rem;
-  font-weight: 700;
-  border-bottom: 1px solid var(--ui-border);
-  padding-bottom: 0.25rem;
+  font: 400 22px/1.05 var(--f-display);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--dark);
+  border-bottom: 2px solid var(--lilas);
+  padding-bottom: 8px;
 }
 </style>

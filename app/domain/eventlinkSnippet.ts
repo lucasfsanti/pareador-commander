@@ -2,7 +2,7 @@
  * Script para rodar no console do navegador, numa aba logada do EventLink
  * (https://eventlink.wizards.com/.../events/<id>). Ele usa a sessão do
  * próprio organizador para ler a lista de inscritos via a API GraphQL
- * interna do EventLink e copia um JSON para colar no Pareador Commander.
+ * interna do EventLink e copia um JSON para colar no Commander.
  *
  * EXPERIMENTAL: a API não é pública nem documentada pela Wizards (o
  * endpoint e o cookie foram identificados a partir do projeto open source
@@ -33,13 +33,13 @@ const SCRIPT = String.raw`(async () => {
     if (!res.errors && res.data && res.data.event) { event = res.data.event; break; }
     lastError = res.errors;
   }
-  if (!event) { console.error('[Pareador Commander] Falha ao consultar o EventLink:', lastError); alert('Falha ao consultar o EventLink — detalhes no console.'); return; }
+  if (!event) { console.error('[Commander] Falha ao consultar o EventLink:', lastError); alert('Falha ao consultar o EventLink — detalhes no console.'); return; }
   const interested = new Map((event.interestedPlayers || []).filter(p => p.emailAddress).map(p => [p.personaId, p.emailAddress]));
   const players = (event.registeredPlayers || []).map(p => Object.assign({}, p, { emailAddress: p.emailAddress || interested.get(p.personaId) || null }));
   const out = { source: 'eventlink', eventId: String(event.id), title: event.title, emailsAvailable: players.some(p => p.emailAddress), players };
   const text = JSON.stringify(out);
   const summary = players.length + ' inscritos (' + players.filter(p => p.emailAddress).length + ' com e-mail).';
-  try { await navigator.clipboard.writeText(text); alert('Copiado! ' + summary + ' Cole na tela de importação do Pareador Commander.'); }
+  try { await navigator.clipboard.writeText(text); alert('Copiado! ' + summary + ' Cole na tela de importação do Commander.'); }
   catch (e) { if (typeof copy === 'function') { copy(text); alert('Copiado! ' + summary); } else { console.log(text); alert(summary + ' Copie o JSON impresso no console.'); } }
 })();`
 
