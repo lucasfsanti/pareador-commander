@@ -13,6 +13,18 @@ function withPlayers(n: number, settings: Partial<TournamentSettings> = {}): Tou
   return t
 }
 
+describe('padrões de um torneio novo', () => {
+  it('4 rodadas de 60 min, suíço, mesas de 3, assento equilibrado, evita reencontros, cEDH 5/1/0, sem top cut', () => {
+    const s = normalizeSettings({})
+    expect(s.swissRounds).toBe(4)
+    expect(s.roundMinutes).toBe(60)
+    expect(s.pairing).toEqual({ method: 'swiss', incompletePods: 'threes', seating: 'balanced', avoidRematches: true })
+    expect(s.scoring.type).toBe('wdl')
+    expect(matchingPreset(s.scoring)?.label).toBe('cEDH (5 / 1 / 0)')
+    expect(s.topCut).toBe(0)
+  })
+})
+
 describe('normalizeSettings', () => {
   it('descarta os turnos extras de torneios antigos', () => {
     expect(normalizeSettings({ name: 'Antigo', extraTurns: 3 } as never)).not.toHaveProperty('extraTurns')

@@ -53,7 +53,7 @@ timer, dá nome a ele ("Rodada 2", "Final"...) e sincroniza o estado entre abas 
 `BroadcastChannel`.
 
 O timer da rodada tem a duração configurada no torneio (`duration` do Time Walk), então o
-botão/atalho de reiniciar volta para o tempo da rodada (ex.: 80 min), ou do top cut.
+botão/atalho de reiniciar volta para o tempo da rodada (ex.: 60 min), ou do top cut.
 
 ## Desenvolvimento
 

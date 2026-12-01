@@ -3,12 +3,12 @@ import type { IncompletePods, PairingMethod, ScoringConfig, ScoringType, Seating
 export const DEFAULT_SETTINGS: TournamentSettings = {
   name: 'Torneio de Commander',
   date: new Date().toISOString().slice(0, 10),
-  roundMinutes: 80,
+  roundMinutes: 60,
   topCutMinutes: 90,
   swissRounds: 4,
   pairing: { method: 'swiss', incompletePods: 'threes', seating: 'balanced', avoidRematches: true },
   scoring: { type: 'wdl', win: 5, draw: 1, loss: 0, placement: [4, 3, 2, 1, 0], bye: 5 },
-  topCut: 4,
+  topCut: 0,
   opponentWinFloor: 0.25,
 }
 
