@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { podPlan } from '../app/domain/pods'
 import { seededRng } from '../app/domain/random'
-import { DEFAULT_SETTINGS, normalizeSettings } from '../app/domain/settings'
+import { DEFAULT_SETTINGS, matchingPreset, normalizeSettings, SCORING_PRESETS } from '../app/domain/settings'
 import { computeStandings } from '../app/domain/standings'
 import { addPlayer, advance, createTournament, currentRound, hasReportedResults, reportResult, undoCurrentRound } from '../app/domain/tournament'
 import type { Tournament, TournamentSettings } from '../app/domain/types'
@@ -14,12 +14,35 @@ function withPlayers(n: number, settings: Partial<TournamentSettings> = {}): Tou
 }
 
 describe('normalizeSettings', () => {
+  it('descarta os turnos extras de torneios antigos', () => {
+    expect(normalizeSettings({ name: 'Antigo', extraTurns: 3 } as never)).not.toHaveProperty('extraTurns')
+  })
+
   it('migra o formato antigo (points) e completa os padrões', () => {
     const s = normalizeSettings({ name: 'Antigo', roundMinutes: 75, points: { win: 3, draw: 1, loss: 0 } } as never)
     expect(s.scoring).toMatchObject({ type: 'wdl', win: 3, draw: 1, loss: 0, bye: 3 })
     expect(s.pairing).toEqual(DEFAULT_SETTINGS.pairing)
     expect(s.topCutMinutes).toBe(75)
     expect('points' in s).toBe(false)
+  })
+})
+
+describe('modelos de pontuação', () => {
+  it('reconhece o modelo correspondente à pontuação atual', () => {
+    expect(matchingPreset(DEFAULT_SETTINGS.scoring)?.label).toBe('cEDH (5 / 1 / 0)')
+    expect(matchingPreset({ ...DEFAULT_SETTINGS.scoring, win: 3 })?.label).toBe('Clássico (3 / 1 / 0)')
+    expect(matchingPreset({ ...DEFAULT_SETTINGS.scoring, type: 'placement' })?.label).toBe('Colocação (4 / 3 / 2 / 1)')
+  })
+
+  it('nenhum modelo quando a pontuação é personalizada', () => {
+    expect(matchingPreset({ ...DEFAULT_SETTINGS.scoring, win: 7 })).toBeUndefined()
+    expect(matchingPreset({ ...DEFAULT_SETTINGS.scoring, type: 'placement', placement: [5, 3, 1, 0, 0] })).toBeUndefined()
+  })
+
+  it('cada modelo aplicado é reconhecido', () => {
+    for (const preset of SCORING_PRESETS) {
+      expect(matchingPreset({ ...DEFAULT_SETTINGS.scoring, ...preset.scoring })).toBe(preset)
+    }
   })
 })
 

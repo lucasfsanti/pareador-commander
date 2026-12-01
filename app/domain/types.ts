@@ -86,8 +86,6 @@ export interface TournamentSettings {
   roundMinutes: number
   /** Duração das rodadas do top cut (semifinais e final). */
   topCutMinutes: number
-  /** Turnos adicionais após o fim do tempo (0 = nenhum), exibidos no telão. */
-  extraTurns: number
   swissRounds: number
   pairing: PairingConfig
   scoring: ScoringConfig

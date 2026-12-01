@@ -21,7 +21,6 @@ export function tickerItems(t: Tournament): string[] {
     items.push('Inscrições abertas')
   }
   items.push(`${activePlayers(t).length} jogadores`)
-  if (s.extraTurns) items.push(`Ao fim do tempo: mais ${s.extraTurns} ${s.extraTurns === 1 ? 'turno' : 'turnos'}`)
   if (s.topCut && t.status !== 'top' && t.status !== 'finished') items.push(`Top ${s.topCut} no fim do suíço`)
   items.push(s.scoring.type === 'wdl'
     ? `Pontuação ${s.scoring.win}/${s.scoring.draw}/${s.scoring.loss}`
