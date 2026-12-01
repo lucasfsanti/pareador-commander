@@ -10,7 +10,7 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
 - **Criação com regras configuráveis** (`/novo`):
   - **Pareamento:** suíço (agrupa por pontuação) ou aleatório; jogadores excedentes em
     **mesas de 3** ou com **bye**; ordem de assento **equilibrada** ou sorteada; evitar reencontros.
-  - **Tempo:** duração da rodada, duração do top cut e turnos extras após o tempo (aviso no telão).
+  - **Tempo:** duração da rodada e duração do top cut.
   - **Pontuação:** vitória/empate/derrota (modelos cEDH 5/1/0 e clássico 3/1/0) ou
     **por colocação** (ex.: 4/3/2/1); pontos do bye configuráveis.
   - **Top cut:** sem top cut, Top 4, Top 10 ou Top 16.
@@ -53,7 +53,7 @@ timer, dá nome a ele ("Rodada 2", "Final"...) e sincroniza o estado entre abas 
 `BroadcastChannel`.
 
 O timer da rodada tem a duração configurada no torneio (`duration` do Time Walk), então o
-botão/atalho de reiniciar volta para o tempo da rodada (ex.: 80 min), ou do top cut.
+botão/atalho de reiniciar volta para o tempo da rodada (ex.: 60 min), ou do top cut.
 
 ## Desenvolvimento
 

@@ -3,13 +3,12 @@ import type { IncompletePods, PairingMethod, ScoringConfig, ScoringType, Seating
 export const DEFAULT_SETTINGS: TournamentSettings = {
   name: 'Torneio de Commander',
   date: new Date().toISOString().slice(0, 10),
-  roundMinutes: 80,
+  roundMinutes: 60,
   topCutMinutes: 90,
-  extraTurns: 0,
   swissRounds: 4,
   pairing: { method: 'swiss', incompletePods: 'threes', seating: 'balanced', avoidRematches: true },
   scoring: { type: 'wdl', win: 5, draw: 1, loss: 0, placement: [4, 3, 2, 1, 0], bye: 5 },
-  topCut: 4,
+  topCut: 0,
   opponentWinFloor: 0.25,
 }
 
@@ -39,6 +38,16 @@ export const SCORING_PRESETS: { label: string; scoring: Partial<ScoringConfig> }
   { label: 'Colocação (4 / 3 / 2 / 1)', scoring: { type: 'placement', placement: [4, 3, 2, 1, 0], bye: 3 } },
 ]
 
+/** Modelo de pontuação que corresponde à configuração atual (para destacar o botão). */
+export function matchingPreset(scoring: ScoringConfig): (typeof SCORING_PRESETS)[number] | undefined {
+  return SCORING_PRESETS.find((preset) => {
+    const p = preset.scoring
+    if (p.type !== scoring.type) return false
+    if (scoring.type === 'placement') return p.placement!.slice(0, 4).every((v, i) => v === scoring.placement[i])
+    return p.win === scoring.win && p.draw === scoring.draw && p.loss === scoring.loss
+  })
+}
+
 export const TOP_CUT_OPTIONS: { value: TopCutSize; label: string }[] = [
   { value: 0, label: 'Sem top cut' },
   { value: 4, label: 'Top 4 (mesa final)' },
@@ -51,7 +60,11 @@ export function maxMatchPoints(scoring: ScoringConfig): number {
   return scoring.type === 'placement' ? Math.max(...scoring.placement) : scoring.win
 }
 
-type LegacySettings = Partial<TournamentSettings> & { points?: { win: number; draw: number; loss: number } }
+type LegacySettings = Partial<TournamentSettings> & {
+  points?: { win: number; draw: number; loss: number }
+  /** Turnos extras após o tempo (removido). */
+  extraTurns?: number
+}
 
 /** Completa configurações antigas/parciais com os padrões (migração de backups). */
 export function normalizeSettings(input: LegacySettings = {}): TournamentSettings {
@@ -63,7 +76,7 @@ export function normalizeSettings(input: LegacySettings = {}): TournamentSetting
   }
   const placement = [...scoring.placement]
   while (placement.length < 5) placement.push(0)
-  const { points: _points, ...rest } = input
+  const { points: _points, extraTurns: _extraTurns, ...rest } = input
   return {
     ...DEFAULT_SETTINGS,
     ...rest,

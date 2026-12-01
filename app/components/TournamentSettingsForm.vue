@@ -16,7 +16,7 @@
     <!-- Rodadas e tempo -->
     <section class="space-y-4">
       <h3 class="section-title">Rodadas e tempo</h3>
-      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="grid gap-4 sm:grid-cols-3">
         <UFormField label="Rodadas" :help="playerCount ? `Sugestão para ${playerCount} jogadores: ${suggested}` : undefined">
           <UInputNumber v-model="settings.swissRounds" :min="1" :max="15" class="w-full" />
         </UFormField>
@@ -25,9 +25,6 @@
         </UFormField>
         <UFormField v-if="settings.topCut" label="Tempo do top cut (min)">
           <UInputNumber v-model="settings.topCutMinutes" :min="10" :max="240" :step="5" class="w-full" />
-        </UFormField>
-        <UFormField label="Turnos extras após o tempo" help="0 = nenhum; aparece no telão quando o tempo acaba">
-          <UInputNumber v-model="settings.extraTurns" :min="0" :max="10" class="w-full" />
         </UFormField>
       </div>
     </section>
@@ -55,11 +52,14 @@
         <UButton
           v-for="preset in availablePresets"
           :key="preset.label"
-          size="xs"
-          variant="outline"
+          size="sm"
+          :variant="activePreset === preset ? 'solid' : 'outline'"
+          :icon="activePreset === preset ? 'ic:round-check' : undefined"
+          :aria-pressed="activePreset === preset"
           :label="preset.label"
           @click="applyPreset(preset.scoring)"
         />
+        <span v-if="!activePreset" class="text-sm text-tinta">Personalizada</span>
       </div>
       <UFormField label="Tipo de pontuação" :help="lockScoringType ? 'Não pode mudar depois que há resultados lançados.' : undefined">
         <URadioGroup
@@ -115,7 +115,7 @@
 <script setup lang="ts">
 import { suggestedSwissRounds } from '~/domain/pods'
 import {
-  INCOMPLETE_POD_OPTIONS, PAIRING_METHOD_OPTIONS, SCORING_PRESETS, SCORING_TYPE_OPTIONS, SEATING_OPTIONS, TOP_CUT_OPTIONS,
+  INCOMPLETE_POD_OPTIONS, matchingPreset, PAIRING_METHOD_OPTIONS, SCORING_PRESETS, SCORING_TYPE_OPTIONS, SEATING_OPTIONS, TOP_CUT_OPTIONS,
 } from '~/domain/settings'
 import type { ScoringConfig, TopCutSize, TournamentSettings } from '~/domain/types'
 
@@ -124,6 +124,7 @@ const settings = defineModel<TournamentSettings>({ required: true })
 const suggested = computed(() => suggestedSwissRounds(props.playerCount ?? 0))
 const radioUi = { fieldset: 'grid gap-2 sm:grid-cols-2 w-full', item: 'w-full' }
 
+const activePreset = computed(() => matchingPreset(settings.value.scoring))
 const availablePresets = computed(() =>
   props.lockScoringType ? SCORING_PRESETS.filter(p => p.scoring.type === settings.value.scoring.type) : SCORING_PRESETS,
 )

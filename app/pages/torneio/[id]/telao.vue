@@ -17,9 +17,6 @@
         <div class="tv__clock">
           <Timer :timer-id="timerId" :palette="palette" :show-delete="false" />
         </div>
-        <p v-if="timeUp && t.settings.extraTurns" class="cg-sticker tv__extra">
-          Tempo! Mais {{ t.settings.extraTurns }} {{ t.settings.extraTurns === 1 ? 'turno' : 'turnos' }}
-        </p>
       </section>
 
       <section v-if="round" class="tv__pods" :style="{ '--cols': columns }">
@@ -98,7 +95,6 @@ const roundTitle = computed(() => {
 const { timerId, palette } = useRoundTimer()
 const { isMuted, toggleMute } = useSound()
 const controls = useTimer(timerId.value)
-const timeUp = computed(() => useTimerList().timers.value.find(x => x.timerId === timerId.value)?.currentTime === 0)
 
 useHead({ title: () => `${t.value?.settings.name ?? 'Telão'} — ${round.value?.label ?? ''}` })
 
@@ -155,7 +151,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 .tv__clock :deep(.timer-adjustments) { display: none; }
 .tv__clock :deep(.flex) { justify-content: flex-start; opacity: .2; transition: opacity .2s; }
 .tv__clock :deep(.flex:hover) { opacity: 1; }
-.tv__extra { margin-top: 8px; font-size: clamp(22px, 2.4vw, 40px); padding: 12px 24px; }
 
 .tv__pods { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 18px; align-content: start; }
 .tvpod { border-radius: 24px; border-color: #000; box-shadow: 0 6px 0 #000; }
@@ -186,7 +181,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
   .tv__round { margin: 0; font-size: min(9vw, 12vh); color: var(--amarelo); }
   .tv__clock :deep(.timer-display) { font-size: min(31vw, 56vh); text-align: center; margin: .5vh 0 2vh; }
   .tv__clock :deep(.flex) { justify-content: center; }
-  .tv__extra { font-size: min(5vw, 7vh); padding: 1vh 3vw; }
 }
 
 .tv__help { margin: 0; padding: 6px; text-align: center; font: 500 12px/1.2 var(--f-sans); color: var(--claro-2); opacity: .5; }
