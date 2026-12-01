@@ -67,9 +67,6 @@
                   :disabled="t.status === 'finished'"
                   @click="startRound(t, round)"
                 />
-                <UTooltip :text="pipSupported ? 'Timer flutuante (picture-in-picture)' : 'Requer Chrome ou Edge 116+'">
-                  <UButton icon="ic:round-picture-in-picture-alt" variant="outline" :disabled="!pipSupported" aria-label="Timer flutuante" @click="pipOpen ? closePiP() : openPiP()" />
-                </UTooltip>
                 <UTooltip :text="isMuted ? 'Ativar sons' : 'Mutar sons'">
                   <UButton :icon="isMuted ? 'ic:round-volume-off' : 'ic:round-volume-up'" variant="outline" :aria-label="isMuted ? 'Ativar sons' : 'Mutar sons'" @click="toggleMute()" />
                 </UTooltip>
@@ -227,7 +224,6 @@ const { useTournament, remove } = useTournaments()
 const t = useTournament(() => String(route.params.id))
 
 const { timerId, palette, startRound } = useRoundTimer()
-const { isOpen: pipOpen, isSupported: pipSupported, openPiP, closePiP } = usePiP()
 const { isMuted, toggleMute } = useSound()
 
 const SOURCE_LABEL: Record<PlayerSource, string> = { manual: 'manual', csv: 'lista', eventlink: 'EventLink' }

@@ -180,50 +180,6 @@ body {
 .cg-table td { padding: 8px 14px; border-bottom: 2px solid var(--lilas); vertical-align: middle; }
 .cg-table tr:last-child td { border-bottom: 0; }
 
-/* ---------------- timer flutuante (picture-in-picture) ----------------
- * A janela PiP do Time Walk copia as folhas de estilo da página e monta o
- * PiPView (layer) nela; estas regras dão a ela o visual do app: fundo Dark com
- * a estampa C, nome da rodada em amarelo e dígitos em Anton.
- */
-html:has(.pip-content),
-body:has(.pip-content) {
-  background: var(--dark) url('../img/brand/estampa-dark.svg');
-  background-size: 74px 81px;
-  color: var(--branco);
-}
-.pip-content { padding: 0 !important; gap: 0 !important; }
-.pip-timer-slot { padding: 3cqw; }
-.pip-timer-slot [data-slot="root"] {
-  background: var(--dark);
-  border: 3px solid #000;
-  border-radius: 7cqw;
-  box-shadow: 0 1.6cqw 0 #000;
-}
-.pip-timer-slot [data-slot="root"].timer-card--active:not(.timer-card--alarming) { box-shadow: 0 1.6cqw 0 #000; }
-.pip-timer-slot [data-slot="body"] { gap: 2cqw !important; }
-.pip-timer-slot .timer-name-label,
-.pip-timer-slot .timer-name-input {
-  font-family: var(--f-display);
-  font-weight: 400;
-  font-size: clamp(1rem, min(7cqw, 9vh), 3rem) !important;
-  letter-spacing: .05em;
-  text-transform: uppercase;
-  color: var(--amarelo) !important;
-  text-shadow: none;
-}
-.pip-timer-slot .timer-name-label { width: auto !important; height: auto !important; display: block !important; white-space: nowrap; }
-.pip-timer-slot .flex.gap-2 button { width: min(11cqw, 15vh); height: min(11cqw, 15vh); }
-.pip-timer-slot .timer-display {
-  font-family: var(--f-display);
-  /* limitado pela altura da janela também, para nome + dígitos + botões caberem */
-  font-size: min(34cqw, 44vh) !important;
-  line-height: .95;
-  letter-spacing: .01em;
-  color: var(--branco);
-  text-shadow: none;
-  margin: 0;
-}
-
 @media print {
   header, footer, .no-print { display: none !important; }
   html, body { background: white !important; color: black !important; }
