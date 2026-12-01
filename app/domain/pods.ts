@@ -37,19 +37,6 @@ export function timesPaired(history: OpponentHistory, a: string, b: string): num
 
 const REPEAT_WEIGHT = 1000
 
-function podCost(pod: string[], history: OpponentHistory, points: Map<string, number>, repeatWeight = REPEAT_WEIGHT): number {
-  let cost = 0
-  for (let i = 0; i < pod.length; i++) {
-    for (let j = i + 1; j < pod.length; j++) {
-      const a = pod[i]!
-      const b = pod[j]!
-      cost += repeatWeight * timesPaired(history, a, b)
-      cost += Math.abs((points.get(a) ?? 0) - (points.get(b) ?? 0))
-    }
-  }
-  return cost
-}
-
 export interface SwissPairingInput {
   /** Jogadores a parear, já ordenados pela classificação atual (melhor primeiro). */
   rankedIds: string[]
@@ -62,28 +49,18 @@ export interface SwissPairingInput {
   avoidRematches?: boolean
 }
 
-/**
- * Pareamento suíço em mesas: agrupa jogadores com pontuação próxima e
- * minimiza reencontros. Começa fatiando a classificação em mesas e depois
- * faz trocas entre mesas enquanto o custo total diminuir
- * (custo = reencontros × 1000 + diferença de pontos dentro da mesa).
- */
-export function pairSwiss({ rankedIds, points, history, rng = Math.random, sizes = podSizes(rankedIds.length), avoidRematches = true }: SwissPairingInput): string[][] {
-  const weight = avoidRematches ? REPEAT_WEIGHT : 0
-  const pods: string[][] = []
-  let cursor = 0
-  for (const size of sizes) {
-    pods.push(rankedIds.slice(cursor, cursor + size))
-    cursor += size
-  }
+type CostFn = (pod: number[]) => number
 
-  const costs = pods.map(p => podCost(p, history, points, weight))
-  const maxPasses = 50
-  for (let pass = 0; pass < maxPasses; pass++) {
+function totalCost(costs: number[]): number {
+  return costs.reduce((a, b) => a + b, 0)
+}
+
+/** Troca pares de jogadores entre mesas enquanto o custo total diminuir. */
+function localSearch(pods: number[][], costs: number[], cost: CostFn, rng: Rng) {
+  for (let pass = 0; pass < 50; pass++) {
     let improved = false
-    // Percorre pares de mesas em ordem aleatória para não viciar o resultado.
-    const order = shuffle(pods.map((_, i) => i), rng)
-    for (const i of order) {
+    // Percorre as mesas em ordem aleatória para não viciar o resultado.
+    for (const i of shuffle(pods.map((_, k) => k), rng)) {
       for (let j = 0; j < pods.length; j++) {
         if (i === j) continue
         const podA = pods[i]!
@@ -94,8 +71,8 @@ export function pairSwiss({ rankedIds, points, history, rng = Math.random, sizes
             const b = podB[y]!
             podA[x] = b
             podB[y] = a
-            const newA = podCost(podA, history, points, weight)
-            const newB = podCost(podB, history, points, weight)
+            const newA = cost(podA)
+            const newB = cost(podB)
             if (newA + newB < costs[i]! + costs[j]!) {
               costs[i] = newA
               costs[j] = newB
@@ -109,12 +86,107 @@ export function pairSwiss({ rankedIds, points, history, rng = Math.random, sizes
         }
       }
     }
-    if (!improved) break
+    if (!improved) return
+  }
+}
+
+/**
+ * Pareamento suíço em mesas: agrupa jogadores com pontuação próxima e
+ * minimiza reencontros (custo = reencontros × 1000 + diferença de pontos
+ * dentro de cada mesa).
+ *
+ * 1. Monta as mesas de cima para baixo (gulosa), puxando para baixo quem
+ *    já enfrentou os jogadores da mesa.
+ * 2. Refina com busca local por trocas de 2 jogadores entre mesas.
+ * 3. Como algumas correções exigem mover 3 ou mais jogadores de uma vez
+ *    (toda troca simples criaria um reencontro), a busca é iterada: a
+ *    melhor solução é perturbada com trocas aleatórias e otimizada de
+ *    novo, até várias tentativas seguidas sem melhora. Nunca piora o
+ *    resultado da etapa 1.
+ */
+export function pairSwiss({ rankedIds, points, history, rng = Math.random, sizes = podSizes(rankedIds.length), avoidRematches = true }: SwissPairingInput): string[][] {
+  const n = rankedIds.length
+  const weight = avoidRematches ? REPEAT_WEIGHT : 0
+  // Índices numéricos + matriz de reencontros: o custo é avaliado milhões de vezes.
+  const pts = Float64Array.from(rankedIds, id => points.get(id) ?? 0)
+  const repeats = new Uint16Array(n * n)
+  for (let a = 0; a < n; a++) {
+    for (let b = 0; b < n; b++) repeats[a * n + b] = a === b ? 0 : timesPaired(history, rankedIds[a]!, rankedIds[b]!)
+  }
+  const cost: CostFn = (pod) => {
+    let c = 0
+    for (let i = 0; i < pod.length; i++) {
+      const a = pod[i]!
+      for (let j = i + 1; j < pod.length; j++) {
+        const b = pod[j]!
+        c += weight * repeats[a * n + b]! + Math.abs(pts[a]! - pts[b]!)
+      }
+    }
+    return c
   }
 
+  // Construção gulosa de cima para baixo, como no suíço feito à mão: cada
+  // mesa começa pelo melhor colocado ainda livre e é completada com quem
+  // aumenta menos o custo (sem reencontro, pontos mais próximos; empate →
+  // melhor colocado). Índices já estão em ordem de classificação.
+  let pods: number[][] = []
+  const free = Array.from({ length: n }, (_, i) => i)
+  for (const size of sizes) {
+    const pod = [free.shift()!]
+    while (pod.length < size) {
+      let bestIndex = 0
+      let bestIncrement = Infinity
+      for (let k = 0; k < free.length; k++) {
+        const candidate = free[k]!
+        let increment = 0
+        for (const member of pod) increment += weight * repeats[member * n + candidate]! + Math.abs(pts[member]! - pts[candidate]!)
+        if (increment < bestIncrement) {
+          bestIncrement = increment
+          bestIndex = k
+        }
+      }
+      pod.push(free.splice(bestIndex, 1)[0]!)
+    }
+    pods.push(pod)
+  }
+  let costs = pods.map(cost)
+  localSearch(pods, costs, cost, rng)
+
+  if (pods.length > 1) {
+    let best = pods.map(p => [...p])
+    let bestCosts = [...costs]
+    let bestTotal = totalCost(bestCosts)
+    const maxStale = 60
+    for (let it = 0, stale = 0; it < 400 && stale < maxStale && bestTotal > 0; it++) {
+      pods = best.map(p => [...p])
+      costs = [...bestCosts]
+      const kicks = 2 + Math.floor(rng() * 2)
+      for (let k = 0; k < kicks; k++) {
+        const i = Math.floor(rng() * pods.length)
+        const j = (i + 1 + Math.floor(rng() * (pods.length - 1))) % pods.length
+        const x = Math.floor(rng() * pods[i]!.length)
+        const y = Math.floor(rng() * pods[j]!.length)
+        ;[pods[i]![x], pods[j]![y]] = [pods[j]![y]!, pods[i]![x]!]
+        costs[i] = cost(pods[i]!)
+        costs[j] = cost(pods[j]!)
+      }
+      localSearch(pods, costs, cost, rng)
+      const total = totalCost(costs)
+      stale = total < bestTotal ? 0 : stale + 1
+      // "<=" deixa a busca andar por soluções de mesmo custo.
+      if (total <= bestTotal) {
+        best = pods
+        bestCosts = costs
+        bestTotal = total
+      }
+    }
+    pods = best
+  }
+
+  const result = pods.map(pod => pod.map(i => rankedIds[i]!))
   // Mesas com mais pontos primeiro (mesa 1 = mesa de cima); mesas de 3 no fim.
   const avg = (pod: string[]) => pod.reduce((s, id) => s + (points.get(id) ?? 0), 0) / pod.length
-  return pods
+  return result
     .map((pod, index) => ({ pod, index }))
     .sort((a, b) => (b.pod.length - a.pod.length) || (avg(b.pod) - avg(a.pod)) || (a.index - b.index))
     .map(p => p.pod)

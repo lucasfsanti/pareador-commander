@@ -62,7 +62,10 @@ npm install
 npm run dev
 ```
 
-Testes da lógica do torneio (pareamento, byes, pontuação, top cut, listas, importação/exportação):
+Testes da lógica do torneio (pareamento, byes, pontuação, top cut, listas, importação/exportação).
+`tests/pairing-scenario.spec.ts` é um teste por cenário: você informa participantes, mesas
+jogadas e resultados (por nome) e confere o pareamento da rodada seguinte — copie o bloco
+`cenario` para testar outro evento.
 
 ```bash
 npm test
