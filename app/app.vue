@@ -11,11 +11,13 @@
             <span><small>Magic: The Gathering</small><b>Commander</b></span>
           </NuxtLink>
           <nav class="cg-top__nav">
-            <NuxtLink to="/" :class="{ on: route.path === '/' }">Torneios</NuxtLink>
-            <NuxtLink to="/novo" :class="{ on: route.path === '/novo' }">Novo torneio</NuxtLink>
-            <NuxtLink v-if="cloud.enabled.value" to="/historico" :class="{ on: route.path.startsWith('/historico') || route.path.startsWith('/jogador') }">Histórico</NuxtLink>
+            <NuxtLink v-if="cloud.enabled.value" to="/eventos" :class="{ on: route.path.startsWith('/eventos') || route.path.startsWith('/jogador') }">Eventos</NuxtLink>
+            <template v-if="showOrganizerNav">
+              <NuxtLink to="/" :class="{ on: route.path === '/' || route.path.startsWith('/torneio') }">Meus torneios</NuxtLink>
+              <NuxtLink to="/novo" :class="{ on: route.path === '/novo' }">Novo torneio</NuxtLink>
+            </template>
           </nav>
-          <NuxtLink v-if="cloud.enabled.value" to="/entrar" class="cg-top__cloud" :class="`cg-top__cloud--${cloud.status.value}`" :title="cloudStatus.title">
+          <NuxtLink v-if="cloud.enabled.value" to="/conta" class="cg-top__cloud" :class="`cg-top__cloud--${cloud.status.value}`" :title="cloudStatus.title">
             <UIcon :name="cloudStatus.icon" class="size-5" />
             <span>{{ cloudStatus.label }}</span>
           </NuxtLink>
@@ -49,12 +51,15 @@ const route = useRoute()
 const isDisplay = computed(() => route.meta.display === true)
 
 const cloud = useCloudSync()
+const { tournaments } = useTournaments()
+// Sem histórico online, o app é só do organizador. Com ele, jogadores veem só os eventos e a própria conta.
+const showOrganizerNav = computed(() => !cloud.enabled.value || cloud.isOrganizer.value || tournaments.value.length > 0)
 const cloudStatus = computed(() => {
   const n = cloud.pendingCount.value
   const pending = `${n} ${n === 1 ? 'torneio' : 'torneios'} a enviar`
   switch (cloud.status.value) {
-    case 'signed-out': return { icon: 'ic:round-login', label: 'Entrar', title: 'Entre como organizador para salvar os torneios no histórico online' }
-    case 'not-organizer': return { icon: 'ic:round-cloud-off', label: 'Sem permissão', title: 'Esta conta não é de organizador' }
+    case 'signed-out': return { icon: 'ic:round-login', label: 'Entrar', title: 'Entre ou crie sua conta para se inscrever nos torneios' }
+    case 'player': return { icon: 'ic:round-account-circle', label: cloud.profile.value?.name ?? 'Minha conta', title: 'Minha conta' }
     case 'syncing': return { icon: 'ic:round-cloud-sync', label: 'Salvando…', title: 'Enviando ao histórico online' }
     case 'offline': return { icon: 'ic:round-cloud-off', label: 'Offline', title: `Sem internet: ${pending} quando a conexão voltar` }
     case 'error': return { icon: 'ic:round-error-outline', label: 'Erro ao salvar', title: cloud.lastError.value ?? '' }
@@ -93,6 +98,7 @@ useHead({
   border: 2px solid rgba(255, 255, 255, .25); color: var(--branco); font: 600 12px/1 var(--f-sans); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
 .cg-top__cloud:hover { border-color: var(--amarelo); }
 .cg-top__cloud--synced { color: var(--claro-2); }
+.cg-top__cloud span { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
 .cg-top__cloud--error, .cg-top__cloud--offline, .cg-top__cloud--pending { border-color: var(--amarelo); color: var(--amarelo); }
 @media (max-width: 720px) { .cg-top__in { padding: 10px 16px; } .cg-top__brand { display: none; } }
 

@@ -3,13 +3,14 @@
     <section class="cg-hero">
       <div class="cg-hero__main">
         <div class="cg-hero__chips">
-          <NuxtLink to="/historico" class="cg-chip cg-chip--ghost"><UIcon name="ic:round-arrow-back" />Histórico</NuxtLink>
+          <NuxtLink to="/eventos" class="cg-chip cg-chip--ghost"><UIcon name="ic:round-arrow-back" />Eventos</NuxtLink>
           <span v-if="data.stats.titles" class="cg-chip cg-chip--y"><UIcon name="ic:round-emoji-events" />{{ data.stats.titles }} {{ data.stats.titles === 1 ? 'título' : 'títulos' }}</span>
         </div>
         <h1 class="cg-h1">{{ data.stats.name }}</h1>
         <p class="cg-lede cg-hero__lede">
-          {{ data.stats.tournaments }} {{ data.stats.tournaments === 1 ? 'torneio' : 'torneios' }}
+          {{ data.stats.tournaments }} {{ data.stats.tournaments === 1 ? 'torneio encerrado' : 'torneios encerrados' }}
           <template v-if="data.stats.last_played"> · último em {{ formatDate(data.stats.last_played) }}</template>
+          <template v-if="isMe"> · <NuxtLink to="/conta" class="underline">este é você</NuxtLink></template>
         </p>
       </div>
     </section>
@@ -23,8 +24,9 @@
 
     <section class="cg-block">
       <div class="cg-block__head"><h2 class="cg-h2">Torneios</h2></div>
+      <p v-if="!entries.length" class="cg-block__body cg-muted">Nenhum torneio ainda.</p>
       <div v-for="e in entries" :key="`${e.tournament_id}:${e.id}`" class="erow">
-        <NuxtLink :to="`/historico/${e.tournament_id}`" class="erow__t">
+        <NuxtLink :to="`/eventos/${e.tournament_id}`" class="erow__t">
           <span class="cg-muted cg-num">{{ e.tournaments.date ? formatDate(e.tournaments.date) : '' }}</span>
           <b>{{ e.tournaments.name }}</b>
         </NuxtLink>
@@ -60,9 +62,9 @@
 
   <div v-else class="cg-inner">
     <div class="cg-block cg-block__body empty">
-      <p class="cg-h3">{{ pending ? 'Carregando…' : error ? 'Não foi possível carregar o jogador' : 'Jogador não encontrado no histórico' }}</p>
+      <p class="cg-h3">{{ pending ? 'Carregando…' : error ? 'Não foi possível carregar o jogador' : 'Jogador não encontrado' }}</p>
       <p v-if="error" class="cg-muted">{{ error }}</p>
-      <UButton to="/historico" label="Voltar ao histórico" />
+      <UButton to="/eventos" label="Voltar aos eventos" />
     </div>
   </div>
 </template>
@@ -108,18 +110,23 @@ const { data, pending, error: fetchError } = useAsyncData(
   () => `jogador-${id.value}`,
   async () => {
     if (!sb) return null
-    const [stats, entries] = await Promise.all([
+    const [player, stats, entries] = await Promise.all([
+      sb.from('players').select('id, name').eq('id', id.value).maybeSingle(),
       sb.from('player_stats').select('*').eq('id', id.value).maybeSingle(),
       sb.from('tournament_entries')
         .select('tournament_id, id, commander, decklist, rank, points, wins, draws, losses, top_cut_seed, champion, dropped_after_round, tournaments(name, date, player_count, status)')
         .eq('player_id', id.value),
     ])
-    const failed = stats.error ?? entries.error
+    const failed = player.error ?? stats.error ?? entries.error
     if (failed) throw new Error(failed.message)
-    return { stats: stats.data as PlayerStats | null, entries: (entries.data ?? []) as unknown as EntryRow[] }
+    if (!player.data) return null
+    // As estatísticas só somam torneios encerrados; quem ainda não terminou nenhum aparece zerado.
+    const empty: PlayerStats = { ...player.data, tournaments: 0, titles: 0, top_cuts: 0, last_played: null, matches: 0, wins: 0, draws: 0, losses: 0 }
+    return { stats: (stats.data as PlayerStats | null) ?? empty, entries: (entries.data ?? []) as unknown as EntryRow[] }
   },
   { server: false, watch: [() => cloud.isOrganizer.value] },
 )
+const isMe = computed(() => cloud.profile.value?.id === id.value)
 const error = computed(() => fetchError.value?.message)
 
 const entries = computed(() => [...(data.value?.entries ?? [])].sort((a, b) => (b.tournaments.date ?? '').localeCompare(a.tournaments.date ?? '')))

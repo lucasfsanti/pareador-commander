@@ -39,6 +39,21 @@ describe('envio para o histórico (Supabase)', () => {
     expect(t.players[0]!.email).toBe('P1@Exemplo.com')
   })
 
+  it('listas só vão para o público com o torneio encerrado', () => {
+    const t = createTournament({ name: 'Liga', date: '2026-12-04' })
+    addPlayer(t, { name: 'Ana', email: 'ana@x.com', decklist: '1 Kinnan\n\n99 Island', playerId: 'conta-ana' }, seededRng(1))
+    const open = toCloudPayload(t)
+    expect(JSON.stringify(open.tournament.data)).not.toContain('Island')
+    expect(open.entries[0]).toMatchObject({ decklist: null, player_id: 'conta-ana' })
+    expect(open.doc.players[0]!.decklist).toContain('Island')
+
+    const done = finishedTournament()
+    const closed = toCloudPayload(done)
+    expect(closed.tournament.data.players[0]!.decklist).toContain('Island')
+    expect(closed.entries[0]!.decklist).toContain('Island')
+    expect(closed.entries[0]!.player_id).toBeNull()
+  })
+
   it('monta inscrições com classificação, top cut e campeão', () => {
     const t = finishedTournament()
     expect(t.status).toBe('finished')

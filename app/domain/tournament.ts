@@ -23,6 +23,8 @@ export interface NewPlayer {
   decklist?: string
   externalId?: string
   source?: PlayerSource
+  playerId?: string
+  registrationUpdatedAt?: string
 }
 
 function normalize(value?: string) {
@@ -33,7 +35,8 @@ export function findDuplicate(t: Tournament, p: NewPlayer): Player | undefined {
   const email = normalize(p.email)
   const name = normalize(p.name)
   return t.players.find(existing =>
-    (p.externalId && existing.externalId === p.externalId)
+    (p.playerId && existing.playerId === p.playerId)
+    || (p.externalId && existing.externalId === p.externalId)
     || (email && normalize(existing.email) === email)
     || (!email && !existing.email && name && normalize(existing.name) === name),
   )
@@ -52,6 +55,8 @@ export function addPlayer(t: Tournament, p: NewPlayer, rng: Rng = Math.random): 
     decklist: p.decklist?.trim() || undefined,
     externalId: p.externalId,
     source: p.source ?? 'manual',
+    playerId: p.playerId,
+    registrationUpdatedAt: p.registrationUpdatedAt,
     seed: rng(),
   }
   t.players.push(player)

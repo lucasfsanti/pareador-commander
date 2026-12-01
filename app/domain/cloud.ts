@@ -6,19 +6,22 @@
 import { computeStandings, outcomeFor, placementOf } from './standings'
 import type { Player, PodResult, RoundStage, Tournament, TournamentStatus } from './types'
 
-/** Jogador como aparece para o público: sem e-mail nem id externo (EventLink). */
+/** Jogador como aparece para o público: sem e-mail nem id externo (EventLink); a lista só depois do fim do torneio. */
 export type PublicPlayer = Omit<Player, 'email' | 'externalId'>
 export type PublicTournament = Omit<Tournament, 'players'> & { players: PublicPlayer[] }
 
 export interface CloudEntry {
   /** Mesmo id do jogador no torneio (`Player.id`). */
   id: string
+  /** Jogador do cadastro do site, quando a inscrição está ligada a uma conta. */
+  player_id: string | null
   name: string
   /** Privado: usado só para ligar a inscrição ao cadastro do jogador. */
   email: string | null
   /** Privado: id do jogador no EventLink, também usado para ligar ao cadastro. */
   external_id: string | null
   commander: string | null
+  /** Só vai para o banco com o torneio encerrado: antes disso as listas são secretas. */
   decklist: string | null
   dropped_after_round: number | null
   rank: number
@@ -74,10 +77,16 @@ export interface CloudPayload {
   matches: CloudMatch[]
 }
 
+/** Listas dos decks só ficam públicas depois que o torneio termina. */
+export function listsArePublic(t: Pick<Tournament, 'status'>): boolean {
+  return t.status === 'finished'
+}
+
 export function publicTournament(t: Tournament): PublicTournament {
+  const lists = listsArePublic(t)
   return {
     ...t,
-    players: t.players.map(({ email: _email, externalId: _externalId, ...rest }) => rest),
+    players: t.players.map(({ email: _email, externalId: _externalId, decklist, ...rest }) => (lists && decklist ? { ...rest, decklist } : rest)),
   }
 }
 
@@ -87,16 +96,18 @@ export function toCloudPayload(t: Tournament): CloudPayload {
   const seeds = t.topCutSeeds ?? []
   const inTopCut = new Set(t.rounds.filter(r => r.stage === 'top').flatMap(r => [...r.pods.flatMap(p => p.playerIds), ...(r.advancedIds ?? [])]))
 
+  const lists = listsArePublic(t)
   const entries: CloudEntry[] = t.players.map((p) => {
     const s = standings.get(p.id)!
     const seed = inTopCut.has(p.id) ? seeds.indexOf(p.id) : -1
     return {
       id: p.id,
+      player_id: p.playerId ?? null,
       name: p.name,
       email: p.email?.trim().toLowerCase() || null,
       external_id: p.externalId ?? null,
       commander: p.commander ?? null,
-      decklist: p.decklist ?? null,
+      decklist: lists ? p.decklist ?? null : null,
       dropped_after_round: p.droppedAfterRound ?? null,
       rank: s.rank,
       points: s.points,

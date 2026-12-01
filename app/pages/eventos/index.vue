@@ -3,29 +3,30 @@
     <section class="cg-hero">
       <div class="cg-hero__main">
         <div class="cg-hero__chips">
-          <span class="cg-chip cg-chip--y">Histórico</span>
+          <span class="cg-chip cg-chip--y">Commander · Counter Game House</span>
         </div>
-        <h1 class="cg-h1">Histórico</h1>
+        <h1 class="cg-h1">Eventos</h1>
         <p class="cg-lede cg-hero__lede">
-          Torneios encerrados, com classificação, mesas e listas — e o retrospecto de cada jogador e comandante.
+          Inscreva-se nos próximos torneios, acompanhe as rodadas pelo celular e veja o histórico — classificação, mesas,
+          listas e o retrospecto de cada jogador e comandante.
         </p>
       </div>
     </section>
 
     <div v-if="!sb" class="cg-block cg-block__body empty">
-      <p class="cg-h3">Histórico online não configurado</p>
+      <p class="cg-h3">Eventos online não configurados</p>
       <p class="cg-muted">Os torneios ficam só no navegador de quem organiza.</p>
     </div>
 
     <template v-else>
-      <nav class="cg-tabs" aria-label="Seções do histórico">
+      <nav class="cg-tabs" aria-label="Seções dos eventos">
         <button v-for="item in tabs" :key="item.value" type="button" :class="{ on: tab === item.value }" @click="tab = item.value">
           <UIcon :name="item.icon" class="size-4" />{{ item.label }}
         </button>
       </nav>
 
       <div v-if="error" class="cg-block cg-block__body empty">
-        <p class="cg-h3">Não foi possível carregar o histórico</p>
+        <p class="cg-h3">Não foi possível carregar os eventos</p>
         <p class="cg-muted">{{ error }}</p>
         <UButton label="Tentar de novo" @click="() => refresh()" />
       </div>
@@ -35,24 +36,31 @@
       <!-- Torneios -->
       <template v-else-if="tab === 'tournaments'">
         <div v-if="!data?.tournaments.length" class="cg-block cg-block__body empty">
-          <p class="cg-h3">Nenhum torneio no histórico</p>
-          <p class="cg-muted">Os torneios aparecem aqui quando são encerrados por um organizador logado.</p>
+          <p class="cg-h3">Nenhum evento ainda</p>
+          <p class="cg-muted">Os torneios aparecem aqui quando o organizador abre as inscrições.</p>
         </div>
-        <div class="list">
-          <NuxtLink v-for="t in data?.tournaments" :key="t.id" :to="`/historico/${t.id}`" class="cg-block cg-block--md card">
-            <div class="card__head">
-              <span class="cg-chip" :class="t.status === 'finished' ? 'cg-chip--dark' : 'cg-chip--y'">{{ STATUS_LABEL[t.status] }}</span>
-              <span class="cg-muted cg-num">{{ t.date ? formatDate(t.date) : '' }}</span>
-            </div>
-            <h2 class="cg-h2 card__name">{{ t.name }}</h2>
-            <p class="cg-muted card__meta">{{ t.player_count }} jogadores</p>
-            <div v-if="t.tournament_entries[0]" class="card__champ">
-              <PlayerName :name="t.tournament_entries[0].name" :commander="t.tournament_entries[0].commander ?? undefined" size="sm">
-                <template #tags><UIcon name="ic:round-emoji-events" class="size-5 text-magia" aria-label="Campeão" /></template>
-              </PlayerName>
-            </div>
-          </NuxtLink>
-        </div>
+        <section v-for="group in groups" :key="group.title" class="group">
+          <h2 class="cg-h2 cg-on-casa">{{ group.title }}</h2>
+          <div class="list">
+            <NuxtLink v-for="t in group.items" :key="t.id" :to="`/eventos/${t.id}`" class="cg-block cg-block--md card">
+              <div class="card__head">
+                <span class="cg-chip" :class="t.status === 'finished' ? 'cg-chip--dark' : 'cg-chip--y'">
+                  <i v-if="t.status === 'swiss' || t.status === 'top'" class="cg-live" />{{ t.status === 'registration' ? 'Inscrições abertas' : STATUS_LABEL[t.status] }}
+                </span>
+                <span class="cg-muted cg-num">{{ t.date ? formatDate(t.date) : '' }}</span>
+              </div>
+              <h2 class="cg-h2 card__name">{{ t.name }}</h2>
+              <p class="cg-muted card__meta">
+                {{ t.status === 'registration' ? 'Inscreva-se pelo site' : `${t.player_count} jogadores` }}
+              </p>
+              <div v-if="t.tournament_entries[0]" class="card__champ">
+                <PlayerName :name="t.tournament_entries[0].name" :commander="t.tournament_entries[0].commander ?? undefined" size="sm">
+                  <template #tags><UIcon name="ic:round-emoji-events" class="size-5 text-magia" aria-label="Campeão" /></template>
+                </PlayerName>
+              </div>
+            </NuxtLink>
+          </div>
+        </section>
       </template>
 
       <!-- Jogadores -->
@@ -174,7 +182,7 @@ watch(tab, () => { search.value = '' })
 
 // Recarrega ao entrar/sair: organizadores também veem torneios em andamento.
 const { data, pending, error: fetchError, refresh } = useAsyncData(
-  'historico',
+  'eventos',
   async () => {
     if (!sb) return { tournaments: [], players: [], commanders: [] }
     const [tournaments, players, commanders] = await Promise.all([
@@ -199,6 +207,16 @@ const { data, pending, error: fetchError, refresh } = useAsyncData(
 const error = computed(() => fetchError.value?.message)
 
 const normalize = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+const groups = computed(() => {
+  const list = data.value?.tournaments ?? []
+  return [
+    // Próximos primeiro (data mais próxima no topo).
+    { title: 'Inscrições abertas', items: list.filter(t => t.status === 'registration').reverse() },
+    { title: 'Acontecendo agora', items: list.filter(t => t.status === 'swiss' || t.status === 'top') },
+    { title: 'Encerrados', items: list.filter(t => t.status === 'finished') },
+  ].filter(g => g.items.length)
+})
+
 const filteredPlayers = computed(() => {
   const q = normalize(search.value.trim())
   return (data.value?.players ?? []).filter(p => !q || normalize(p.name).includes(q))
@@ -213,6 +231,7 @@ const pct = (wins: number, matches: number) => (matches ? `${Math.round((wins / 
 
 <style scoped>
 .empty { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.group { display: flex; flex-direction: column; gap: 16px; }
 .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 22px; }
 .card { display: flex; flex-direction: column; transition: transform .1s, box-shadow .1s; }
 .card:hover { transform: translateY(-2px); box-shadow: 0 9px 0 var(--dark); }
