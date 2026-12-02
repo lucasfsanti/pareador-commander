@@ -73,21 +73,26 @@
       <template v-else>
         <div class="basics">
           <h3 class="cg-h3">Terrenos básicos</h3>
-          <p class="cg-muted note-inline">Quantos básicos as listas usam · média {{ basicsAverage }}</p>
-          <ol class="cards cards--basics">
-            <li v-for="b in lists.basics" :key="b.basics" class="card">
-              <span class="card__name">{{ b.basics }} {{ b.basics === 1 ? 'básico' : 'básicos' }}</span>
-              <span class="card__bar" aria-hidden="true"><i :style="{ width: `${(b.decks / lists.total) * 100}%` }" /></span>
-              <span class="card__n cg-num">{{ b.decks }}/{{ lists.total }} · {{ pct(b.decks, lists.total) }}</span>
-            </li>
-          </ol>
+          <p class="cg-muted note-inline">Quantos básicos as listas usam, no total e por tipo (snow-covered conta como o comum).</p>
+          <div class="bgroups">
+            <div v-for="g in lists.basics" :key="g.type" class="bgroup">
+              <p class="bgroup__head"><b>{{ g.type === 'total' ? 'Total' : g.type }}</b><span class="cg-muted cg-num">média {{ formatAverage(g.average) }}</span></p>
+              <ol class="cards cards--basics">
+                <li v-for="b in g.counts" :key="b.basics" class="card">
+                  <span class="card__name">{{ b.basics }} {{ g.type === 'total' ? (b.basics === 1 ? 'básico' : 'básicos') : g.type }}</span>
+                  <span class="card__bar" aria-hidden="true"><i :style="{ width: `${(b.decks / lists.total) * 100}%` }" /></span>
+                  <UTooltip :text="usage(b.decks)"><span class="card__n cg-num" tabindex="0">{{ pct(b.decks, lists.total) }}</span></UTooltip>
+                </li>
+              </ol>
+            </div>
+          </div>
         </div>
-        <p class="cg-block__body cg-muted note">Em quantas listas cada carta aparece, sem o comandante, o sideboard e os terrenos básicos.</p>
-        <ol class="cards">
+        <p class="cg-block__body cg-muted note">Em quantas listas cada carta aparece (do maior para o menor uso), sem o comandante, o sideboard e os terrenos básicos.</p>
+        <ol class="cards cards--top">
           <li v-for="c in cardList.visible" :key="c.name" class="card">
             <a :href="scryfallUrl(c.name)" target="_blank" rel="noopener" class="card__name">{{ c.name }}</a>
             <span class="card__bar" aria-hidden="true"><i :style="{ width: `${(c.decks / lists.total) * 100}%` }" /></span>
-            <span class="card__n cg-num">{{ c.decks }}/{{ lists.total }} · {{ pct(c.decks, lists.total) }}</span>
+            <UTooltip :text="usage(c.decks)"><span class="card__n cg-num" tabindex="0">{{ pct(c.decks, lists.total) }}</span></UTooltip>
           </li>
         </ol>
         <div v-if="cardList.total > cardList.step" class="more">
@@ -243,11 +248,8 @@ const finishedSeats = computed(() => {
 const stats = computed(() => commanderSummary(finishedEntries.value, finishedSeats.value))
 const players = computed(() => playerRecords(finishedEntries.value, finishedSeats.value))
 const lists = computed(() => listStats(finishedEntries.value.map(e => e.decklist).filter((d): d is string => !!d)))
-const basicsAverage = computed(() => {
-  const { total, basics } = lists.value
-  const avg = total ? basics.reduce((sum, b) => sum + b.basics * b.decks, 0) / total : 0
-  return avg.toLocaleString('pt-BR', { maximumFractionDigits: 1 })
-})
+const formatAverage = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 })
+const usage = (decks: number) => `${decks} de ${lists.value.total} ${lists.value.total === 1 ? 'lista' : 'listas'}`
 
 // Paginação de cada bloco.
 const matchupPager = reactive(usePaged(() => data.value?.matchups ?? [], 15))
@@ -333,7 +335,14 @@ async function copyDecklist() {
 .card__name:hover { text-decoration: underline; }
 .card__bar { height: 8px; border-radius: 99px; background: var(--lilas); overflow: hidden; }
 .card__bar i { display: block; height: 100%; background: var(--magia); }
-.card__n { font-size: 13px; text-align: right; white-space: nowrap; min-width: 84px; }
+.card__n { font-size: 13px; text-align: right; white-space: nowrap; min-width: 40px; cursor: help; }
+/* Cartas em colunas lidas de cima para baixo: a ordem (maior uso primeiro) segue cada coluna. */
+.cards--top { display: block; columns: 3 300px; column-gap: 24px; }
+.cards--top .card { break-inside: avoid; }
+.bgroups { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); column-gap: 24px; margin-top: 8px; }
+.bgroup__head { display: flex; align-items: baseline; gap: 10px; padding: 8px 24px 0; }
+.bgroup__head span { font-size: 13px; }
+.cards--basics { display: block; padding-top: 2px; }
 .more { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 24px; border-top: 2px solid var(--lilas); font-size: 13px; }
 .basics { padding: 18px 0 6px; border-bottom: 2px solid var(--lilas); }
 .basics .cg-h3, .note-inline { padding: 0 24px; }

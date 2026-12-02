@@ -69,7 +69,8 @@ export interface PlayerRecord {
 /**
  * Jogadores que usaram o comandante: quantos torneios, títulos e o V-E-D das
  * mesas jogadas com ele (sem byes). Mostra o nome da inscrição mais recente.
- * Ordem: maior taxa de vitória; empate → mais mesas, depois nome.
+ * Ordem: quem mais jogou torneios com o comandante; empate → maior taxa de
+ * vitória, depois mais mesas e o nome.
  */
 export function playerRecords(
   entries: { tournament_id: string; id: string; player_id: string; name: string; champion: boolean; tournaments: { date: string | null } }[],
@@ -97,7 +98,7 @@ export function playerRecords(
   const rate = (r: PlayerRecord) => (r.matches ? r.wins / r.matches : -1)
   return [...rows.values()]
     .map(({ lastDate: _, ...r }) => r)
-    .sort((a, b) => rate(b) - rate(a) || b.matches - a.matches || a.name.localeCompare(b.name))
+    .sort((a, b) => b.tournaments - a.tournaments || rate(b) - rate(a) || b.matches - a.matches || a.name.localeCompare(b.name))
 }
 
 /**
@@ -121,17 +122,24 @@ export interface CardCount {
   decks: number
 }
 
-/** Terrenos básicos: aparecem em quase toda lista e não dizem nada sobre o deck. */
-const BASIC_LANDS = new Set([
-  'plains', 'island', 'swamp', 'mountain', 'forest', 'wastes',
-  'snow-covered plains', 'snow-covered island', 'snow-covered swamp', 'snow-covered mountain', 'snow-covered forest', 'snow-covered wastes',
-])
+/** Terrenos básicos (snow-covered conta como o básico comum) → tipo, na ordem WUBRG e Wastes. */
+const BASIC_TYPES = ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest', 'Wastes'] as const
+const BASIC_LANDS = new Map<string, string>(BASIC_TYPES.flatMap(t => [[t.toLowerCase(), t], [`snow-covered ${t.toLowerCase()}`, t]]))
 
 export interface BasicLandCount {
-  /** Total de terrenos básicos no deck. */
+  /** Quantidade de terrenos básicos (do grupo) no deck. */
   basics: number
-  /** Quantas listas usam esse total. */
+  /** Quantas listas usam essa quantidade. */
   decks: number
+}
+
+export interface BasicLandGroup {
+  /** `total` (todos os básicos) ou o tipo: Plains, Island, Swamp, Mountain, Forest, Wastes. */
+  type: string
+  /** Para cada quantidade, em quantas listas ela aparece (listas sem o tipo contam com 0). */
+  counts: BasicLandCount[]
+  /** Média de básicos do grupo por lista. */
+  average: number
 }
 
 export interface ListStats {
@@ -142,28 +150,36 @@ export interface ListStats {
    * o sideboard e os terrenos básicos). Cartas dupla-face contam pela frente.
    */
   cards: CardCount[]
-  /** Para cada total de básicos (ex.: 30, 31, 32), em quantas listas ele aparece. */
-  basics: BasicLandCount[]
+  /**
+   * Terrenos básicos: o total por lista e, depois, cada tipo que aparece em
+   * alguma lista (ex.: 30% usam 18 Island, 40% usam 20 Island).
+   */
+  basics: BasicLandGroup[]
 }
 
 /** Cartas e terrenos básicos das listas, lendo cada lista uma vez só. */
 export function listStats(decklists: string[]): ListStats {
   const cards = new Map<string, CardCount>()
-  const basics = new Map<number, number>()
+  const perDeck: Map<string, number>[] = []
   let total = 0
   for (const text of decklists) {
     const main = parseArenaDecklist(text).cards.filter(c => c.section === 'deck')
     if (!main.length) continue
     total++
     const names = new Map<string, string>()
-    let basicCount = 0
+    const basics = new Map<string, number>([['total', 0]])
     for (const c of main) {
       const name = c.name.split(/\s*\/\/\s*/)[0]!.trim()
       const key = cardKey(name)
-      if (BASIC_LANDS.has(key)) basicCount += c.quantity
-      else names.set(key, name)
+      const type = BASIC_LANDS.get(key)
+      if (!type) {
+        names.set(key, name)
+        continue
+      }
+      basics.set('total', basics.get('total')! + c.quantity)
+      basics.set(type, (basics.get(type) ?? 0) + c.quantity)
     }
-    basics.set(basicCount, (basics.get(basicCount) ?? 0) + 1)
+    perDeck.push(basics)
     for (const [key, name] of names) {
       const row = cards.get(key)
       if (row) row.decks++
@@ -173,7 +189,19 @@ export function listStats(decklists: string[]): ListStats {
   return {
     total,
     cards: [...cards.values()].sort((x, y) => y.decks - x.decks || x.name.localeCompare(y.name)),
-    basics: [...basics].map(([n, decks]) => ({ basics: n, decks })).sort((x, y) => x.basics - y.basics),
+    basics: ['total', ...BASIC_TYPES]
+      .filter(type => type === 'total' || perDeck.some(d => d.has(type)))
+      .map(type => basicGroup(type, perDeck.map(d => d.get(type) ?? 0))),
+  }
+}
+
+function basicGroup(type: string, amounts: number[]): BasicLandGroup {
+  const counts = new Map<number, number>()
+  for (const n of amounts) counts.set(n, (counts.get(n) ?? 0) + 1)
+  return {
+    type,
+    counts: [...counts].map(([basics, decks]) => ({ basics, decks })).sort((x, y) => x.basics - y.basics),
+    average: amounts.length ? amounts.reduce((sum, n) => sum + n, 0) / amounts.length : 0,
   }
 }
 

@@ -26,7 +26,7 @@ describe('listStats', () => {
     ])
   })
 
-  it('distribui as listas pelo total de básicos, incluindo snow e Wastes', () => {
+  it('distribui as listas pelo total de básicos e por tipo (snow conta como o comum)', () => {
     const result = listStats([
       deck(['1 Sol Ring', '20 Island', '10 Forest']),
       deck(['1 Sol Ring', '30 Island']),
@@ -36,9 +36,10 @@ describe('listStats', () => {
     ])
     expect(result.total).toBe(4)
     expect(result.basics).toEqual([
-      { basics: 0, decks: 1 },
-      { basics: 30, decks: 2 },
-      { basics: 31, decks: 1 },
+      { type: 'total', average: 22.75, counts: [{ basics: 0, decks: 1 }, { basics: 30, decks: 2 }, { basics: 31, decks: 1 }] },
+      { type: 'Island', average: 19.5, counts: [{ basics: 0, decks: 1 }, { basics: 20, decks: 1 }, { basics: 28, decks: 1 }, { basics: 30, decks: 1 }] },
+      { type: 'Forest', average: 3, counts: [{ basics: 0, decks: 2 }, { basics: 2, decks: 1 }, { basics: 10, decks: 1 }] },
+      { type: 'Wastes', average: 0.25, counts: [{ basics: 0, decks: 3 }, { basics: 1, decks: 1 }] },
     ])
   })
 })
@@ -58,7 +59,7 @@ describe('commanderSummary', () => {
 describe('playerRecords', () => {
   const entry = (tid: string, id: string, player: string, name: string, date: string, champion = false) =>
     ({ tournament_id: tid, id, player_id: player, name, champion, tournaments: { date } })
-  it('soma torneios, títulos e V-E-D por jogador e ordena pela taxa de vitória', () => {
+  it('soma torneios, títulos e V-E-D por jogador e ordena por torneios, depois taxa de vitória', () => {
     const entries = [
       entry('t1', 'a', 'p1', 'Ana', '2026-11-01'),
       entry('t2', 'a2', 'p1', 'Ana Souza', '2026-12-01', true),
@@ -71,8 +72,8 @@ describe('playerRecords', () => {
       seat('t2', 1, 'outro', 'win'),
     ]
     expect(playerRecords(entries, seats)).toEqual([
-      { player_id: 'p2', name: 'Bruno', tournaments: 1, titles: 0, matches: 2, wins: 2, draws: 0, losses: 0 },
       { player_id: 'p1', name: 'Ana Souza', tournaments: 2, titles: 1, matches: 4, wins: 2, draws: 1, losses: 1 },
+      { player_id: 'p2', name: 'Bruno', tournaments: 1, titles: 0, matches: 2, wins: 2, draws: 0, losses: 0 },
       { player_id: 'p3', name: 'Caio', tournaments: 1, titles: 0, matches: 0, wins: 0, draws: 0, losses: 0 },
     ])
   })
