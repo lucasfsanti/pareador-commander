@@ -42,6 +42,20 @@
         <URadioGroup v-model="settings.pairing.seating" :items="SEATING_OPTIONS" variant="card" orientation="horizontal" class="w-full" :ui="radioUi" />
       </UFormField>
       <USwitch v-model="settings.pairing.avoidRematches" label="Evitar reencontros" description="Minimiza jogadores que já dividiram mesa no torneio." />
+      <UFormField
+        v-if="settings.pairing.method === 'swiss' && settings.pairing.avoidRematches"
+        label="Pair-down: diferença máxima de pontos"
+        :help="`Para evitar reencontro, um jogador pode descer de mesa trocando de lugar com alguém de até ${pairDownGap} pontos a menos; acima disso, repete o oponente. ${settings.pairing.maxPairDownGap === undefined ? 'Automático: vitória + empate.' : ''}`"
+      >
+        <div class="flex flex-wrap items-center gap-2">
+          <UInputNumber v-model="pairDownGap" :min="0" class="w-40" />
+          <UButton
+            v-if="settings.pairing.maxPairDownGap !== undefined"
+            size="sm" variant="outline" icon="ic:round-autorenew" :label="`Automático (${autoPairDownGap})`"
+            @click="() => { delete settings.pairing.maxPairDownGap }"
+          />
+        </div>
+      </UFormField>
     </section>
 
     <!-- Pontuação -->
@@ -115,7 +129,8 @@
 <script setup lang="ts">
 import { suggestedSwissRounds } from '~/domain/pods'
 import {
-  INCOMPLETE_POD_OPTIONS, matchingPreset, PAIRING_METHOD_OPTIONS, SCORING_PRESETS, SCORING_TYPE_OPTIONS, SEATING_OPTIONS, TOP_CUT_OPTIONS,
+  defaultPairDownGap, INCOMPLETE_POD_OPTIONS, matchingPreset, PAIRING_METHOD_OPTIONS, SCORING_PRESETS, SCORING_TYPE_OPTIONS,
+  SEATING_OPTIONS, TOP_CUT_OPTIONS,
 } from '~/domain/settings'
 import type { ScoringConfig, TopCutSize, TournamentSettings } from '~/domain/types'
 
@@ -125,6 +140,17 @@ const suggested = computed(() => suggestedSwissRounds(props.playerCount ?? 0))
 const radioUi = { fieldset: 'grid gap-2 sm:grid-cols-2 w-full', item: 'w-full' }
 
 const activePreset = computed(() => matchingPreset(settings.value.scoring))
+const autoPairDownGap = computed(() => defaultPairDownGap(settings.value.scoring))
+/** Mostra o limite em vigor; ao editar, passa a valer o número escolhido (sai do automático). */
+const pairDownGap = computed({
+  get: () => settings.value.pairing.maxPairDownGap ?? autoPairDownGap.value,
+  set: (value: number | null | undefined) => {
+    if (typeof value !== 'number') return
+    // Enquanto estiver no automático, digitar o próprio valor automático não fixa nada.
+    if (settings.value.pairing.maxPairDownGap === undefined && value === autoPairDownGap.value) return
+    settings.value.pairing.maxPairDownGap = value
+  },
+})
 const availablePresets = computed(() =>
   props.lockScoringType ? SCORING_PRESETS.filter(p => p.scoring.type === settings.value.scoring.type) : SCORING_PRESETS,
 )

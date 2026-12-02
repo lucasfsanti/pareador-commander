@@ -10,6 +10,11 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
 - **Criação com regras configuráveis** (`/novo`):
   - **Pareamento:** suíço (agrupa por pontuação) ou aleatório; jogadores excedentes em
     **mesas de 3** ou com **bye**; ordem de assento **equilibrada** ou sorteada; evitar reencontros.
+    No suíço, as regras das mesas valem acima de evitar reencontros: mesas de 4 sempre antes das de 3 e
+    cada mesa com jogadores pelo menos tão bons quanto os da seguinte. Para evitar reencontro, um jogador
+    só desce de mesa (**pair-down**) trocando de lugar com alguém de até N pontos a menos (configurável;
+    automático = vitória + empate, ex.: 6 no 5/1/0); acima disso, repete o oponente. Quem desce é,
+    primeiro, dos grupos de menos pontos e, dentro do grupo, o pior por desempate.
   - **Tempo:** duração da rodada e duração do top cut.
   - **Pontuação:** vitória/empate/derrota (modelos cEDH 5/1/0 e clássico 3/1/0) ou
     **por colocação** (ex.: 4/3/2/1); pontos do bye configuráveis.
