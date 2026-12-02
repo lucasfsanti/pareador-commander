@@ -156,3 +156,28 @@ export function layoutArts(arts: ArtInput[], width: number, height: number, name
     }),
   }
 }
+
+/** Carta de comandante como o Scryfall a descreve (o suficiente para ordenar e validar). */
+export interface CommanderCard {
+  /** Nome oficial completo (cartas de duas faces: "Frente // Verso"). */
+  name: string
+  type_line: string
+}
+
+const isBackground = (card: CommanderCard) => /\bBackground\b/.test(card.type_line)
+
+/**
+ * Ordem fixa para gravar a dupla de comandantes: Background por último e o
+ * resto em ordem alfabética — assim "Tymna + Thrasios" e "Thrasios + Tymna"
+ * contam como o mesmo par nas estatísticas.
+ */
+export function orderCommanders(cards: CommanderCard[]): string[] {
+  return [...cards]
+    .sort((a, b) => Number(isBackground(a)) - Number(isBackground(b)) || a.name.localeCompare(b.name, 'en'))
+    .map(c => c.name)
+}
+
+/** Junta os comandantes no formato gravado ("A + B"). */
+export function joinCommanders(names: string[]): string | undefined {
+  return names.length ? names.join(' + ') : undefined
+}

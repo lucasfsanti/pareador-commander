@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  cardKey, commanderLabel, DEFAULT_FOCUS, focusFromFaces, identityGradient, layoutArts, mergeIdentity, placeArt, splitCommanders,
+  cardKey, commanderLabel, DEFAULT_FOCUS, focusFromFaces, identityGradient, joinCommanders, layoutArts, mergeIdentity,
+  orderCommanders, placeArt, splitCommanders,
 } from '../app/domain/commanders'
 
 describe('splitCommanders', () => {
@@ -86,5 +87,18 @@ describe('layout da arte', () => {
     const duo = layoutArts([art, art], 800, 72, 200)
     expect(duo.blend).toBe(160)
     expect(duo.regions.map(r => [r.left, r.width])).toEqual([[0, 480], [320, 480]])
+  })
+})
+
+describe('ordem e formato dos comandantes', () => {
+  it('par em ordem alfabética, Background por último', () => {
+    const tymna = { name: 'Tymna the Weaver', type_line: 'Legendary Creature — Human Cleric' }
+    const thrasios = { name: 'Thrasios, Triton Hero', type_line: 'Legendary Creature — Merfolk Wizard' }
+    const bg = { name: 'Agent of the Iron Throne', type_line: 'Legendary Enchantment — Background' }
+    const karlach = { name: 'Karlach, Fury of Avernus', type_line: 'Legendary Creature — Tiefling Barbarian' }
+    expect(joinCommanders(orderCommanders([tymna, thrasios]))).toBe('Thrasios, Triton Hero + Tymna the Weaver')
+    expect(joinCommanders(orderCommanders([thrasios, tymna]))).toBe('Thrasios, Triton Hero + Tymna the Weaver')
+    expect(joinCommanders(orderCommanders([bg, karlach]))).toBe('Karlach, Fury of Avernus + Agent of the Iron Throne')
+    expect(joinCommanders([])).toBeUndefined()
   })
 })

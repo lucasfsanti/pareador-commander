@@ -63,8 +63,8 @@
           <UTextarea v-model="form.decklist" :rows="10" class="w-full font-mono text-xs" :placeholder="DECK_PLACEHOLDER" />
         </UFormField>
         <DeckCheck v-if="deck" :deck="deck" />
-        <UFormField v-if="!deck?.commanders.length" label="Comandante" help="Quando a lista não identifica o comandante. Partners: “Tymna the Weaver + Thrasios, Triton Hero”.">
-          <UInput v-model="form.commander" size="lg" class="w-full" />
+        <UFormField v-if="!deck?.commanders.length" label="Comandante" help="Quando a lista não identifica o comandante. Busque e escolha na lista do Scryfall; para partner ou Background, escolha os dois.">
+          <CommanderPicker v-model="form.commander" />
         </UFormField>
         <div v-if="formCommander" class="preview">
           <PlayerName :name="cloud.profile.value?.name ?? ''" :commander="formCommander" />
@@ -177,7 +177,8 @@
 <script setup lang="ts">
 import type { PublicPlayer, PublicTournament } from '~/domain/cloud'
 import { listsArePublic } from '~/domain/cloud'
-import { commanderLabel } from '~/domain/commanders'
+import { canonicalCommander } from '~/composables/useScryfallCommanders'
+import { commanderLabel, splitCommanders } from '~/domain/commanders'
 import { parseArenaDecklist } from '~/domain/decklist'
 import { decklistsText } from '~/domain/exporters'
 import { computeStandings } from '~/domain/standings'
@@ -278,9 +279,11 @@ async function register() {
   if (!sb) return
   saving.value = true
   try {
+    // Só nomes que o Scryfall reconhece como comandante, gravados com o nome oficial.
+    const commander = await canonicalCommander(deck.value?.commanders.length ? deck.value.commanders : splitCommanders(form.commander))
     const { error: e } = await sb.rpc('register_for_tournament', {
       tid: id.value,
-      commander: formCommander.value ?? null,
+      commander: commander ?? null,
       decklist: form.decklist.trim() || null,
     })
     if (e) throw new Error(e.message)

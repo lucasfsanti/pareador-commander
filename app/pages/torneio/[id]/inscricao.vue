@@ -61,8 +61,8 @@
 
           <DeckCheck v-if="deck" :deck="deck" />
 
-          <UFormField v-if="!deck?.commanders.length" label="Comandante" help="Opcional quando a lista não identifica o comandante. Partners: “Tymna the Weaver + Thrasios, Triton Hero”.">
-            <UInput v-model="form.commander" size="lg" class="w-full" />
+          <UFormField v-if="!deck?.commanders.length" label="Comandante" help="Opcional quando a lista não identifica o comandante. Busque e escolha na lista do Scryfall; para partner ou Background, escolha os dois.">
+            <CommanderPicker v-model="form.commander" />
           </UFormField>
 
           <div v-if="previewCommander || form.name.trim()" class="preview">
@@ -73,6 +73,7 @@
           <div class="flex justify-end gap-2 pt-2">
             <UButton v-if="editingId" variant="outline" label="Cancelar edição" @click="resetForm" />
             <UButton
+              :loading="saving"
               type="submit"
               size="lg"
               :icon="editingId ? 'ic:round-save' : 'ic:round-person-add'"
@@ -139,7 +140,8 @@
 </template>
 
 <script setup lang="ts">
-import { commanderLabel } from '~/domain/commanders'
+import { canonicalCommander } from '~/composables/useScryfallCommanders'
+import { commanderLabel, splitCommanders } from '~/domain/commanders'
 import { parseArenaDecklist } from '~/domain/decklist'
 import { decklistsText } from '~/domain/exporters'
 import { activePlayers, addPlayer, findDuplicate, removePlayer } from '~/domain/tournament'
@@ -218,15 +220,19 @@ function commanderFromForm(): string | undefined {
   return deck.value?.commanders.length ? deck.value.commanders.join(' + ') : form.commander.trim() || undefined
 }
 
-function save() {
+const saving = ref(false)
+
+async function save() {
   const tournament = t.value!
-  const data = {
-    name: form.name.trim(),
-    email: form.email.trim() || undefined,
-    decklist: form.decklist.trim() || undefined,
-    commander: commanderFromForm(),
-  }
+  saving.value = true
   try {
+    const data = {
+      name: form.name.trim(),
+      email: form.email.trim() || undefined,
+      decklist: form.decklist.trim() || undefined,
+      // Só nomes que o Scryfall reconhece como comandante, gravados com o nome oficial.
+      commander: await canonicalCommander(deck.value?.commanders.length ? deck.value.commanders : splitCommanders(form.commander)),
+    }
     if (editingId.value) {
       const player = tournament.players.find(p => p.id === editingId.value)!
       const clash = findDuplicate(tournament, data)
@@ -243,6 +249,9 @@ function save() {
   }
   catch (e) {
     toast.add({ title: (e as Error).message, color: 'error' })
+  }
+  finally {
+    saving.value = false
   }
 }
 
