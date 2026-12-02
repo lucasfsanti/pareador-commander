@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cardFrequency, commanderPath, headToHead, type SeatRow } from '../app/domain/commanderStats'
+import { basicLandSpread, cardFrequency, commanderPath, commanderSummary, headToHead, type SeatRow } from '../app/domain/commanderStats'
 
 const K = 'Kinnan, Bonder Prodigy'
 const N = 'Najeela, the Blade-Blossom'
@@ -26,18 +26,25 @@ describe('headToHead', () => {
     ])
   })
 
-  it('conta empates e ignora byes, mesas sem resultado, espelhos e outros torneios na mesma mesa', () => {
+  it('conta empates e ignora byes, mesas sem resultado e outros torneios na mesma mesa', () => {
     const seats = [
       ...table(1, 1, [[K, 'draw'], [N, 'draw'], [T, 'draw'], [R, 'draw']]),
       ...table(1, 2, [[K, 'bye']]),
       ...table(2, 1, [[K, null], [N, null]]),
-      ...table(3, 1, [[K, 'loss'], [K, 'win'], [N, 'loss']]),
       ...table(1, 1, [[N, 'win'], [T, 'loss']], 't2'),
     ]
     expect(headToHead(K, seats)).toEqual([
-      { opponent: N, matches: 3, wins: 1, opponentWins: 0, draws: 1 },
+      { opponent: N, matches: 1, wins: 0, opponentWins: 0, draws: 1 },
       { opponent: R, matches: 1, wins: 0, opponentWins: 0, draws: 1 },
       { opponent: T, matches: 1, wins: 0, opponentWins: 0, draws: 1 },
+    ])
+  })
+
+  it('conta o espelho, uma vez para cada assento do comandante', () => {
+    const seats = table(1, 1, [[K, 'loss'], [K, 'win'], [N, 'loss']])
+    expect(headToHead(K, seats)).toEqual([
+      { opponent: K, matches: 2, wins: 1, opponentWins: 1, draws: 0 },
+      { opponent: N, matches: 2, wins: 1, opponentWins: 0, draws: 0 },
     ])
   })
 
@@ -63,6 +70,44 @@ describe('cardFrequency', () => {
       { name: 'Fable of the Mirror-Breaker', decks: 2 },
       { name: 'Mystic Remora', decks: 1 },
     ])
+  })
+})
+
+describe('basicLandSpread', () => {
+  it('distribui as listas pelo total de básicos, incluindo snow e Wastes', () => {
+    const deck = (lands: string[]) => `Commander\n1 ${K}\n\nDeck\n1 Sol Ring\n${lands.join('\n')}\n\nSideboard\n5 Island`
+    const result = basicLandSpread([
+      deck(['20 Island', '10 Forest']),
+      deck(['30 Island']),
+      deck(['28 Island', '2 Snow-Covered Forest', '1 Wastes']),
+      deck([]),
+      'linha inválida',
+    ])
+    expect(result).toEqual({
+      total: 4,
+      counts: [
+        { basics: 0, decks: 1 },
+        { basics: 30, decks: 2 },
+        { basics: 31, decks: 1 },
+      ],
+    })
+  })
+})
+
+describe('commanderSummary', () => {
+  it('soma inscrições e só os assentos do comandante com resultado', () => {
+    const entries = [
+      { player_id: 'p1', champion: true, top_cut_seed: 1 },
+      { player_id: 'p1', champion: false, top_cut_seed: null },
+      { player_id: 'p2', champion: false, top_cut_seed: 4 },
+    ]
+    const seats = [
+      ...table(1, 1, [[K, 'win'], [N, 'loss']]),
+      ...table(2, 1, [[K, 'loss'], [N, 'win']]),
+      ...table(3, 1, [[K, 'draw'], [N, 'draw']]),
+      ...table(4, 1, [[K, 'bye']]),
+    ]
+    expect(commanderSummary(K, entries, seats)).toEqual({ entries: 3, players: 2, titles: 1, topCuts: 2, matches: 3, wins: 1 })
   })
 })
 

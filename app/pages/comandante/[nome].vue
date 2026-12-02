@@ -18,7 +18,7 @@
       <div class="cg-block cg-block--yellow stat"><b class="cg-num">{{ pct(stats.wins, stats.matches) }}</b><span>mesas vencidas ({{ stats.wins }}/{{ stats.matches }})</span></div>
       <div class="cg-block stat"><b class="cg-num">{{ stats.entries }}</b><span>{{ stats.entries === 1 ? 'deck' : 'decks' }}</span></div>
       <div class="cg-block stat"><b class="cg-num">{{ stats.titles }}</b><span>{{ stats.titles === 1 ? 'título' : 'títulos' }}</span></div>
-      <div class="cg-block stat"><b class="cg-num">{{ stats.top_cuts }}</b><span>top cuts</span></div>
+      <div class="cg-block stat"><b class="cg-num">{{ stats.topCuts }}</b><span>top cuts</span></div>
     </div>
 
     <!-- Jogadores e listas -->
@@ -45,8 +45,9 @@
         <h2 class="cg-h2">Contra cada comandante</h2>
       </div>
       <p class="cg-block__body cg-muted note">
-        Mesas em que os dois jogaram juntos (incluindo o top cut). Numa mesa de 4, o comandante enfrenta os 3 adversários ao mesmo tempo:
-        a mesa conta uma vez para cada um, e a vitória pode ter sido de um terceiro.
+        Mesas de torneios encerrados em que os dois jogaram juntos (incluindo o top cut). Numa mesa de 4, o comandante enfrenta os 3
+        adversários ao mesmo tempo: a mesa conta uma vez para cada um, e a vitória pode ter sido de um terceiro. No espelho, cada
+        assento conta: uma mesa com dois iguais entra duas vezes.
       </p>
       <p v-if="!matchups.length" class="cg-block__body cg-muted">Nenhuma mesa com resultado ainda.</p>
       <div v-else class="scroll">
@@ -65,7 +66,9 @@
             <tr v-for="m in matchups" :key="m.opponent">
               <td class="cmd">
                 <NuxtLink :to="commanderPath(m.opponent)" class="cmd__link">
-                  <PlayerName :name="commanderLabel(m.opponent)" :commander="m.opponent" :sub="false" size="sm" />
+                  <PlayerName :name="commanderLabel(m.opponent)" :commander="m.opponent" :sub="false" size="sm">
+                    <template v-if="m.opponent === commander" #tags><span class="cg-tag cg-tag--dark">espelho</span></template>
+                  </PlayerName>
                 </NuxtLink>
               </td>
               <td class="num">{{ m.matches }}</td>
@@ -85,8 +88,19 @@
         <h2 class="cg-h2">Cartas mais jogadas</h2>
         <span v-if="cards.total" class="cg-muted cg-num">{{ cards.total }} {{ cards.total === 1 ? 'lista' : 'listas' }}</span>
       </div>
-      <p v-if="!cards.total" class="cg-block__body cg-muted">Nenhuma lista enviada ainda.</p>
+      <p v-if="!cards.total" class="cg-block__body cg-muted">Nenhuma lista de torneio encerrado ainda.</p>
       <template v-else>
+        <div v-if="basics.total" class="basics">
+          <h3 class="cg-h3">Terrenos básicos</h3>
+          <p class="cg-muted note-inline">Quantos básicos as listas usam · média {{ basicsAverage }}</p>
+          <ol class="cards cards--basics">
+            <li v-for="b in basics.counts" :key="b.basics" class="card">
+              <span class="card__name">{{ b.basics }} {{ b.basics === 1 ? 'básico' : 'básicos' }}</span>
+              <span class="card__bar" aria-hidden="true"><i :style="{ width: `${(b.decks / basics.total) * 100}%` }" /></span>
+              <span class="card__n cg-num">{{ b.decks }}/{{ basics.total }} · {{ pct(b.decks, basics.total) }}</span>
+            </li>
+          </ol>
+        </div>
         <p class="cg-block__body cg-muted note">Em quantas listas cada carta aparece, sem o comandante, o sideboard e os terrenos básicos.</p>
         <ol class="cards">
           <li v-for="c in visibleCards" :key="c.name" class="card">
@@ -130,18 +144,9 @@
 </template>
 
 <script setup lang="ts">
-import { cardFrequency, commanderPath, headToHead, type SeatRow } from '~/domain/commanderStats'
+import { basicLandSpread, cardFrequency, commanderPath, commanderSummary, headToHead, type SeatRow } from '~/domain/commanderStats'
 import { commanderLabel, splitCommanders } from '~/domain/commanders'
 
-interface CommanderStats {
-  commander: string
-  entries: number
-  players: number
-  titles: number
-  top_cuts: number
-  matches: number
-  wins: number
-}
 interface EntryRow {
   tournament_id: string
   id: string
@@ -176,14 +181,10 @@ const { data, pending, error: fetchError } = useAsyncData(
   () => `comandante-${commander.value}`,
   async () => {
     if (!sb) return null
-    const [stats, entries] = await Promise.all([
-      sb.from('commander_stats').select('*').eq('commander', commander.value).maybeSingle(),
-      sb.from('tournament_entries')
-        .select('tournament_id, id, player_id, name, decklist, rank, points, wins, draws, losses, top_cut_seed, champion, dropped_after_round, tournaments(name, date, player_count, status)')
-        .eq('commander', commander.value),
-    ])
-    const failed = stats.error ?? entries.error
-    if (failed) throw new Error(failed.message)
+    const entries = await sb.from('tournament_entries')
+      .select('tournament_id, id, player_id, name, decklist, rank, points, wins, draws, losses, top_cut_seed, champion, dropped_after_round, tournaments(name, date, player_count, status)')
+      .eq('commander', commander.value)
+    if (entries.error) throw new Error(entries.error.message)
 
     // Todas as mesas dos torneios em que o comandante jogou, com o comandante de cada assento.
     const tids = [...new Set((entries.data ?? []).map(e => e.tournament_id))]
@@ -202,26 +203,32 @@ const { data, pending, error: fetchError } = useAsyncData(
       if ((rows?.length ?? 0) < PAGE) break
     }
 
-    return {
-      stats: stats.data as CommanderStats | null,
-      entries: (entries.data ?? []) as unknown as EntryRow[],
-      seats,
-    }
+    return { entries: (entries.data ?? []) as unknown as EntryRow[], seats }
   },
   { server: false, watch: [() => cloud.isOrganizer.value] },
 )
 const error = computed(() => fetchError.value?.message)
 
-const stats = computed<CommanderStats>(() => data.value?.stats ?? {
-  commander: commander.value, entries: data.value?.entries.length ?? 0, players: 0, titles: 0, top_cuts: 0, matches: 0, wins: 0,
-})
-
 const entries = computed(() => [...(data.value?.entries ?? [])].sort((a, b) =>
   (b.tournaments.date ?? '').localeCompare(a.tournaments.date ?? '') || (a.rank ?? Infinity) - (b.rank ?? Infinity)))
 
-const matchups = computed(() => headToHead(commander.value, data.value?.seats ?? []))
+// Estatísticas só com torneios encerrados (o organizador também vê os em andamento na lista).
+const finishedEntries = computed(() => entries.value.filter(e => e.tournaments.status === 'finished'))
+const finishedSeats = computed(() => {
+  const finished = new Set(finishedEntries.value.map(e => e.tournament_id))
+  return (data.value?.seats ?? []).filter(s => finished.has(s.tournament_id))
+})
+const finishedLists = computed(() => finishedEntries.value.map(e => e.decklist).filter((d): d is string => !!d))
 
-const cards = computed(() => cardFrequency(entries.value.map(e => e.decklist).filter((d): d is string => !!d)))
+const stats = computed(() => commanderSummary(commander.value, finishedEntries.value, finishedSeats.value))
+const matchups = computed(() => headToHead(commander.value, finishedSeats.value))
+const cards = computed(() => cardFrequency(finishedLists.value))
+const basics = computed(() => basicLandSpread(finishedLists.value))
+const basicsAverage = computed(() => {
+  const { total, counts } = basics.value
+  const avg = total ? counts.reduce((sum, c) => sum + c.basics * c.decks, 0) / total : 0
+  return avg.toLocaleString('pt-BR', { maximumFractionDigits: 1 })
+})
 const showAllCards = ref(false)
 const visibleCards = computed(() => (showAllCards.value ? cards.value.cards : cards.value.cards.slice(0, CARD_LIMIT)))
 
@@ -275,4 +282,7 @@ async function copyDecklist() {
 .card__bar i { display: block; height: 100%; background: var(--magia); }
 .card__n { font-size: 13px; text-align: right; white-space: nowrap; min-width: 84px; }
 .more { display: flex; justify-content: center; border-top: 2px solid var(--lilas); }
+.basics { padding: 18px 0 6px; border-bottom: 2px solid var(--lilas); }
+.basics .cg-h3, .note-inline { padding: 0 24px; }
+.note-inline { font-size: 13px; margin-top: 2px; }
 </style>
