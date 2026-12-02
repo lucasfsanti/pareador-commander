@@ -238,7 +238,7 @@ const error = computed(() => fetchError.value?.message)
 
 const entries = computed(() => [...(data.value?.entries ?? [])].sort(compareByTournamentAndResult))
 
-// Estatísticas só com torneios encerrados (o organizador também vê os em andamento na lista).
+// Estatísticas só com torneios encerrados (os em andamento aparecem nas listas, ainda sem a lista do deck).
 const finishedEntries = computed(() => entries.value.filter(e => e.tournaments.status === 'finished'))
 const finishedSeats = computed(() => {
   const finished = new Set(finishedEntries.value.map(e => e.tournament_id))
