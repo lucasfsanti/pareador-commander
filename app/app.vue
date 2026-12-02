@@ -19,7 +19,7 @@
           </nav>
           <NuxtLink v-if="cloud.enabled.value" to="/conta" class="cg-top__cloud" :class="`cg-top__cloud--${cloud.status.value}`" :title="cloudStatus.title">
             <UIcon :name="cloudStatus.icon" class="size-5" />
-            <span>{{ cloudStatus.label }}</span>
+            <span class="cg-top__cloud-label">{{ cloudStatus.label }}</span>
           </NuxtLink>
         </div>
       </header>
@@ -98,9 +98,28 @@ useHead({
   border: 2px solid rgba(255, 255, 255, .25); color: var(--branco); font: 600 12px/1 var(--f-sans); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
 .cg-top__cloud:hover { border-color: var(--amarelo); }
 .cg-top__cloud--synced { color: var(--claro-2); }
-.cg-top__cloud span { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.cg-top__cloud .iconify { flex-shrink: 0; }
+.cg-top__cloud-label { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
 .cg-top__cloud--error, .cg-top__cloud--offline, .cg-top__cloud--pending { border-color: var(--amarelo); color: var(--amarelo); }
-@media (max-width: 720px) { .cg-top__in { padding: 10px 16px; } .cg-top__brand { display: none; } }
+/* Celular: marca + conta na primeira linha (o nome da conta encurta com "…"); as abas numa segunda linha só delas, sem quebrar. */
+@media (max-width: 720px) {
+  /* Ao rolar, a primeira linha (padding 8 + selo 44 + gap 8 = 60px) sai da tela e só as abas ficam presas no topo. */
+  .cg-top { top: -60px; }
+  .cg-top__in { display: grid; grid-template-columns: max-content minmax(0, 1fr); padding: 8px 12px; gap: 8px 10px; }
+  .cg-top__brand { display: none; }
+  .cg-top__app { min-height: 44px; gap: 8px; padding: 4px 14px 4px 4px; white-space: nowrap; }
+  .cg-top__app img { width: 30px; height: 30px; }
+  .cg-top__app small { font-size: 9px; letter-spacing: .12em; margin-bottom: 3px; }
+  .cg-top__app b { font-size: 17px; }
+  .cg-top__cloud { grid-column: 2; grid-row: 1; justify-self: end; max-width: 100%; min-height: 40px; padding: 0 12px; gap: 6px; }
+  .cg-top__cloud-label { max-width: none; min-width: 0; }
+  .cg-top__nav { grid-column: 1 / -1; flex-wrap: nowrap; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+  .cg-top__nav::-webkit-scrollbar { display: none; }
+  .cg-top__nav:empty { display: none; }
+  .cg-top__nav a { flex: 1 0 auto; justify-content: center; min-height: 40px; padding: 0 12px; font-size: 12px; letter-spacing: .04em; }
+}
+@media (max-width: 400px) { .cg-top__nav a { padding: 0 8px; letter-spacing: .02em; } }
+@media (max-width: 360px) { .cg-top__app small { display: none; } .cg-top__nav a { font-size: 11px; } }
 
 .cg-foot { background: var(--dark); color: var(--claro-2); border-top: 3px solid #000; }
 .cg-foot__in { max-width: 1360px; margin: 0 auto; padding: 18px 32px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; font: 500 13px/1.4 var(--f-sans); }
