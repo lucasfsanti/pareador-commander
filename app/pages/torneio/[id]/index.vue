@@ -200,7 +200,11 @@
           <UButton variant="outline" icon="ic:round-table-view" label="Exportar classificação (CSV)" @click="exportStandings" />
           <UButton v-if="t.status === 'finished'" variant="outline" icon="ic:round-lock-open" label="Reabrir torneio" @click="reopen(t!)" />
           <UButton v-if="cloud.isInCloud(t.id)" :to="`/eventos/${t.id}`" variant="outline" icon="ic:round-public" label="Ver página pública" />
-          <UButton color="error" variant="outline" icon="ic:round-delete-forever" label="Excluir deste navegador" @click="deleteTournament" />
+          <UButton
+            v-if="cloud.isOrganizer.value && cloud.isInCloud(t.id)"
+            color="error" icon="ic:round-delete-forever" label="Excluir do site" :loading="deleting" @click="deleteEverywhere"
+          />
+          <UButton color="error" variant="outline" icon="ic:round-delete-outline" label="Excluir deste navegador" @click="deleteTournament" />
         </div>
       </section>
     </div>
@@ -374,6 +378,26 @@ function exportStandings() {
   ]), 'text/csv')
 }
 
+const deleting = ref(false)
+
+/** Apaga o torneio do site (histórico, página pública, inscrições online) e deste navegador. */
+async function deleteEverywhere() {
+  const name = t.value!.settings.name
+  if (!confirm(`Excluir “${name}” do site e deste navegador?\n\nSomem o histórico, a página pública, as inscrições e as listas dos jogadores, as mesas e os resultados deste torneio. Esta ação não pode ser desfeita.`)) return
+  deleting.value = true
+  try {
+    await cloud.deleteFromCloud(t.value!.id)
+    toast.add({ title: 'Torneio excluído do site', description: name, color: 'success' })
+    navigateTo('/')
+  }
+  catch (e) {
+    toast.add({ title: 'Não foi possível excluir do site', description: (e as Error).message, color: 'error' })
+  }
+  finally {
+    deleting.value = false
+  }
+}
+
 function deleteTournament() {
   const name = t.value!.settings.name
   const pendingUpload = cloud.isPending(t.value!.id) && cloud.status.value !== 'disabled'
@@ -381,7 +405,7 @@ function deleteTournament() {
     ? `Excluir “${name}” e todos os dados dos jogadores? Esta ação não pode ser desfeita.`
     : pendingUpload
       ? `Excluir “${name}” deste navegador? As últimas mudanças ainda não foram enviadas ao histórico online e serão perdidas.`
-      : `Excluir “${name}” deste navegador? A cópia no histórico online continua lá (para apagá-la, use “Excluir do histórico” na página pública do evento).`
+      : `Excluir “${name}” deste navegador? A cópia no site continua lá (para apagá-la, use “Excluir do site”).`
   if (!confirm(message)) return
   remove(t.value!.id)
   navigateTo('/')

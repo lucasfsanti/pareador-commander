@@ -47,7 +47,15 @@
                 <span class="cg-chip" :class="t.status === 'finished' ? 'cg-chip--dark' : 'cg-chip--y'">
                   <i v-if="t.status === 'swiss' || t.status === 'top'" class="cg-live" />{{ t.status === 'registration' ? 'Inscrições abertas' : STATUS_LABEL[t.status] }}
                 </span>
-                <span class="cg-muted cg-num">{{ t.date ? formatDate(t.date) : '' }}</span>
+                <span class="card__right">
+                  <span class="cg-muted cg-num">{{ t.date ? formatDate(t.date) : '' }}</span>
+                  <UTooltip v-if="cloud.isOrganizer.value" text="Excluir do site">
+                    <UButton
+                      size="xs" color="error" variant="ghost" icon="ic:round-delete-outline" aria-label="Excluir do site"
+                      :loading="deletingId === t.id" @click.prevent.stop="removeTournament(t)"
+                    />
+                  </UTooltip>
+                </span>
               </div>
               <h2 class="cg-h2 card__name">{{ t.name }}</h2>
               <p class="cg-muted card__meta">
@@ -207,6 +215,26 @@ const { data, pending, error: fetchError, refresh } = useAsyncData(
 const error = computed(() => fetchError.value?.message)
 
 const normalize = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+const toast = useToast()
+const deletingId = ref<string>()
+
+/** Organizador: apaga o torneio do site (e deste navegador, se estiver aqui). Útil para torneios de teste. */
+async function removeTournament(t: TournamentRow) {
+  if (!confirm(`Excluir “${t.name}” do site?\n\nSomem o histórico, a página pública, as inscrições e as listas dos jogadores, as mesas e os resultados deste torneio (e a cópia neste navegador, se houver). Esta ação não pode ser desfeita.`)) return
+  deletingId.value = t.id
+  try {
+    await cloud.deleteFromCloud(t.id)
+    toast.add({ title: 'Torneio excluído do site', description: t.name, color: 'success' })
+    await refresh()
+  }
+  catch (e) {
+    toast.add({ title: 'Não foi possível excluir', description: (e as Error).message, color: 'error' })
+  }
+  finally {
+    deletingId.value = undefined
+  }
+}
+
 const groups = computed(() => {
   const list = data.value?.tournaments ?? []
   return [
@@ -236,6 +264,7 @@ const pct = (wins: number, matches: number) => (matches ? `${Math.round((wins / 
 .card { display: flex; flex-direction: column; transition: transform .1s, box-shadow .1s; }
 .card:hover { transform: translateY(-2px); box-shadow: 0 9px 0 var(--dark); }
 .card__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 18px 22px 0; }
+.card__right { display: inline-flex; align-items: center; gap: 6px; }
 .card__name { padding: 14px 22px 0; }
 .card__meta { padding: 8px 22px 18px; }
 .card__champ { display: flex; margin-top: auto; border-top: 2px solid var(--lilas); }

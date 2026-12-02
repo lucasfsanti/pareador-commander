@@ -17,7 +17,7 @@
         <UButton size="lg" variant="outline" icon="ic:round-share" label="Compartilhar" @click="share" />
         <template v-if="cloud.isOrganizer.value">
           <UButton size="lg" variant="outline" icon="ic:round-edit" label="Abrir para editar" :loading="busy" @click="openHere" />
-          <UButton size="lg" variant="outline" color="error" icon="ic:round-delete-forever" label="Excluir do histórico" :loading="busy" @click="deleteHere" />
+          <UButton size="lg" variant="outline" color="error" icon="ic:round-delete-forever" label="Excluir do site" :loading="busy" @click="deleteHere" />
         </template>
       </div>
     </section>
@@ -422,11 +422,11 @@ async function openHere() {
 }
 
 async function deleteHere() {
-  if (!confirm(`Excluir “${t.value!.settings.name}” do histórico online e deste navegador? Esta ação não pode ser desfeita.`)) return
+  if (!confirm(`Excluir “${t.value!.settings.name}” do site e deste navegador?\n\nSomem o histórico, a página pública, as inscrições e as listas dos jogadores, as mesas e os resultados deste torneio. Esta ação não pode ser desfeita.`)) return
   busy.value = true
   try {
     await cloud.deleteFromCloud(id.value)
-    toast.add({ title: 'Torneio excluído do histórico', color: 'success' })
+    toast.add({ title: 'Torneio excluído do site', color: 'success' })
     navigateTo('/eventos')
   }
   catch (e) {
