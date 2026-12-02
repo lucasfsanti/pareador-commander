@@ -93,6 +93,67 @@ export function commanderSummary(
   }
 }
 
+export interface PlayerRecord {
+  player_id: string
+  name: string
+  /** Torneios em que o jogador usou o comandante. */
+  tournaments: number
+  titles: number
+  matches: number
+  wins: number
+  draws: number
+  losses: number
+}
+
+/**
+ * Jogadores que usaram o comandante: quantos torneios, títulos e o V-E-D das
+ * mesas jogadas com ele (sem byes). Mostra o nome da inscrição mais recente.
+ * Ordem: maior taxa de vitória; empate → mais mesas, depois nome.
+ */
+export function playerRecords(
+  entries: { tournament_id: string; id: string; player_id: string; name: string; champion: boolean; tournaments: { date: string | null } }[],
+  seats: SeatRow[],
+): PlayerRecord[] {
+  const byEntry = new Map(entries.map(e => [`${e.tournament_id}|${e.id}`, e.player_id]))
+  const rows = new Map<string, PlayerRecord & { lastDate: string }>()
+  for (const e of entries) {
+    const date = e.tournaments.date ?? ''
+    const row = rows.get(e.player_id) ?? { player_id: e.player_id, name: e.name, lastDate: date, tournaments: 0, titles: 0, matches: 0, wins: 0, draws: 0, losses: 0 }
+    row.tournaments++
+    if (e.champion) row.titles++
+    if (date > row.lastDate) Object.assign(row, { name: e.name, lastDate: date })
+    rows.set(e.player_id, row)
+  }
+  for (const s of seats) {
+    const row = rows.get(byEntry.get(`${s.tournament_id}|${s.entry_id}`) ?? '')
+    if (!row) continue
+    if (s.outcome === 'win') row.wins++
+    else if (s.outcome === 'draw') row.draws++
+    else if (s.outcome === 'loss') row.losses++
+    else continue
+    row.matches++
+  }
+  const rate = (r: PlayerRecord) => (r.matches ? r.wins / r.matches : -1)
+  return [...rows.values()]
+    .map(({ lastDate: _, ...r }) => r)
+    .sort((a, b) => rate(b) - rate(a) || b.matches - a.matches || a.name.localeCompare(b.name))
+}
+
+/**
+ * Ordem das listas: torneio mais recente primeiro; no mesmo torneio, o melhor
+ * resultado (campeão, depois quem jogou o top cut, depois a classificação).
+ */
+export function compareByTournamentAndResult(
+  a: { tournament_id: string; rank: number | null; top_cut_seed: number | null; champion: boolean; tournaments: { date: string | null } },
+  b: { tournament_id: string; rank: number | null; top_cut_seed: number | null; champion: boolean; tournaments: { date: string | null } },
+): number {
+  return (b.tournaments.date ?? '').localeCompare(a.tournaments.date ?? '')
+    || a.tournament_id.localeCompare(b.tournament_id)
+    || Number(b.champion) - Number(a.champion)
+    || Number(b.top_cut_seed !== null) - Number(a.top_cut_seed !== null)
+    || (a.rank ?? Infinity) - (b.rank ?? Infinity)
+}
+
 export interface CardCount {
   name: string
   /** Em quantas listas a carta aparece (no deck principal). */

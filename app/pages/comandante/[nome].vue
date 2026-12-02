@@ -21,24 +21,6 @@
       <div class="cg-block stat"><b class="cg-num">{{ stats.topCuts }}</b><span>top cuts</span></div>
     </div>
 
-    <!-- Jogadores e listas -->
-    <section class="cg-block">
-      <div class="cg-block__head"><h2 class="cg-h2">Jogadores e listas · {{ entries.length }}</h2></div>
-      <div v-for="e in entries" :key="`${e.tournament_id}:${e.id}`" class="erow">
-        <NuxtLink :to="`/jogador/${e.player_id}`" class="erow__p"><b>{{ e.name }}</b></NuxtLink>
-        <NuxtLink :to="`/eventos/${e.tournament_id}`" class="erow__t">
-          <span class="cg-muted cg-num">{{ e.tournaments.date ? formatDate(e.tournaments.date) : '' }}</span>
-          <span>{{ e.tournaments.name }}</span>
-        </NuxtLink>
-        <div class="erow__res">
-          <span class="cg-tag" :class="e.champion ? 'cg-tag--dark' : 'cg-tag--line'">{{ finish(e) }}</span>
-          <span class="cg-muted cg-num">{{ e.points }} pts · {{ e.wins }}-{{ e.draws }}-{{ e.losses }}</span>
-          <UButton v-if="e.decklist" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" @click="() => { viewing = e }" />
-          <span v-else class="cg-tag cg-tag--line">sem lista</span>
-        </div>
-      </div>
-    </section>
-
     <!-- Contra cada comandante -->
     <section class="cg-block">
       <div class="cg-block__head">
@@ -118,6 +100,59 @@
       </template>
     </section>
 
+    <!-- Jogadores e listas -->
+    <section class="cg-block">
+      <div class="cg-block__head">
+        <h2 class="cg-h2">{{ peopleTab === 'players' ? `Jogadores · ${players.length}` : `Listas · ${entries.length}` }}</h2>
+        <nav class="cg-tabs" aria-label="Jogadores e listas">
+          <button type="button" :class="{ on: peopleTab === 'players' }" @click="peopleTab = 'players'"><UIcon name="ic:round-people" class="size-4" />Jogadores</button>
+          <button type="button" :class="{ on: peopleTab === 'lists' }" @click="peopleTab = 'lists'"><UIcon name="ic:round-list-alt" class="size-4" />Listas</button>
+        </nav>
+      </div>
+
+      <template v-if="peopleTab === 'players'">
+        <p v-if="!players.length" class="cg-block__body cg-muted">Nenhum torneio encerrado ainda.</p>
+        <div v-else class="scroll">
+          <table class="cg-table">
+            <thead>
+              <tr>
+                <th>Jogador</th>
+                <th class="num">Torneios</th>
+                <th class="num">Títulos</th>
+                <th class="num" title="Vitórias-Empates-Derrotas com o comandante, incluindo o top cut">V-E-D</th>
+                <th class="num" title="Mesas vencidas / mesas jogadas com o comandante">Win rate</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="p in players" :key="p.player_id">
+                <td><NuxtLink :to="`/jogador/${p.player_id}`" class="link">{{ p.name }}</NuxtLink></td>
+                <td class="num">{{ p.tournaments }}</td>
+                <td class="num">{{ p.titles || '—' }}</td>
+                <td class="num">{{ p.wins }}-{{ p.draws }}-{{ p.losses }}</td>
+                <td class="num"><b>{{ pct(p.wins, p.matches) }}</b></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </template>
+
+      <template v-else>
+        <div v-for="e in entries" :key="`${e.tournament_id}:${e.id}`" class="erow">
+          <NuxtLink :to="`/eventos/${e.tournament_id}`" class="erow__t">
+            <span class="cg-muted cg-num">{{ e.tournaments.date ? formatDate(e.tournaments.date) : '' }}</span>
+            <span>{{ e.tournaments.name }}</span>
+          </NuxtLink>
+          <NuxtLink :to="`/jogador/${e.player_id}`" class="erow__p"><b>{{ e.name }}</b></NuxtLink>
+          <div class="erow__res">
+            <span class="cg-tag" :class="e.champion ? 'cg-tag--dark' : 'cg-tag--line'">{{ finish(e) }}</span>
+            <span class="cg-muted cg-num">{{ e.points }} pts · {{ e.wins }}-{{ e.draws }}-{{ e.losses }}</span>
+            <UButton v-if="e.decklist" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" @click="() => { viewing = e }" />
+            <span v-else class="cg-tag cg-tag--line">sem lista</span>
+          </div>
+        </div>
+      </template>
+    </section>
+
     <UModal :open="!!viewing" :title="viewing ? `${viewing.name} — ${viewing.tournaments.name}` : ''" @update:open="v => { if (!v) viewing = null }">
       <template #body>
         <pre class="whitespace-pre-wrap text-xs font-mono">{{ viewing?.decklist }}</pre>
@@ -142,7 +177,7 @@
 </template>
 
 <script setup lang="ts">
-import { basicLandSpread, cardFrequency, commanderPath, commanderSummary, headToHead, type SeatRow } from '~/domain/commanderStats'
+import { basicLandSpread, cardFrequency, commanderPath, commanderSummary, compareByTournamentAndResult, headToHead, playerRecords, type SeatRow } from '~/domain/commanderStats'
 import { commanderLabel, splitCommanders } from '~/domain/commanders'
 
 interface EntryRow {
@@ -207,8 +242,7 @@ const { data, pending, error: fetchError } = useAsyncData(
 )
 const error = computed(() => fetchError.value?.message)
 
-const entries = computed(() => [...(data.value?.entries ?? [])].sort((a, b) =>
-  (b.tournaments.date ?? '').localeCompare(a.tournaments.date ?? '') || (a.rank ?? Infinity) - (b.rank ?? Infinity)))
+const entries = computed(() => [...(data.value?.entries ?? [])].sort(compareByTournamentAndResult))
 
 // Estatísticas só com torneios encerrados (o organizador também vê os em andamento na lista).
 const finishedEntries = computed(() => entries.value.filter(e => e.tournaments.status === 'finished'))
@@ -219,6 +253,8 @@ const finishedSeats = computed(() => {
 const finishedLists = computed(() => finishedEntries.value.map(e => e.decklist).filter((d): d is string => !!d))
 
 const stats = computed(() => commanderSummary(commander.value, finishedEntries.value, finishedSeats.value))
+const players = computed(() => playerRecords(finishedEntries.value, finishedSeats.value))
+const peopleTab = ref<'players' | 'lists'>('players')
 const matchups = computed(() => headToHead(commander.value, finishedSeats.value))
 const cards = computed(() => cardFrequency(finishedLists.value))
 const basics = computed(() => basicLandSpread(finishedLists.value))
@@ -256,13 +292,15 @@ async function copyDecklist() {
 .stat { padding: 16px 20px; border-radius: 28px; }
 .stat b { display: block; font: 400 38px/1 var(--f-display); }
 .stat span { font: 600 11px/1.3 var(--f-sans); letter-spacing: .16em; text-transform: uppercase; }
-.erow { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(200px, 1.3fr) auto; align-items: stretch; border-bottom: 2px solid var(--lilas); }
+.erow { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(140px, 1fr) 380px; align-items: stretch; border-bottom: 2px solid var(--lilas); }
 .erow:last-child { border-bottom: 0; }
 .erow__p, .erow__t { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 10px 24px; }
 .erow__p b { font: 600 16px/1.2 var(--f-sans); }
 .erow__p:hover b, .erow__t:hover span:last-child { text-decoration: underline; }
+.link { font-weight: 600; text-decoration: underline; text-decoration-color: var(--lilas); text-underline-offset: 3px; }
+.link:hover { text-decoration-color: var(--magia); }
 .erow__res { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding: 8px 16px; }
-@media (max-width: 860px) { .erow { grid-template-columns: minmax(0, 1fr); } .erow__t { padding-top: 0; } .erow__res { justify-content: flex-start; } }
+@media (max-width: 860px) { .erow { grid-template-columns: minmax(0, 1fr); } .erow__p { padding-top: 0; } .erow__res { justify-content: flex-start; } }
 .note { font-size: 13px; border-bottom: 2px solid var(--lilas); }
 .scroll { overflow-x: auto; }
 .cg-table { min-width: 620px; }
