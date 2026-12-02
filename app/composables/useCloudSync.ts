@@ -35,8 +35,6 @@ const session = ref<Session | null>(null)
 const profile = ref<Profile | null>(null)
 /** A sessão salva já foi lida e o papel (organizador ou não) conferido. */
 const ready = ref(false)
-/** O usuário abriu o link de "esqueci minha senha" e precisa definir uma nova. */
-const passwordRecovery = ref(false)
 const isOrganizer = ref(false)
 const syncing = ref(false)
 const lastError = ref<string>()
@@ -261,7 +259,6 @@ export function startCloudSync() {
 
   sb.auth.onAuthStateChange((event, s) => {
     session.value = s
-    if (event === 'PASSWORD_RECOVERY') passwordRecovery.value = true
     // Chamadas ao Supabase dentro deste callback podem travar a autenticação: adia.
     if (event !== 'TOKEN_REFRESHED') setTimeout(() => { void refreshRole() }, 0)
   })
@@ -315,17 +312,6 @@ export function useCloudSync() {
     return !!data.session
   }
 
-  async function resetPassword(email: string) {
-    const { error } = await client().auth.resetPasswordForEmail(email, { redirectTo: accountUrl() })
-    if (error) throw new Error(error.message)
-  }
-
-  async function updatePassword(password: string) {
-    const { error } = await client().auth.updateUser({ password })
-    if (error) throw new Error(error.message)
-    passwordRecovery.value = false
-  }
-
   async function signOut() {
     await client().auth.signOut()
   }
@@ -369,7 +355,6 @@ export function useCloudSync() {
     ready: readonly(ready),
     session: readonly(session),
     profile: readonly(profile),
-    passwordRecovery: readonly(passwordRecovery),
     isOrganizer: readonly(isOrganizer),
     status,
     pendingCount: computed(() => pendingIds.value.length),
@@ -379,8 +364,6 @@ export function useCloudSync() {
     signIn,
     signUp,
     signOut,
-    resetPassword,
-    updatePassword,
     updateProfile,
     removeRegistration,
     publicUrl,

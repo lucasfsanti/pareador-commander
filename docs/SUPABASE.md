@@ -9,7 +9,7 @@ Com isso, o site ganha um lado público:
 
 - **Contas de jogador.** Cada jogador cria a conta em `/conta` (nome, e-mail, senha). Nome e e-mail
   vêm desse cadastro — não são digitados de novo a cada torneio. Quem já jogou antes e cria a conta
-  com o mesmo e-mail (confirmado) herda o próprio histórico.
+  com o mesmo e-mail herda o próprio histórico.
 - **Inscrição pelo celular.** Na página pública do evento (`/eventos/:id`) o jogador logado se inscreve
   mandando a lista (formato MTG Arena, validada na hora), pode trocar a lista e cancelar enquanto as
   inscrições estiverem abertas. O app do organizador baixa as inscrições a cada 15 s e elas entram
@@ -60,13 +60,13 @@ continuar um torneio em outro computador, abra-o pela página do evento → **Ab
    (Ou, com a [CLI do Supabase](https://supabase.com/docs/guides/cli): `supabase link` e `supabase db push`.)
 3. Autenticação, em **Authentication**:
    - **Sign In / Providers → Email**: deixe **Allow new users to sign up** ligado (os jogadores criam
-     a própria conta) e **Confirm email** ligado — é a confirmação do e-mail que garante que só o dono
-     de um e-mail herda o histórico ligado a ele.
-   - **URL Configuration**: em **Site URL**, o endereço do site (ex.: `https://usuario.github.io/pareador-commander/`);
-     em **Redirect URLs**, acrescente `https://usuario.github.io/pareador-commander/conta` (para onde
-     levam os links de confirmação e de nova senha). Para testar localmente, também `http://localhost:3000/conta`.
-   - O envio de e-mails do plano gratuito tem limite baixo por hora; para eventos grandes, configure
-     um SMTP próprio em **Authentication → Emails → SMTP Settings**.
+     a própria conta) e **Confirm email** **desligado**. Por enquanto o projeto não envia e-mails (veja
+     [Limitações atuais](#limitações-atuais-sem-envio-de-e-mails)): a conta entra direto ao ser criada.
+   - **URL Configuration → Site URL**: o endereço do site publicado, ex.:
+     `https://usuario.github.io/pareador-commander/` — troque `usuario` pelo seu usuário do GitHub
+     (o endereço exato aparece em *Settings → Pages* do repositório; com domínio próprio, use o domínio).
+     **Redirect URLs** só serão necessárias quando o envio de e-mails for configurado (veja
+     [Planos futuros](#planos-futuros)).
 4. Organizadores: crie a conta deles (pelo próprio site, em `/conta`, ou em **Authentication → Users →
    Add user**) e dê a permissão no **SQL Editor**:
 
@@ -109,3 +109,41 @@ histórico pessoal, onde ele vê as próprias listas mesmo antes de o torneio te
   use **Excluir do histórico** na página pública do evento (organizadores).
 - Torneios criados antes de configurar o Supabase são enviados assim que um organizador entrar
   no navegador onde eles estão.
+
+## Limitações atuais (sem envio de e-mails)
+
+O serviço de e-mail que vem com o Supabase só envia para os membros da equipe do projeto (e no
+máximo 2 e-mails por hora), então o projeto roda **sem confirmação de e-mail** e **sem "esqueci minha
+senha"**. Consequências:
+
+- **E-mail não verificado.** O jogador pode digitar um e-mail errado (que vai para o CSV do EventLink)
+  ou um e-mail de outra pessoa. Como a conta herda o histórico de quem já jogou com aquele e-mail,
+  alguém que saiba o e-mail de outro jogador poderia ficar com o histórico dele (os e-mails não são
+  públicos, então o risco é baixo). Se acontecer, corrija pelo **Authentication → Users** (apague a
+  conta indevida) e ajuste `players.user_id` no **Table Editor**.
+- **Senha esquecida.** A tela de conta orienta o jogador a falar com o organizador. Para definir uma
+  senha nova, no **SQL Editor**:
+
+  ```sql
+  update auth.users
+  set encrypted_password = extensions.crypt('nova-senha', extensions.gen_salt('bf'))
+  where email = 'jogador@exemplo.com';
+  ```
+
+## Planos futuros
+
+1. **Configurar um SMTP próprio** em **Authentication → Emails → SMTP Settings** (incluído no plano
+   gratuito; serviços como Resend, Brevo ou Amazon SES). Com SMTP próprio o limite inicial é de
+   30 e-mails por hora, ajustável em **Authentication → Rate Limits** — num evento, vale aumentar ou
+   pedir que os jogadores criem a conta antes do dia.
+2. **Ligar a confirmação de e-mail** (**Confirm email**) e cadastrar em **URL Configuration → Redirect
+   URLs** o endereço da página de conta: `https://usuario.github.io/pareador-commander/conta` (troque
+   só `usuario`; `conta` é a página do app para onde o link leva) e, para testes locais,
+   `http://localhost:3000/conta`. O app já trata o caso: depois de criar a conta, o jogador vê
+   "Confira seu e-mail" e entra depois de confirmar. Com o e-mail confirmado, herdar o histórico passa
+   a ser seguro.
+3. **"Esqueci minha senha"**: voltar com a opção na tela de conta (`resetPasswordForEmail` levando a
+   `/conta`, e o formulário de nova senha no evento `PASSWORD_RECOVERY` do Supabase).
+4. **Ligar conta e histórico pelo organizador**: um botão na página do jogador para o organizador
+   ligar uma conta a um jogador do histórico (ou juntar dois cadastros da mesma pessoa), em vez de
+   depender só do e-mail.

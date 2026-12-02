@@ -24,17 +24,6 @@
       </p>
     </div>
 
-    <!-- Nova senha (link de recuperação) -->
-    <section v-else-if="cloud.passwordRecovery.value" class="cg-block box">
-      <div class="cg-block__head"><h2 class="cg-h2">Nova senha</h2></div>
-      <form class="cg-block__body form" @submit.prevent="run(() => cloud.updatePassword(password), 'Senha alterada')">
-        <UFormField label="Nova senha" class="w-full" help="Pelo menos 6 caracteres.">
-          <UInput v-model="password" type="password" autocomplete="new-password" required minlength="6" class="w-full" />
-        </UFormField>
-        <UButton type="submit" size="lg" icon="ic:round-lock-reset" label="Salvar senha" :loading="busy" :disabled="password.length < 6" />
-      </form>
-    </section>
-
     <!-- Entrar / criar conta -->
     <section v-else-if="!cloud.session.value" class="cg-block box">
       <nav class="cg-block__head modes" aria-label="Entrar ou criar conta">
@@ -44,8 +33,7 @@
       <div v-if="sentTo" class="cg-block__body form">
         <p class="cg-h3">Confira seu e-mail</p>
         <p class="cg-muted">
-          Enviamos um link para <strong>{{ sentTo }}</strong>.
-          {{ mode === 'reset' ? 'Abra o link para criar uma nova senha.' : 'Abra o link para confirmar a conta e depois entre aqui.' }}
+          Enviamos um link para <strong>{{ sentTo }}</strong>. Abra o link para confirmar a conta e depois entre aqui.
         </p>
         <UButton variant="outline" label="Voltar" @click="() => { sentTo = '' }" />
       </div>
@@ -57,13 +45,14 @@
         <UFormField label="E-mail" class="w-full" :help="mode === 'signup' ? 'De preferência o da sua Wizards Account (EventLink).' : undefined">
           <UInput v-model="email" type="email" autocomplete="username" required class="w-full" />
         </UFormField>
-        <UFormField v-if="mode !== 'reset'" label="Senha" class="w-full" :help="mode === 'signup' ? 'Pelo menos 6 caracteres.' : undefined">
+        <UFormField label="Senha" class="w-full" :help="mode === 'signup' ? 'Pelo menos 6 caracteres.' : undefined">
           <UInput v-model="password" type="password" :autocomplete="mode === 'signup' ? 'new-password' : 'current-password'" required class="w-full" />
         </UFormField>
         <UButton type="submit" size="lg" :icon="MODES.find(m => m.value === mode)!.icon" :label="MODES.find(m => m.value === mode)!.action" :loading="busy" :disabled="!canSubmit" />
       </form>
       <p class="cg-block__foot">
         Já jogou aqui antes? Crie a conta com o mesmo e-mail da inscrição: seu histórico vem junto.
+        Esqueceu a senha? Fale com o organizador.
       </p>
     </section>
 
@@ -132,7 +121,6 @@ import type { TournamentStatus } from '~/domain/types'
 const MODES = [
   { value: 'signin', label: 'Entrar', action: 'Entrar', icon: 'ic:round-login' },
   { value: 'signup', label: 'Criar conta', action: 'Criar conta', icon: 'ic:round-person-add' },
-  { value: 'reset', label: 'Esqueci a senha', action: 'Enviar link', icon: 'ic:round-mail' },
 ] as const
 type Mode = (typeof MODES)[number]['value']
 
@@ -153,7 +141,6 @@ watch(() => cloud.profile.value?.name, (n) => { profileName.value = n ?? '' }, {
 
 const canSubmit = computed(() => {
   if (!email.value.trim()) return false
-  if (mode.value === 'reset') return true
   if (mode.value === 'signup') return !!name.value.trim() && password.value.length >= 6
   return !!password.value
 })
@@ -193,16 +180,14 @@ async function submit() {
       goBack()
     }
   }
-  else if (mode.value === 'signup') {
+  else {
     let loggedIn = false
     if (await run(async () => { loggedIn = await cloud.signUp(name.value, mail, password.value) }, 'Conta criada')) {
       password.value = ''
+      // Sem confirmação de e-mail (configuração atual) a conta já entra; com ela, o jogador confirma pelo link.
       if (loggedIn) goBack()
       else sentTo.value = mail
     }
-  }
-  else if (await run(() => cloud.resetPassword(mail), 'Link enviado')) {
-    sentTo.value = mail
   }
 }
 
