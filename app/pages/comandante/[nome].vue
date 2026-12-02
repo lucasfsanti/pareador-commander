@@ -84,13 +84,22 @@
         </div>
         <p class="cg-block__body cg-muted note">Em quantas listas cada carta aparece, sem o comandante, o sideboard e os terrenos básicos.</p>
         <ol class="cards">
-          <li v-for="c in cardPager.pageItems" :key="c.name" class="card">
+          <li v-for="c in cardList.visible" :key="c.name" class="card">
             <a :href="scryfallUrl(c.name)" target="_blank" rel="noopener" class="card__name">{{ c.name }}</a>
             <span class="card__bar" aria-hidden="true"><i :style="{ width: `${(c.decks / lists.total) * 100}%` }" /></span>
             <span class="card__n cg-num">{{ c.decks }}/{{ lists.total }} · {{ pct(c.decks, lists.total) }}</span>
           </li>
         </ol>
-        <ListPager v-model:page="cardPager.page" :total="cardPager.total" :page-size="cardPager.pageSize" />
+        <div v-if="cardList.total > cardList.step" class="more">
+          <span class="cg-muted cg-num">{{ cardList.visible.length }} de {{ cardList.total }} cartas</span>
+          <UButton
+            v-if="cardList.remaining"
+            variant="outline" size="sm" icon="ic:round-expand-more"
+            :label="`Mostrar mais (${Math.min(cardList.step, cardList.remaining)})`"
+            @click="cardList.more()"
+          />
+          <UButton v-else variant="outline" size="sm" icon="ic:round-expand-less" label="Mostrar menos" @click="cardList.reset()" />
+        </div>
       </template>
     </section>
 
@@ -121,6 +130,7 @@
             </tbody>
           </table>
         </div>
+        <div class="fill" />
         <ListPager v-model:page="playerPager.page" :total="playerPager.total" :page-size="playerPager.pageSize" />
       </section>
 
@@ -139,6 +149,7 @@
             <span v-else class="cg-tag cg-tag--line">sem lista</span>
           </div>
         </template>
+        <div class="fill" />
         <ListPager v-model:page="entryPager.page" :total="entryPager.total" :page-size="entryPager.pageSize" />
       </section>
     </div>
@@ -240,9 +251,9 @@ const basicsAverage = computed(() => {
 
 // Paginação de cada bloco.
 const matchupPager = reactive(usePaged(() => data.value?.matchups ?? [], 15))
-const cardPager = reactive(usePaged(() => lists.value.cards, 30))
+const cardList = reactive(useShowMore(() => lists.value.cards, 30))
 const playerPager = reactive(usePaged(players, 15))
-const entryPager = reactive(usePaged(entries, 20))
+const entryPager = reactive(usePaged(entries, 10))
 
 // Listas da página atual agrupadas por torneio (mais recente primeiro, melhor resultado no topo).
 const listGroups = computed(() => {
@@ -281,9 +292,13 @@ async function copyDecklist() {
 .stat { padding: 16px 20px; border-radius: 28px; }
 .stat b { display: block; font: 400 38px/1 var(--f-display); }
 .stat span { font: 600 11px/1.3 var(--f-sans); letter-spacing: .16em; text-transform: uppercase; }
-.duo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+/* As duas colunas com a mesma altura; o rodapé de páginas fica embaixo. */
+.duo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: stretch; }
+.duo > section { display: flex; flex-direction: column; }
+.fill { flex: 1; }
 @media (max-width: 1000px) { .duo { grid-template-columns: minmax(0, 1fr); } }
 .cg-table.cg-table--compact { min-width: 0; }
+.cg-table--compact td { height: 48px; }
 .lgroup { display: flex; align-items: baseline; gap: 10px; padding: 10px 24px; background: var(--nevoa); border-bottom: 2px solid var(--lilas); }
 .lgroup span { color: var(--tinta); font-size: 13px; }
 .lgroup b { font-weight: 600; }
@@ -319,6 +334,7 @@ async function copyDecklist() {
 .card__bar { height: 8px; border-radius: 99px; background: var(--lilas); overflow: hidden; }
 .card__bar i { display: block; height: 100%; background: var(--magia); }
 .card__n { font-size: 13px; text-align: right; white-space: nowrap; min-width: 84px; }
+.more { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 24px; border-top: 2px solid var(--lilas); font-size: 13px; }
 .basics { padding: 18px 0 6px; border-bottom: 2px solid var(--lilas); }
 .basics .cg-h3, .note-inline { padding: 0 24px; }
 .note-inline { font-size: 13px; margin-top: 2px; }

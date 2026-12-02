@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { usePaged } from '../app/composables/usePaged'
+import { useShowMore } from '../app/composables/useShowMore'
 import { fetchAllPages } from '../app/utils/fetchAllPages'
 
 describe('fetchAllPages', () => {
@@ -40,5 +41,25 @@ describe('usePaged', () => {
     await nextTick()
     expect(page.value).toBe(1)
     expect(pageItems.value[0]).toBe(0)
+  })
+})
+
+describe('useShowMore', () => {
+  it('acrescenta de `step` em `step` e volta ao início quando a lista muda', async () => {
+    const list = ref(Array.from({ length: 70 }, (_, i) => i))
+    const { visible, remaining, more, reset } = useShowMore(list, 30)
+    expect(visible.value).toHaveLength(30)
+    more()
+    expect(visible.value).toHaveLength(60)
+    expect(remaining.value).toBe(10)
+    more()
+    expect(visible.value).toHaveLength(70)
+    expect(remaining.value).toBe(0)
+    reset()
+    expect(visible.value).toHaveLength(30)
+    more()
+    list.value = list.value.slice(0, 50)
+    await nextTick()
+    expect(visible.value).toHaveLength(30)
   })
 })
