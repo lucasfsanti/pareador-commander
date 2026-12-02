@@ -108,8 +108,12 @@ Jogador: **Eventos** (menu) → evento → **Entrar ou criar conta** → colar a
 Durante o torneio, a mesma página mostra a mesa dele. **Minha conta** lista as inscrições e leva ao
 histórico pessoal, onde ele vê as próprias listas mesmo antes de o torneio terminar.
 
-- **Excluir deste navegador** (Regras do torneio) apaga só a cópia local. Para apagar do banco,
-  use **Excluir do histórico** na página pública do evento (organizadores).
+- **Excluir torneios** (torneios de teste ou criados por engano), só organizadores:
+  - **Excluir do site**: na aba Regras do torneio, na página pública do evento ou na lixeira de cada
+    cartão em **Eventos**. Apaga do banco o torneio, a página pública, as inscrições online, as mesas
+    e os resultados — e a cópia neste navegador. Jogadores sem conta que só tinham esse torneio saem
+    do cadastro; contas de jogador continuam. Precisa de internet.
+  - **Excluir deste navegador** (aba Regras): apaga só a cópia local; a do site continua lá.
 - Torneios criados antes de configurar o Supabase são enviados assim que um organizador entrar
   no navegador onde eles estão.
 
