@@ -55,7 +55,7 @@
           <UFormField label="E-mail (Wizards Account)" help="Use o e-mail da conta Wizards para o jogador ser reconhecido no EventLink.">
             <UInput v-model="form.email" size="lg" type="email" class="w-full" placeholder="jogador@email.com" autocomplete="off" :disabled="editingLinked" />
           </UFormField>
-          <UFormField label="Lista do deck (formato MTG Arena)" help="No Moxfield/Archidekt: Export → MTG Arena. Inclua a seção “Commander”.">
+          <UFormField label="Lista do deck (formato MTG Arena)" help="No Moxfield/Archidekt: Export → MTG Arena. Na LigaMagic: abra o deck, clique em Exportar → Magic Arena (MTGA) e copie o texto. Inclua a seção “Commander”.">
             <UTextarea v-model="form.decklist" :rows="10" class="w-full font-mono text-xs" :placeholder="DECK_PLACEHOLDER" />
           </UFormField>
 
