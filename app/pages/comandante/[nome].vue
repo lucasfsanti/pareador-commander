@@ -66,9 +66,7 @@
             <tr v-for="m in matchups" :key="m.opponent">
               <td class="cmd">
                 <NuxtLink :to="commanderPath(m.opponent)" class="cmd__link">
-                  <PlayerName :name="commanderLabel(m.opponent)" :commander="m.opponent" :sub="false" size="sm">
-                    <template v-if="m.opponent === commander" #tags><span class="cg-tag cg-tag--dark">espelho</span></template>
-                  </PlayerName>
+                  <PlayerName :name="commanderLabel(m.opponent)" :commander="m.opponent" :sub="false" size="sm" />
                 </NuxtLink>
               </td>
               <td class="num">{{ m.matches }}</td>
