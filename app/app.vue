@@ -103,6 +103,8 @@ useHead({
 .cg-top__cloud--error, .cg-top__cloud--offline, .cg-top__cloud--pending { border-color: var(--amarelo); color: var(--amarelo); }
 /* Celular: marca + conta na primeira linha (o nome da conta encurta com "…"); as abas numa segunda linha só delas, sem quebrar. */
 @media (max-width: 720px) {
+  /* Ao rolar, a primeira linha (padding 8 + selo 44 + gap 8 = 60px) sai da tela e só as abas ficam presas no topo. */
+  .cg-top { top: -60px; }
   .cg-top__in { display: grid; grid-template-columns: max-content minmax(0, 1fr); padding: 8px 12px; gap: 8px 10px; }
   .cg-top__brand { display: none; }
   .cg-top__app { min-height: 44px; gap: 8px; padding: 4px 14px 4px 4px; white-space: nowrap; }
