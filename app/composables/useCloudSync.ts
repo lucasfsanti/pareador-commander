@@ -128,6 +128,21 @@ async function flush() {
   }
 }
 
+/**
+ * Envia já (sem esperar o intervalo normal) e espera terminar. Retorna `true`
+ * se o torneio ficou salvo no site; `false` se ficou pendente (sem internet,
+ * sem permissão ou erro), e então será enviado depois.
+ */
+async function saveNow(id: string): Promise<boolean> {
+  clearTimeout(flushTimer)
+  // Um envio em andamento pode ter começado antes desta mudança: espera e envia de novo.
+  while (syncing.value) await new Promise(resolve => setTimeout(resolve, 100))
+  await flush()
+  // Sem internet ou sem permissão o envio nem começa: atualiza já o indicador de pendências.
+  updatePending()
+  return !pendingIds.value.includes(id)
+}
+
 /** Atualiza a partir do banco os torneios locais que mudaram em outro computador. */
 async function pull() {
   const { tournaments } = store()
@@ -361,6 +376,7 @@ export function useCloudSync() {
     isPending: (id: string) => pendingIds.value.includes(id),
     lastError: readonly(lastError),
     syncNow: flush,
+    saveNow,
     signIn,
     signUp,
     signOut,
