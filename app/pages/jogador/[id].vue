@@ -25,7 +25,7 @@
     <section class="cg-block">
       <div class="cg-block__head"><h2 class="cg-h2">Torneios</h2></div>
       <p v-if="!entries.length" class="cg-block__body cg-muted">Nenhum torneio ainda.</p>
-      <div v-for="e in entries" :key="`${e.tournament_id}:${e.id}`" class="erow">
+      <div v-for="e in entryPager.pageItems" :key="`${e.tournament_id}:${e.id}`" class="erow">
         <NuxtLink :to="`/eventos/${e.tournament_id}`" class="erow__t">
           <span class="cg-muted cg-num">{{ e.tournaments.date ? formatDate(e.tournaments.date) : '' }}</span>
           <b>{{ e.tournaments.name }}</b>
@@ -43,16 +43,18 @@
           <UButton v-else-if="e.decklist" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" @click="() => { viewing = e }" />
         </div>
       </div>
+      <ListPager v-model:page="entryPager.page" :total="entryPager.total" :page-size="entryPager.pageSize" />
     </section>
 
     <section v-if="commanders.length > 1" class="cg-block">
       <div class="cg-block__head"><h2 class="cg-h2">Comandantes</h2></div>
-      <div v-for="c in commanders" :key="c.commander" class="crow">
+      <div v-for="c in commanderPager.pageItems" :key="c.commander" class="crow">
         <NuxtLink :to="commanderPath(c.commander)" class="crow__name cmd-link">
           <PlayerName :name="commanderLabel(c.commander)" :commander="c.commander" :sub="false" size="sm" />
         </NuxtLink>
         <span class="cg-muted cg-num crow__n">{{ c.count }} {{ c.count === 1 ? 'torneio' : 'torneios' }}<template v-if="c.titles"> · {{ c.titles }} {{ c.titles === 1 ? 'título' : 'títulos' }}</template></span>
       </div>
+      <ListPager v-model:page="commanderPager.page" :total="commanderPager.total" :page-size="commanderPager.pageSize" />
     </section>
 
     <UModal :open="!!viewing" :title="viewing ? `${viewing.tournaments.name} — ${commanderLabel(viewing.commander ?? undefined) || 'lista'}` : ''" @update:open="v => { if (!v) viewing = null }">
@@ -193,6 +195,9 @@ const commanders = computed(() => {
   }
   return [...map.values()].sort((a, b) => b.count - a.count || b.titles - a.titles)
 })
+
+const entryPager = reactive(usePaged(entries, 15))
+const commanderPager = reactive(usePaged(commanders, 10))
 
 function finish(e: EntryRow): string {
   if (e.registrationOnly) return e.tournaments.status === 'registration' ? 'Inscrito' : 'Inscrição pendente'

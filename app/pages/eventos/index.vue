@@ -42,7 +42,7 @@
         <section v-for="group in groups" :key="group.title" class="group">
           <h2 class="cg-h2 cg-on-casa">{{ group.title }}</h2>
           <div class="list">
-            <NuxtLink v-for="t in group.items" :key="t.id" :to="`/eventos/${t.id}`" class="cg-block cg-block--md card">
+            <NuxtLink v-for="t in group.pager.pageItems" :key="t.id" :to="`/eventos/${t.id}`" class="cg-block cg-block--md card">
               <div class="card__head">
                 <span class="cg-chip" :class="t.status === 'finished' ? 'cg-chip--dark' : 'cg-chip--y'">
                   <i v-if="t.status === 'swiss' || t.status === 'top'" class="cg-live" />{{ t.status === 'registration' ? 'Inscrições abertas' : STATUS_LABEL[t.status] }}
@@ -68,6 +68,7 @@
               </div>
             </NuxtLink>
           </div>
+          <ListPager v-model:page="group.pager.page" :total="group.pager.total" :page-size="group.pager.pageSize" standalone />
         </section>
       </template>
 
@@ -91,7 +92,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="p in filteredPlayers" :key="p.id">
+              <tr v-for="p in playerPager.pageItems" :key="p.id">
                 <td><NuxtLink :to="`/jogador/${p.id}`" class="link">{{ p.name }}</NuxtLink></td>
                 <td class="num">{{ p.tournaments }}</td>
                 <td class="num">{{ p.titles || '—' }}</td>
@@ -104,6 +105,7 @@
           </table>
           <p v-if="!filteredPlayers.length" class="cg-block__body cg-muted">Nenhum jogador encontrado.</p>
         </div>
+        <ListPager v-model:page="playerPager.page" :total="playerPager.total" :page-size="playerPager.pageSize" />
       </section>
 
       <!-- Comandantes -->
@@ -125,7 +127,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="c in filteredCommanders" :key="c.commander">
+              <tr v-for="c in commanderPager.pageItems" :key="c.commander">
                 <td class="cmd">
                   <NuxtLink :to="commanderPath(c.commander)" class="cmd__link">
                     <PlayerName :name="commanderLabel(c.commander)" :commander="c.commander" :sub="false" size="sm" />
@@ -141,6 +143,7 @@
           </table>
           <p v-if="!filteredCommanders.length" class="cg-block__body cg-muted">Nenhum comandante encontrado.</p>
         </div>
+        <ListPager v-model:page="commanderPager.page" :total="commanderPager.total" :page-size="commanderPager.pageSize" />
       </section>
     </template>
   </div>
@@ -249,15 +252,14 @@ async function removeTournament(t: TournamentRow) {
   }
 }
 
-const groups = computed(() => {
-  const list = data.value?.tournaments ?? []
-  return [
-    // Próximos primeiro (data mais próxima no topo).
-    { title: 'Inscrições abertas', items: list.filter(t => t.status === 'registration').reverse() },
-    { title: 'Acontecendo agora', items: list.filter(t => t.status === 'swiss' || t.status === 'top') },
-    { title: 'Encerrados', items: list.filter(t => t.status === 'finished') },
-  ].filter(g => g.items.length)
-})
+const allTournaments = computed(() => data.value?.tournaments ?? [])
+const groupPagers = [
+  // Próximos primeiro (data mais próxima no topo).
+  { title: 'Inscrições abertas', pager: reactive(usePaged(() => allTournaments.value.filter(t => t.status === 'registration').reverse(), 12)) },
+  { title: 'Acontecendo agora', pager: reactive(usePaged(() => allTournaments.value.filter(t => t.status === 'swiss' || t.status === 'top'), 12)) },
+  { title: 'Encerrados', pager: reactive(usePaged(() => allTournaments.value.filter(t => t.status === 'finished'), 12)) },
+]
+const groups = computed(() => groupPagers.filter(g => g.pager.total))
 
 const filteredPlayers = computed(() => {
   const q = normalize(search.value.trim())
@@ -267,6 +269,8 @@ const filteredCommanders = computed(() => {
   const q = normalize(search.value.trim())
   return (data.value?.commanders ?? []).filter(c => !q || normalize(c.commander).includes(q))
 })
+const playerPager = reactive(usePaged(filteredPlayers, 25))
+const commanderPager = reactive(usePaged(filteredCommanders, 25))
 
 const pct = (wins: number, matches: number) => (matches ? `${Math.round((wins / matches) * 100)}%` : '—')
 </script>

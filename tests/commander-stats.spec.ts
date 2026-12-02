@@ -1,63 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { basicLandSpread, cardFrequency, commanderPath, commanderSummary, compareByTournamentAndResult, headToHead, playerRecords, type SeatRow } from '../app/domain/commanderStats'
+import { commanderPath, commanderSummary, compareByTournamentAndResult, listStats, playerRecords, type SeatRow } from '../app/domain/commanderStats'
 
 const K = 'Kinnan, Bonder Prodigy'
-const N = 'Najeela, the Blade-Blossom'
 const T = 'Tymna the Weaver + Thrasios, Triton Hero'
-const R = 'Rograkh, Son of Rohgahh + Silas Renn, Seeker Adept'
 
-function table(round: number, tableNumber: number, seats: [string | null, SeatRow['outcome']][], tid = 't1'): SeatRow[] {
-  return seats.map(([commander, outcome], i) => ({
-    tournament_id: tid, round_number: round, table_number: tableNumber, entry_id: `${round}-${tableNumber}-${i}`, outcome, commander,
-  }))
-}
+const seat = (tid: string, round: number, id: string, outcome: SeatRow['outcome']): SeatRow =>
+  ({ tournament_id: tid, round_number: round, table_number: 1, entry_id: id, outcome })
 
-describe('headToHead', () => {
-  it('conta a mesa uma vez para cada adversário, com quem venceu', () => {
-    const seats = [
-      ...table(1, 1, [[K, 'win'], [N, 'loss'], [T, 'loss'], [R, 'loss']]),
-      ...table(2, 1, [[K, 'loss'], [N, 'win'], [T, 'loss'], [null, 'loss']]),
-      ...table(3, 2, [[K, 'loss'], [T, 'loss'], [R, 'win']]),
-    ]
-    expect(headToHead(K, seats)).toEqual([
-      { opponent: T, matches: 3, wins: 1, opponentWins: 0, draws: 0 },
-      { opponent: N, matches: 2, wins: 1, opponentWins: 1, draws: 0 },
-      { opponent: R, matches: 2, wins: 1, opponentWins: 1, draws: 0 },
-    ])
-  })
+describe('listStats', () => {
+  const deck = (cards: string[]) => `Commander\n1 ${K} (IKO) 192\n\nDeck\n${cards.join('\n')}\n\nSideboard\n1 Pact of Negation\n5 Island`
 
-  it('conta empates e ignora byes, mesas sem resultado e outros torneios na mesma mesa', () => {
-    const seats = [
-      ...table(1, 1, [[K, 'draw'], [N, 'draw'], [T, 'draw'], [R, 'draw']]),
-      ...table(1, 2, [[K, 'bye']]),
-      ...table(2, 1, [[K, null], [N, null]]),
-      ...table(1, 1, [[N, 'win'], [T, 'loss']], 't2'),
-    ]
-    expect(headToHead(K, seats)).toEqual([
-      { opponent: N, matches: 1, wins: 0, opponentWins: 0, draws: 1 },
-      { opponent: R, matches: 1, wins: 0, opponentWins: 0, draws: 1 },
-      { opponent: T, matches: 1, wins: 0, opponentWins: 0, draws: 1 },
-    ])
-  })
-
-  it('conta o espelho, uma vez para cada assento do comandante', () => {
-    const seats = table(1, 1, [[K, 'loss'], [K, 'win'], [N, 'loss']])
-    expect(headToHead(K, seats)).toEqual([
-      { opponent: K, matches: 2, wins: 1, opponentWins: 1, draws: 0 },
-      { opponent: N, matches: 2, wins: 1, opponentWins: 0, draws: 0 },
-    ])
-  })
-
-  it('o mesmo adversário duas vezes na mesa conta uma só', () => {
-    const seats = table(1, 1, [[K, 'loss'], [N, 'loss'], [N, 'win'], [T, 'loss']])
-    expect(headToHead(K, seats)[0]).toEqual({ opponent: N, matches: 1, wins: 0, opponentWins: 1, draws: 0 })
-  })
-})
-
-describe('cardFrequency', () => {
-  const deck = (cards: string[]) => `Commander\n1 ${K} (IKO) 192\n\nDeck\n${cards.join('\n')}\n\nSideboard\n1 Pact of Negation`
   it('conta em quantas listas cada carta aparece, sem comandante, sideboard e básicos', () => {
-    const result = cardFrequency([
+    const result = listStats([
       deck(['1 Sol Ring (C21) 263', '1 Arcane Signet', '10 Island (UND) 89', '1 Fable of the Mirror-Breaker // Reflection of Kiki-Jiki']),
       deck(['1 Sol Ring', '1 Mystic Remora', '5 Snow-Covered Forest']),
       deck(['1 sol ring', '1 Arcane Signet', '1 Fable of the Mirror-Breaker']),
@@ -71,43 +25,33 @@ describe('cardFrequency', () => {
       { name: 'Mystic Remora', decks: 1 },
     ])
   })
-})
 
-describe('basicLandSpread', () => {
   it('distribui as listas pelo total de básicos, incluindo snow e Wastes', () => {
-    const deck = (lands: string[]) => `Commander\n1 ${K}\n\nDeck\n1 Sol Ring\n${lands.join('\n')}\n\nSideboard\n5 Island`
-    const result = basicLandSpread([
-      deck(['20 Island', '10 Forest']),
-      deck(['30 Island']),
-      deck(['28 Island', '2 Snow-Covered Forest', '1 Wastes']),
-      deck([]),
-      'linha inválida',
+    const result = listStats([
+      deck(['1 Sol Ring', '20 Island', '10 Forest']),
+      deck(['1 Sol Ring', '30 Island']),
+      deck(['1 Sol Ring', '28 Island', '2 Snow-Covered Forest', '1 Wastes']),
+      deck(['1 Sol Ring']),
+      `Commander\n1 ${K}`,
     ])
-    expect(result).toEqual({
-      total: 4,
-      counts: [
-        { basics: 0, decks: 1 },
-        { basics: 30, decks: 2 },
-        { basics: 31, decks: 1 },
-      ],
-    })
+    expect(result.total).toBe(4)
+    expect(result.basics).toEqual([
+      { basics: 0, decks: 1 },
+      { basics: 30, decks: 2 },
+      { basics: 31, decks: 1 },
+    ])
   })
 })
 
 describe('commanderSummary', () => {
-  it('soma inscrições e só os assentos do comandante com resultado', () => {
+  it('soma inscrições e só os assentos com resultado', () => {
     const entries = [
       { player_id: 'p1', champion: true, top_cut_seed: 1 },
       { player_id: 'p1', champion: false, top_cut_seed: null },
       { player_id: 'p2', champion: false, top_cut_seed: 4 },
     ]
-    const seats = [
-      ...table(1, 1, [[K, 'win'], [N, 'loss']]),
-      ...table(2, 1, [[K, 'loss'], [N, 'win']]),
-      ...table(3, 1, [[K, 'draw'], [N, 'draw']]),
-      ...table(4, 1, [[K, 'bye']]),
-    ]
-    expect(commanderSummary(K, entries, seats)).toEqual({ entries: 3, players: 2, titles: 1, topCuts: 2, matches: 3, wins: 1 })
+    const seats = [seat('t1', 1, 'a', 'win'), seat('t1', 2, 'a', 'loss'), seat('t1', 3, 'a', 'draw'), seat('t1', 4, 'a', 'bye'), seat('t1', 5, 'a', null)]
+    expect(commanderSummary(entries, seats)).toEqual({ entries: 3, players: 2, titles: 1, topCuts: 2, matches: 3, wins: 1 })
   })
 })
 
@@ -121,8 +65,6 @@ describe('playerRecords', () => {
       entry('t1', 'b', 'p2', 'Bruno', '2026-11-01'),
       entry('t2', 'c', 'p3', 'Caio', '2026-12-01'),
     ]
-    const seat = (tid: string, round: number, id: string, outcome: SeatRow['outcome']): SeatRow =>
-      ({ tournament_id: tid, round_number: round, table_number: 1, entry_id: id, outcome, commander: K })
     const seats = [
       seat('t1', 1, 'a', 'loss'), seat('t1', 2, 'a', 'draw'), seat('t2', 1, 'a2', 'win'), seat('t2', 2, 'a2', 'win'), seat('t2', 3, 'a2', 'bye'),
       seat('t1', 1, 'b', 'win'), seat('t1', 2, 'b', 'win'),

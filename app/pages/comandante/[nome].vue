@@ -31,7 +31,7 @@
         adversários ao mesmo tempo: a mesa conta uma vez para cada um, e a vitória pode ter sido de um terceiro. No espelho, cada
         assento conta: uma mesa com dois iguais entra duas vezes.
       </p>
-      <p v-if="!matchups.length" class="cg-block__body cg-muted">Nenhuma mesa com resultado ainda.</p>
+      <p v-if="!matchupPager.total" class="cg-block__body cg-muted">Nenhuma mesa com resultado ainda.</p>
       <div v-else class="scroll">
         <table class="cg-table">
           <thead>
@@ -45,7 +45,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="m in matchups" :key="m.opponent">
+            <tr v-for="m in matchupPager.pageItems" :key="m.opponent">
               <td class="cmd">
                 <NuxtLink :to="commanderPath(m.opponent)" class="cmd__link">
                   <PlayerName :name="commanderLabel(m.opponent)" :commander="m.opponent" :sub="false" size="sm" />
@@ -53,50 +53,44 @@
               </td>
               <td class="num">{{ m.matches }}</td>
               <td class="num">{{ m.wins }}</td>
-              <td class="num">{{ m.opponentWins }}</td>
+              <td class="num">{{ m.opponent_wins }}</td>
               <td class="num">{{ m.draws || '—' }}</td>
               <td class="num"><b>{{ pct(m.wins, m.matches) }}</b></td>
             </tr>
           </tbody>
         </table>
       </div>
+      <ListPager v-model:page="matchupPager.page" :total="matchupPager.total" :page-size="matchupPager.pageSize" />
     </section>
 
     <!-- Cartas mais presentes -->
     <section class="cg-block">
       <div class="cg-block__head">
         <h2 class="cg-h2">Cartas mais jogadas</h2>
-        <span v-if="cards.total" class="cg-muted cg-num">{{ cards.total }} {{ cards.total === 1 ? 'lista' : 'listas' }}</span>
+        <span v-if="lists.total" class="cg-muted cg-num">{{ lists.total }} {{ lists.total === 1 ? 'lista' : 'listas' }}</span>
       </div>
-      <p v-if="!cards.total" class="cg-block__body cg-muted">Nenhuma lista de torneio encerrado ainda.</p>
+      <p v-if="!lists.total" class="cg-block__body cg-muted">Nenhuma lista de torneio encerrado ainda.</p>
       <template v-else>
-        <div v-if="basics.total" class="basics">
+        <div class="basics">
           <h3 class="cg-h3">Terrenos básicos</h3>
           <p class="cg-muted note-inline">Quantos básicos as listas usam · média {{ basicsAverage }}</p>
           <ol class="cards cards--basics">
-            <li v-for="b in basics.counts" :key="b.basics" class="card">
+            <li v-for="b in lists.basics" :key="b.basics" class="card">
               <span class="card__name">{{ b.basics }} {{ b.basics === 1 ? 'básico' : 'básicos' }}</span>
-              <span class="card__bar" aria-hidden="true"><i :style="{ width: `${(b.decks / basics.total) * 100}%` }" /></span>
-              <span class="card__n cg-num">{{ b.decks }}/{{ basics.total }} · {{ pct(b.decks, basics.total) }}</span>
+              <span class="card__bar" aria-hidden="true"><i :style="{ width: `${(b.decks / lists.total) * 100}%` }" /></span>
+              <span class="card__n cg-num">{{ b.decks }}/{{ lists.total }} · {{ pct(b.decks, lists.total) }}</span>
             </li>
           </ol>
         </div>
         <p class="cg-block__body cg-muted note">Em quantas listas cada carta aparece, sem o comandante, o sideboard e os terrenos básicos.</p>
         <ol class="cards">
-          <li v-for="c in visibleCards" :key="c.name" class="card">
+          <li v-for="c in cardPager.pageItems" :key="c.name" class="card">
             <a :href="scryfallUrl(c.name)" target="_blank" rel="noopener" class="card__name">{{ c.name }}</a>
-            <span class="card__bar" aria-hidden="true"><i :style="{ width: `${(c.decks / cards.total) * 100}%` }" /></span>
-            <span class="card__n cg-num">{{ c.decks }}/{{ cards.total }} · {{ pct(c.decks, cards.total) }}</span>
+            <span class="card__bar" aria-hidden="true"><i :style="{ width: `${(c.decks / lists.total) * 100}%` }" /></span>
+            <span class="card__n cg-num">{{ c.decks }}/{{ lists.total }} · {{ pct(c.decks, lists.total) }}</span>
           </li>
         </ol>
-        <div v-if="cards.cards.length > CARD_LIMIT" class="cg-block__body more">
-          <UButton
-            variant="outline" size="sm"
-            :icon="showAllCards ? 'ic:round-expand-less' : 'ic:round-expand-more'"
-            :label="showAllCards ? 'Mostrar menos' : `Mostrar todas (${cards.cards.length})`"
-            @click="showAllCards = !showAllCards"
-          />
-        </div>
+        <ListPager v-model:page="cardPager.page" :total="cardPager.total" :page-size="cardPager.pageSize" />
       </template>
     </section>
 
@@ -117,7 +111,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="p in players" :key="p.player_id">
+              <tr v-for="p in playerPager.pageItems" :key="p.player_id">
                 <td><NuxtLink :to="`/jogador/${p.player_id}`" class="link">{{ p.name }}</NuxtLink></td>
                 <td class="num">{{ p.tournaments }}</td>
                 <td class="num hide-sm">{{ p.titles || '—' }}</td>
@@ -127,6 +121,7 @@
             </tbody>
           </table>
         </div>
+        <ListPager v-model:page="playerPager.page" :total="playerPager.total" :page-size="playerPager.pageSize" />
       </section>
 
       <section class="cg-block">
@@ -144,6 +139,7 @@
             <span v-else class="cg-tag cg-tag--line">sem lista</span>
           </div>
         </template>
+        <ListPager v-model:page="entryPager.page" :total="entryPager.total" :page-size="entryPager.pageSize" />
       </section>
     </div>
 
@@ -171,7 +167,7 @@
 </template>
 
 <script setup lang="ts">
-import { basicLandSpread, cardFrequency, commanderPath, commanderSummary, compareByTournamentAndResult, headToHead, playerRecords, type SeatRow } from '~/domain/commanderStats'
+import { commanderPath, commanderSummary, compareByTournamentAndResult, listStats, playerRecords, type Matchup, type SeatRow } from '~/domain/commanderStats'
 import { commanderLabel, splitCommanders } from '~/domain/commanders'
 
 interface EntryRow {
@@ -190,13 +186,6 @@ interface EntryRow {
   dropped_after_round: number | null
   tournaments: { name: string; date: string | null; player_count: number; status: string }
 }
-interface SeatQueryRow extends Omit<SeatRow, 'commander'> {
-  tournament_entries: { commander: string | null } | null
-}
-
-const CARD_LIMIT = 30
-/** O Supabase devolve no máximo 1000 linhas por consulta. */
-const PAGE = 1000
 
 const route = useRoute()
 const toast = useToast()
@@ -208,29 +197,24 @@ const { data, pending, error: fetchError } = useAsyncData(
   () => `comandante-${commander.value}`,
   async () => {
     if (!sb) return null
-    const entries = await sb.from('tournament_entries')
-      .select('tournament_id, id, player_id, name, decklist, rank, points, wins, draws, losses, top_cut_seed, champion, dropped_after_round, tournaments(name, date, player_count, status)')
-      .eq('commander', commander.value)
-    if (entries.error) throw new Error(entries.error.message)
-
-    // Todas as mesas dos torneios em que o comandante jogou, com o comandante de cada assento.
-    const tids = [...new Set((entries.data ?? []).map(e => e.tournament_id))]
-    const seats: SeatRow[] = []
-    for (let from = 0; tids.length; from += PAGE) {
-      const { data: rows, error: e } = await sb.from('match_seats')
-        .select('tournament_id, round_number, table_number, entry_id, outcome, tournament_entries(commander)')
-        .in('tournament_id', tids)
+    const c = commander.value
+    const [entries, seats, matchups] = await Promise.all([
+      fetchAllPages<EntryRow>((from, to) => sb.from('tournament_entries')
+        .select('tournament_id, id, player_id, name, decklist, rank, points, wins, draws, losses, top_cut_seed, champion, dropped_after_round, tournaments(name, date, player_count, status)', { count: 'exact' })
+        .eq('commander', c)
+        .order('tournament_id').order('id')
+        .range(from, to) as unknown as PromiseLike<{ data: EntryRow[] | null; error: { message: string } | null; count: number | null }>),
+      // Só os assentos do próprio comandante (para o topo e a tabela de jogadores).
+      fetchAllPages<SeatRow>((from, to) => sb.from('match_seats')
+        .select('tournament_id, round_number, table_number, entry_id, outcome, tournament_entries!inner(commander)', { count: 'exact' })
+        .eq('tournament_entries.commander', c)
         .order('tournament_id').order('round_number').order('table_number').order('entry_id')
-        .range(from, from + PAGE - 1)
-      if (e) throw new Error(e.message)
-      for (const r of (rows ?? []) as unknown as SeatQueryRow[]) {
-        const { tournament_entries: te, ...seat } = r
-        seats.push({ ...seat, commander: te?.commander ?? null })
-      }
-      if ((rows?.length ?? 0) < PAGE) break
-    }
-
-    return { entries: (entries.data ?? []) as unknown as EntryRow[], seats }
+        .range(from, to) as unknown as PromiseLike<{ data: SeatRow[] | null; error: { message: string } | null; count: number | null }>),
+      // Retrospecto pronto no banco (só torneios encerrados).
+      sb.rpc('commander_matchups', { c }),
+    ])
+    if (matchups.error) throw new Error(matchups.error.message)
+    return { entries, seats, matchups: (matchups.data ?? []) as Matchup[] }
   },
   { server: false, watch: [() => cloud.isOrganizer.value] },
 )
@@ -244,30 +228,32 @@ const finishedSeats = computed(() => {
   const finished = new Set(finishedEntries.value.map(e => e.tournament_id))
   return (data.value?.seats ?? []).filter(s => finished.has(s.tournament_id))
 })
-const finishedLists = computed(() => finishedEntries.value.map(e => e.decklist).filter((d): d is string => !!d))
 
-const stats = computed(() => commanderSummary(commander.value, finishedEntries.value, finishedSeats.value))
+const stats = computed(() => commanderSummary(finishedEntries.value, finishedSeats.value))
 const players = computed(() => playerRecords(finishedEntries.value, finishedSeats.value))
-// Listas agrupadas por torneio, na ordem de `entries` (mais recente primeiro, melhor resultado no topo).
+const lists = computed(() => listStats(finishedEntries.value.map(e => e.decklist).filter((d): d is string => !!d)))
+const basicsAverage = computed(() => {
+  const { total, basics } = lists.value
+  const avg = total ? basics.reduce((sum, b) => sum + b.basics * b.decks, 0) / total : 0
+  return avg.toLocaleString('pt-BR', { maximumFractionDigits: 1 })
+})
+
+// Paginação de cada bloco.
+const matchupPager = reactive(usePaged(() => data.value?.matchups ?? [], 15))
+const cardPager = reactive(usePaged(() => lists.value.cards, 30))
+const playerPager = reactive(usePaged(players, 15))
+const entryPager = reactive(usePaged(entries, 20))
+
+// Listas da página atual agrupadas por torneio (mais recente primeiro, melhor resultado no topo).
 const listGroups = computed(() => {
   const groups: { tournament_id: string; name: string; date: string | null; entries: EntryRow[] }[] = []
-  for (const e of entries.value) {
+  for (const e of entryPager.pageItems) {
     const last = groups[groups.length - 1]
     if (last?.tournament_id === e.tournament_id) last.entries.push(e)
     else groups.push({ tournament_id: e.tournament_id, name: e.tournaments.name, date: e.tournaments.date, entries: [e] })
   }
   return groups
 })
-const matchups = computed(() => headToHead(commander.value, finishedSeats.value))
-const cards = computed(() => cardFrequency(finishedLists.value))
-const basics = computed(() => basicLandSpread(finishedLists.value))
-const basicsAverage = computed(() => {
-  const { total, counts } = basics.value
-  const avg = total ? counts.reduce((sum, c) => sum + c.basics * c.decks, 0) / total : 0
-  return avg.toLocaleString('pt-BR', { maximumFractionDigits: 1 })
-})
-const showAllCards = ref(false)
-const visibleCards = computed(() => (showAllCards.value ? cards.value.cards : cards.value.cards.slice(0, CARD_LIMIT)))
 
 useHead(() => ({ title: commanderLabel(commander.value) }))
 
@@ -333,7 +319,6 @@ async function copyDecklist() {
 .card__bar { height: 8px; border-radius: 99px; background: var(--lilas); overflow: hidden; }
 .card__bar i { display: block; height: 100%; background: var(--magia); }
 .card__n { font-size: 13px; text-align: right; white-space: nowrap; min-width: 84px; }
-.more { display: flex; justify-content: center; border-top: 2px solid var(--lilas); }
 .basics { padding: 18px 0 6px; border-bottom: 2px solid var(--lilas); }
 .basics .cg-h3, .note-inline { padding: 0 24px; }
 .note-inline { font-size: 13px; margin-top: 2px; }
