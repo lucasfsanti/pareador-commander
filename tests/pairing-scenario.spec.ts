@@ -215,6 +215,7 @@ describe('cenário 3: 7 jogadores, mesa de 4 e mesa de 3 na rodada 1', () => {
     it(`vencedores na mesa de 4 e mesa de 3 por último (semente ${semente})`, () => {
       const { mesas } = pairNextRound({ ...cenario, semente })
       expect(mesas.map(m => m.length)).toEqual([4, 3])
+      // Mesa 1 = mesa de cima: os dois vencedores (5 pts) estão nela.
       expect(mesas[0]).toEqual(expect.arrayContaining(['Ana', 'Edu']))
     })
   }

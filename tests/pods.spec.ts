@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assignSeats, pairSwiss, podSizes, type OpponentHistory } from '../app/domain/pods'
+import { assignSeats, compareLevels, pairSwiss, podSizes, type OpponentHistory } from '../app/domain/pods'
 import { seededRng } from '../app/domain/random'
 
 describe('podSizes', () => {
@@ -94,5 +94,83 @@ describe('mesas de 3 ficam embaixo', () => {
       checked++
     }
     expect(checked).toBeGreaterThan(100)
+  })
+})
+
+describe('mesas em ordem de pontuação', () => {
+  it('mesa de número menor nunca tem jogador com menos pontos que alguém de uma mesa de número maior', () => {
+    const rng = seededRng(77)
+    for (let trial = 0; trial < 300; trial++) {
+      const n = 6 + Math.floor(rng() * 26)
+      const sizes = podSizes(n)
+      if (sizes.includes(5)) continue
+      const ids = Array.from({ length: n }, (_, i) => `p${i}`)
+      const points = new Map(ids.map(id => [id, [0, 0, 1, 2, 5, 5, 6, 7, 10, 11, 15, 20][Math.floor(rng() * 12)]!]))
+      const ranked = [...ids].sort((a, b) => points.get(b)! - points.get(a)!)
+      const pods = pairSwiss({ rankedIds: ranked, points, history: new Map(), rng, sizes, avoidRematches: false })
+      for (let t = 0; t + 1 < pods.length; t++) {
+        const lowestHere = Math.min(...pods[t]!.map(id => points.get(id)!))
+        const highestBelow = Math.max(...pods.slice(t + 1).flat().map(id => points.get(id)!))
+        expect(lowestHere, `mesa ${t + 1} × mesas abaixo (n=${n})`).toBeGreaterThanOrEqual(highestBelow)
+      }
+    }
+  })
+})
+
+describe('numeração das mesas com reencontros', () => {
+  it('mesa de cima sempre tem os jogadores de mais pontos, comparando do melhor para o pior', () => {
+    const rng = seededRng(99)
+    for (let trial = 0; trial < 200; trial++) {
+      const n = 7 + Math.floor(rng() * 20)
+      const sizes = podSizes(n)
+      if (sizes.includes(5)) continue
+      const ids = Array.from({ length: n }, (_, i) => `p${i}`)
+      const points = new Map(ids.map(id => [id, [0, 1, 5, 6, 10, 11, 15][Math.floor(rng() * 7)]!]))
+      const ranked = [...ids].sort((a, b) => points.get(b)! - points.get(a)!)
+      // Histórico aleatório: força alguns jogadores a "descer" para evitar reencontro.
+      const history: OpponentHistory = new Map()
+      for (let k = 0; k < n; k++) {
+        const a = ids[Math.floor(rng() * n)]!
+        const b = ids[Math.floor(rng() * n)]!
+        if (a === b) continue
+        for (const [x, y] of [[a, b], [b, a]] as const) {
+          if (!history.has(x)) history.set(x, new Map())
+          history.get(x)!.set(y, 1)
+        }
+      }
+      const pods = pairSwiss({ rankedIds: ranked, points, history, rng, sizes })
+      const levels = pods.map(p => p.map(id => points.get(id)!).sort((a, b) => b - a))
+      for (let t = 0; t + 1 < levels.length; t++) {
+        // A mesa de cima tem o melhor jogador com pelo menos os pontos do melhor da de baixo (e assim por diante).
+        expect(compareLevels(levels[t]!, levels[t + 1]!), `mesa ${t + 1}: ${levels[t]} × ${levels[t + 1]}`).toBeLessThanOrEqual(0)
+      }
+    }
+  })
+})
+
+describe('líderes forçados para a mesa de 3', () => {
+  it('se evitar reencontro põe os líderes na mesa de 3, ela vira a mesa 1', () => {
+    // A e E (5 pts) já jogaram com B, C, D e F: a única mesa sem reencontro para os dois é {A, E, G}.
+    const ids = ['A', 'B', 'C', 'D', 'E', 'F', 'G']
+    const points = new Map(ids.map(id => [id, id === 'A' || id === 'E' ? 5 : 0]))
+    const history: OpponentHistory = new Map(ids.map(id => [id, new Map<string, number>()]))
+    for (const leader of ['A', 'E']) {
+      for (const other of ['B', 'C', 'D', 'F']) {
+        history.get(leader)!.set(other, 1)
+        history.get(other)!.set(leader, 1)
+      }
+    }
+    const ranked = ['A', 'E', 'B', 'C', 'D', 'F', 'G']
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const pods = pairSwiss({ rankedIds: ranked, points, history, rng: seededRng(seed), sizes: [4, 3] })
+      expect([...pods[0]!].sort()).toEqual(['A', 'E', 'G'])
+      expect([...pods[1]!].sort()).toEqual(['B', 'C', 'D', 'F'])
+    }
+  })
+
+  it('compareLevels: melhor jogador primeiro, depois o segundo melhor...', () => {
+    expect(compareLevels([5, 5, 0], [0, 0, 0, 0])).toBeLessThan(0)
+    expect(compareLevels([5, 0, 0, 0], [5, 5, 0])).toBeGreaterThan(0)
+    expect(compareLevels([1, 0, 0, 0], [1, 0, 0])).toBe(0) // empate: a mesa de 4 fica em cima (desempate do pareamento)
   })
 })

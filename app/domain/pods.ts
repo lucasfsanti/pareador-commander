@@ -208,13 +208,25 @@ export function pairSwiss({ rankedIds, points, history, rng = Math.random, sizes
     pods = best
   }
 
-  const result = pods.map(pod => pod.map(i => rankedIds[i]!))
-  // Mesas com mais pontos primeiro (mesa 1 = mesa de cima); mesas de 3 no fim.
-  const avg = (pod: string[]) => pod.reduce((s, id) => s + (points.get(id) ?? 0), 0) / pod.length
-  return result
-    .map((pod, index) => ({ pod, index }))
-    .sort((a, b) => (b.pod.length - a.pod.length) || (avg(b.pod) - avg(a.pod)) || (a.index - b.index))
+  // Numeração pela pontuação (mesa 1 = mesa de cima): normalmente já é a ordem
+  // das posições; muda só quando evitar um reencontro põe alguém fora da faixa.
+  return pods
+    .map((pod, index) => ({ pod: pod.map(i => rankedIds[i]!), index, pts: pod.map(i => pts[i]!).sort((a, b) => b - a) }))
+    .sort((a, b) => compareLevels(a.pts, b.pts) || (b.pod.length - a.pod.length) || (a.index - b.index))
     .map(p => p.pod)
+}
+
+/**
+ * Qual mesa fica em cima: compara os pontos dos jogadores do maior para o menor
+ * (o melhor de cada mesa, depois o segundo melhor...). Negativo = `a` em cima.
+ * Uma mesa de 4 e uma de 3 com os mesmos jogadores de cima empatam; aí vale
+ * a mesa de 4 (desempate de quem chama).
+ */
+export function compareLevels(a: number[], b: number[]): number {
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    if (a[i] !== b[i]) return b[i]! - a[i]!
+  }
+  return 0
 }
 
 /**
