@@ -146,3 +146,15 @@ describe('pontuação por colocação', () => {
     expect(currentRound(t)).toBe(final)
   })
 })
+
+describe('limite de pair-down', () => {
+  it('automático: vitória + empate; por colocação, 1º − 3º; valor escolhido vale', async () => {
+    const { normalizeSettings, pairDownLimit } = await import('../app/domain/settings')
+    expect(pairDownLimit(normalizeSettings())).toBe(6)
+    expect(pairDownLimit(normalizeSettings({ scoring: { type: 'wdl', win: 3, draw: 1, loss: 0, placement: [4, 3, 2, 1, 0], bye: 3 } }))).toBe(4)
+    expect(pairDownLimit(normalizeSettings({ scoring: { type: 'placement', win: 5, draw: 1, loss: 0, placement: [4, 3, 2, 1, 0], bye: 3 } }))).toBe(2)
+    const custom = normalizeSettings()
+    custom.pairing.maxPairDownGap = 10
+    expect(pairDownLimit(custom)).toBe(10)
+  })
+})

@@ -55,6 +55,17 @@ export const TOP_CUT_OPTIONS: { value: TopCutSize; label: string }[] = [
   { value: 16, label: 'Top 16 (4 semis + final)' },
 ]
 
+/** Limite automático de pair-down: vitória + empate (5/1/0 → 6; 3/1/0 → 4); por colocação, 1º − 3º. */
+export function defaultPairDownGap(scoring: ScoringConfig): number {
+  if (scoring.type === 'placement') return Math.max(0, (scoring.placement[0] ?? 0) - (scoring.placement[2] ?? 0))
+  return scoring.win + scoring.draw
+}
+
+/** Maior diferença de pontos permitida entre quem desce de mesa e quem sobe no lugar dele. */
+export function pairDownLimit(settings: Pick<TournamentSettings, 'pairing' | 'scoring'>): number {
+  return settings.pairing.maxPairDownGap ?? defaultPairDownGap(settings.scoring)
+}
+
 /** Pontos de uma vitória / 1º lugar (base do aproveitamento). */
 export function maxMatchPoints(scoring: ScoringConfig): number {
   return scoring.type === 'placement' ? Math.max(...scoring.placement) : scoring.win

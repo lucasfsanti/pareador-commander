@@ -12,6 +12,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { compareLevels, normalizedSeat } from '../app/domain/pods'
+import { pairDownLimit } from '../app/domain/settings'
 import { formatPairing, pairNextRound, parseParticipants, type NextPairing, type Scenario } from './support/scenario'
 
 const SEMENTES = Array.from({ length: 200 }, (_, i) => i + 1)
@@ -47,13 +48,14 @@ function verificarRegrasGerais(cenario: Scenario, resultado: NextPairing) {
   expect(tamanhos).toEqual([...tamanhos].sort((a, b) => b - a))
   const nivel = (mesa: string[]) => mesa.map(n => pontos.get(n)!).sort((a, b) => b - a)
   for (let i = 1; i < mesas.length; i++) expect(compareLevels(nivel(mesas[i - 1]!), nivel(mesas[i]!))).toBeLessThanOrEqual(0)
-  // Líderes (maior pontuação) nas primeiras mesas: depois da primeira mesa com
-  // alguém que não é líder, não aparece mais nenhum líder.
-  const lider = Math.max(...pontos.values())
-  const primeiraMista = mesas.findIndex(m => m.some(n => pontos.get(n) !== lider))
-  if (primeiraMista >= 0) {
-    for (const mesa of mesas.slice(primeiraMista + 1)) expect(mesa.some(n => pontos.get(n) === lider)).toBe(false)
-  }
+  // Pair-down dentro do limite: ninguém fica numa mesa abaixo de alguém com mais
+  // de `pairDownLimit` pontos a menos (padrão do 5/1/0: 6).
+  const limite = pairDownLimit(resultado.tournament.settings)
+  mesas.forEach((mesa, i) => {
+    for (const acima of mesas.slice(0, i).flat()) {
+      for (const n of mesa) expect(pontos.get(n)! - pontos.get(acima)!, `${n} abaixo de ${acima}`).toBeLessThanOrEqual(limite)
+    }
+  })
 
   // Assento equilibrado (com base na última rodada): quem sentou mais para o fim joga antes.
   const ultima = cenario.rodadas[cenario.rodadas.length - 1]!.mesas
@@ -132,11 +134,18 @@ describe('cenário 1: 17 jogadores, rodada 1 com um empate de 4 e quatro vitóri
     // Se o algoritmo mudar, esta saída pode mudar; as regras do teste abaixo não.
     expect(formatPairing(pairNextRound({ ...cenario, semente: 1 }))).toBe([
       'Mesa 1: 1º Neeff (5) | 2º Rei do Crime (5) | 3º Vinícius Mello (5) | 4º Murilo (5)',
-      'Mesa 2: 1º Cezinha (0) | 2º lucasfsanti (1) | 3º Kevin (0) | 4º Kalel (0)',
+      'Mesa 2: 1º Cezinha (0) | 2º lucasfsanti (1) | 3º Kalel (0) | 4º Kevin (0)',
       'Mesa 3: 1º LukeVil21 (0) | 2º Viana (1) | 3º countergamehouse (0)',
       'Mesa 4: 1º LIP (0) | 2º amdrekioshark (1) | 3º Bruning (0)',
       'Mesa 5: 1º Ruivo (0) | 2º Ragnar Metaleiro (0) | 3º Nathan Cezar (1)',
     ].join('\n'))
+  })
+
+  it('limite de pair-down das regras do torneio vale no pareamento (limite 0: ninguém desce)', () => {
+    const regras = { pairing: { method: 'swiss' as const, incompletePods: 'threes' as const, seating: 'balanced' as const, avoidRematches: true, maxPairDownGap: 0 } }
+    const { mesas } = pairNextRound({ ...cenario, regras, semente: 1 })
+    // Sem poder ficar abaixo de quem tem 0 ponto, os quatro de 1 ponto repetem a mesa 2.
+    expect([...mesas[1]!].sort()).toEqual([...empataram].sort())
   })
 
   it.each(SEMENTES)('regras do suíço valem para qualquer sorteio (semente %i)', (semente) => {
@@ -262,6 +271,6 @@ describe('validação do cenário', () => {
 const SAIDA_CENARIO_2 = [
   'Mesa 1: 1º countergamehouse (5) | 2º Bruning (5) | 3º Vinícius Mello (5) | 4º lucasfsanti (1)',
   'Mesa 2: 1º Salsichão (1) | 2º Nathan Cezar (0) | 3º Rei do Crime (0) | 4º LIP (0)',
-  'Mesa 3: 1º Ragnar Metaleiro (0) | 2º Viana (0) | 3º Tuka Mu (1) | 4º Kalel (0)',
-  'Mesa 4: 1º Cezinha (0) | 2º LukeVil21 (1) | 3º MarDog06 (0) | 4º GDamian (0)',
+  'Mesa 3: 1º Viana (0) | 2º Ragnar Metaleiro (0) | 3º Tuka Mu (1) | 4º Kalel (0)',
+  'Mesa 4: 1º Cezinha (0) | 2º LukeVil21 (1) | 3º GDamian (0) | 4º MarDog06 (0)',
 ].join('\n')

@@ -68,6 +68,12 @@ export interface PairingConfig {
   incompletePods: IncompletePods
   seating: SeatingMethod
   avoidRematches: boolean
+  /**
+   * Pair-down: maior diferença de pontos permitida entre quem desce de mesa e
+   * quem sobe no lugar dele (para evitar reencontros). Ausente = automático
+   * (`pairDownLimit`: vitória + empate; por colocação, 1º − 3º).
+   */
+  maxPairDownGap?: number
 }
 
 /** wdl: vitória/empate/derrota · placement: pontos pela colocação na mesa. */

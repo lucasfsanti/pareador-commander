@@ -1,6 +1,6 @@
 import { assignSeats, pairSwiss, pickByes, podPlan } from './pods'
 import { newId, shuffle } from './random'
-import { normalizeSettings } from './settings'
+import { normalizeSettings, pairDownLimit } from './settings'
 import { byeHistory, computeStandings, opponentHistory, seatHistory } from './standings'
 import { buildFirstTopRound, buildNextTopRound, effectiveTopCut, podAdvancer } from './topcut'
 import type { Player, PlayerSource, Pod, PodResult, Rng, Round, Tournament, TournamentSettings } from './types'
@@ -142,6 +142,7 @@ export function advance(t: Tournament, rng: Rng = Math.random): Round | null {
         rng,
         sizes: plan.sizes,
         avoidRematches: pairing.avoidRematches,
+        maxPairDownGap: pairDownLimit(t.settings),
       })
       const seats = seatHistory(t)
       const pods: Pod[] = groups.map((ids, i) => ({
