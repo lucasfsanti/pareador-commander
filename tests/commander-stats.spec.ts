@@ -26,7 +26,7 @@ describe('listStats', () => {
     ])
   })
 
-  it('distribui as listas pelo total de básicos e por tipo (snow conta como o comum)', () => {
+  it('distribui as listas pela quantidade de cada tipo de básico (snow conta como o comum)', () => {
     const result = listStats([
       deck(['1 Sol Ring', '20 Island', '10 Forest']),
       deck(['1 Sol Ring', '30 Island']),
@@ -36,10 +36,9 @@ describe('listStats', () => {
     ])
     expect(result.total).toBe(4)
     expect(result.basics).toEqual([
-      { type: 'total', average: 22.75, counts: [{ basics: 0, decks: 1 }, { basics: 30, decks: 2 }, { basics: 31, decks: 1 }] },
-      { type: 'Island', average: 19.5, counts: [{ basics: 0, decks: 1 }, { basics: 20, decks: 1 }, { basics: 28, decks: 1 }, { basics: 30, decks: 1 }] },
-      { type: 'Forest', average: 3, counts: [{ basics: 0, decks: 2 }, { basics: 2, decks: 1 }, { basics: 10, decks: 1 }] },
-      { type: 'Wastes', average: 0.25, counts: [{ basics: 0, decks: 3 }, { basics: 1, decks: 1 }] },
+      { type: 'Island', average: 19.5, mostCommon: { basics: 20, decks: 1 }, counts: [{ basics: 0, decks: 1 }, { basics: 20, decks: 1 }, { basics: 28, decks: 1 }, { basics: 30, decks: 1 }] },
+      { type: 'Forest', average: 3, mostCommon: { basics: 2, decks: 1 }, counts: [{ basics: 0, decks: 2 }, { basics: 2, decks: 1 }, { basics: 10, decks: 1 }] },
+      { type: 'Wastes', average: 0.25, mostCommon: { basics: 1, decks: 1 }, counts: [{ basics: 0, decks: 3 }, { basics: 1, decks: 1 }] },
     ])
   })
 })

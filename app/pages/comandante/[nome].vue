@@ -73,19 +73,23 @@
       <template v-else>
         <div class="basics">
           <h3 class="cg-h3">Terrenos básicos</h3>
-          <p class="cg-muted note-inline">Quantos básicos as listas usam, no total e por tipo (snow-covered conta como o comum).</p>
-          <div class="bgroups">
-            <div v-for="g in lists.basics" :key="g.type" class="bgroup">
-              <p class="bgroup__head"><b>{{ g.type === 'total' ? 'Total' : g.type }}</b><span class="cg-muted cg-num">média {{ formatAverage(g.average) }}</span></p>
-              <ol class="cards cards--basics">
-                <li v-for="b in g.counts" :key="b.basics" class="card">
-                  <span class="card__name">{{ b.basics }} {{ g.type === 'total' ? (b.basics === 1 ? 'básico' : 'básicos') : g.type }}</span>
-                  <span class="card__bar" aria-hidden="true"><i :style="{ width: `${(b.decks / lists.total) * 100}%` }" /></span>
-                  <UTooltip :text="usage(b.decks)"><span class="card__n cg-num" tabindex="0">{{ pct(b.decks, lists.total) }}</span></UTooltip>
-                </li>
-              </ol>
-            </div>
-          </div>
+          <p class="cg-muted note-inline">A quantidade mais usada de cada tipo, entre as listas que usam o tipo (snow-covered conta como o comum). Passe o mouse para ver as outras.</p>
+          <ol class="cards bgroups">
+            <UTooltip v-for="g in lists.basics" :key="g.type" :content="{ side: 'top' }" :ui="{ content: 'h-auto py-2' }">
+              <li class="card bgroup" tabindex="0">
+                <span class="card__name">{{ g.mostCommon.basics }} {{ g.type }} <span class="cg-muted bgroup__avg">· média {{ formatAverage(g.average) }}</span></span>
+                <span class="card__bar" aria-hidden="true"><i :style="{ width: `${(g.mostCommon.decks / lists.total) * 100}%` }" /></span>
+                <span class="card__n cg-num">{{ pct(g.mostCommon.decks, lists.total) }}</span>
+              </li>
+              <template #content>
+                <ul class="btip">
+                  <li v-for="b in [...g.counts].sort((x, y) => y.decks - x.decks || x.basics - y.basics)" :key="b.basics">
+                    <span>{{ b.basics ? `${b.basics} ${g.type}` : `sem ${g.type}` }}</span><b class="cg-num">{{ pct(b.decks, lists.total) }}</b><span class="cg-num">{{ usage(b.decks) }}</span>
+                  </li>
+                </ul>
+              </template>
+            </UTooltip>
+          </ol>
         </div>
         <p class="cg-block__body cg-muted note">Em quantas listas cada carta aparece (do maior para o menor uso), sem o comandante, o sideboard e os terrenos básicos.</p>
         <ol class="cards cards--top">
@@ -339,10 +343,12 @@ async function copyDecklist() {
 /* Cartas em colunas lidas de cima para baixo: a ordem (maior uso primeiro) segue cada coluna. */
 .cards--top { display: block; columns: 3 300px; column-gap: 24px; }
 .cards--top .card { break-inside: avoid; }
-.bgroups { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); column-gap: 24px; margin-top: 8px; }
-.bgroup__head { display: flex; align-items: baseline; gap: 10px; padding: 8px 24px 0; }
-.bgroup__head span { font-size: 13px; }
-.cards--basics { display: block; padding-top: 2px; }
+.bgroups { margin-top: 4px; }
+.bgroup { cursor: help; }
+.bgroup__avg { font-weight: 400; font-size: 13px; }
+.btip { display: grid; grid-template-columns: auto auto auto; gap: 2px 12px; margin: 0; padding: 2px 0; list-style: none; font-size: 12px; }
+.btip li { display: contents; }
+.btip b { text-align: right; }
 .more { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 24px; border-top: 2px solid var(--lilas); font-size: 13px; }
 .basics { padding: 18px 0 6px; border-bottom: 2px solid var(--lilas); }
 .basics .cg-h3, .note-inline { padding: 0 24px; }
