@@ -36,6 +36,12 @@ export function timesPaired(history: OpponentHistory, a: string, b: string): num
 }
 
 const REPEAT_WEIGHT = 1000
+/**
+ * Peso de cada ponto que um jogador fica fora da faixa de pontos da mesa que
+ * lhe cabe pela classificação. Bem acima da diferença de pontos dentro da mesa
+ * (para as mesas de 3 ficarem embaixo) e bem abaixo de um reencontro.
+ */
+const LEVEL_WEIGHT = 10
 
 export interface SwissPairingInput {
   /** Jogadores a parear, já ordenados pela classificação atual (melhor primeiro). */
@@ -49,7 +55,8 @@ export interface SwissPairingInput {
   avoidRematches?: boolean
 }
 
-type CostFn = (pod: number[]) => number
+/** Custo de uma mesa na posição `slot` (0 = mesa de cima). */
+type CostFn = (pod: number[], slot: number) => number
 
 function totalCost(costs: number[]): number {
   return costs.reduce((a, b) => a + b, 0)
@@ -71,8 +78,8 @@ function localSearch(pods: number[][], costs: number[], cost: CostFn, rng: Rng) 
             const b = podB[y]!
             podA[x] = b
             podB[y] = a
-            const newA = cost(podA)
-            const newB = cost(podB)
+            const newA = cost(podA, i)
+            const newB = cost(podB, j)
             if (newA + newB < costs[i]! + costs[j]!) {
               costs[i] = newA
               costs[j] = newB
@@ -92,8 +99,16 @@ function localSearch(pods: number[][], costs: number[], cost: CostFn, rng: Rng) 
 
 /**
  * Pareamento suíço em mesas: agrupa jogadores com pontuação próxima e
- * minimiza reencontros (custo = reencontros × 1000 + diferença de pontos
- * dentro de cada mesa).
+ * minimiza reencontros. Custo de cada mesa = reencontros × 1000
+ * + (pontos fora da faixa da mesa) × 10 + diferença de pontos dentro da mesa.
+ *
+ * As mesas são posições fixas de cima para baixo, na ordem de `sizes` (as de 4
+ * antes das de 3). A faixa de uma mesa vai dos pontos do último ao do primeiro
+ * jogador que ela receberia preenchendo pela classificação. Sem esse termo, a
+ * soma das diferenças favorece juntar os líderes nas mesas menores (menos
+ * pares): ex. dois vencedores numa mesa de 3 com um jogador sem pontos custa
+ * menos que os dois numa mesa de 4. Com ele, as mesas de 3 ficam com os
+ * últimos colocados (mesas de baixo), salvo para evitar reencontro.
  *
  * 1. Monta as mesas de cima para baixo (gulosa), puxando para baixo quem
  *    já enfrentou os jogadores da mesa.
@@ -114,10 +129,17 @@ export function pairSwiss({ rankedIds, points, history, rng = Math.random, sizes
   for (let a = 0; a < n; a++) {
     for (let b = 0; b < n; b++) repeats[a * n + b] = a === b ? 0 : timesPaired(history, rankedIds[a]!, rankedIds[b]!)
   }
-  const cost: CostFn = (pod) => {
+  // Faixa de pontos de cada mesa preenchida pela classificação (pts vem do maior para o menor).
+  const levels: { max: number; min: number }[] = []
+  for (let slot = 0, start = 0; slot < sizes.length; start += sizes[slot]!, slot++) {
+    levels.push({ max: pts[start] ?? 0, min: pts[Math.min(start + sizes[slot]!, n) - 1] ?? 0 })
+  }
+  const cost: CostFn = (pod, slot) => {
+    const level = levels[slot]!
     let c = 0
     for (let i = 0; i < pod.length; i++) {
       const a = pod[i]!
+      c += LEVEL_WEIGHT * Math.max(0, pts[a]! - level.max, level.min - pts[a]!)
       for (let j = i + 1; j < pod.length; j++) {
         const b = pod[j]!
         c += weight * repeats[a * n + b]! + Math.abs(pts[a]! - pts[b]!)
@@ -150,7 +172,7 @@ export function pairSwiss({ rankedIds, points, history, rng = Math.random, sizes
     }
     pods.push(pod)
   }
-  let costs = pods.map(cost)
+  let costs = pods.map((pod, slot) => cost(pod, slot))
   localSearch(pods, costs, cost, rng)
 
   if (pods.length > 1) {
@@ -168,8 +190,8 @@ export function pairSwiss({ rankedIds, points, history, rng = Math.random, sizes
         const x = Math.floor(rng() * pods[i]!.length)
         const y = Math.floor(rng() * pods[j]!.length)
         ;[pods[i]![x], pods[j]![y]] = [pods[j]![y]!, pods[i]![x]!]
-        costs[i] = cost(pods[i]!)
-        costs[j] = cost(pods[j]!)
+        costs[i] = cost(pods[i]!, i)
+        costs[j] = cost(pods[j]!, j)
       }
       localSearch(pods, costs, cost, rng)
       const total = totalCost(costs)

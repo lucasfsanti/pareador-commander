@@ -198,6 +198,28 @@ describe('cenário 2: 16 jogadores, rodada 1 com três vitórias e um empate de 
   })
 })
 
+describe('cenário 3: 7 jogadores, mesa de 4 e mesa de 3 na rodada 1', () => {
+  // Os dois vencedores têm de jogar na mesa de 4 (mesa de cima); a mesa de 3
+  // fica para os últimos colocados.
+  const cenario: Scenario = {
+    participantes: ['Ana', 'Bia', 'Caio', 'Davi', 'Edu', 'Fabi', 'Gui'],
+    rodadas: [
+      {
+        mesas: [['Ana', 'Bia', 'Caio', 'Davi'], ['Edu', 'Fabi', 'Gui']],
+        resultados: ['Ana', 'Edu'],
+      },
+    ],
+  }
+
+  for (const semente of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    it(`vencedores na mesa de 4 e mesa de 3 por último (semente ${semente})`, () => {
+      const { mesas } = pairNextRound({ ...cenario, semente })
+      expect(mesas.map(m => m.length)).toEqual([4, 3])
+      expect(mesas[0]).toEqual(expect.arrayContaining(['Ana', 'Edu']))
+    })
+  }
+})
+
 describe('validação do cenário', () => {
   const base: Scenario = {
     rodadas: [{ mesas: [['A', 'B', 'C', 'D'], ['E', 'F', 'G', 'H']], resultados: ['A', 'empate'] }],

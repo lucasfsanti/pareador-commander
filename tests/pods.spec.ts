@@ -71,3 +71,28 @@ describe('assignSeats', () => {
     expect(assignSeats(['a', 'b', 'c', 'd'], history, seededRng(3))).toEqual(['b', 'c', 'd', 'a'])
   })
 })
+
+describe('mesas de 3 ficam embaixo', () => {
+  it('ninguém numa mesa de 3 tem mais pontos que a faixa dos últimos colocados', () => {
+    const rng = seededRng(2024)
+    let checked = 0
+    for (let trial = 0; trial < 300; trial++) {
+      const n = 6 + Math.floor(rng() * 18)
+      const sizes = podSizes(n)
+      const threeSeats = sizes.filter(s => s === 3).length * 3
+      if (!threeSeats || sizes.includes(5)) continue
+      // Pontuações típicas de suíço 5/1/0 após algumas rodadas.
+      const ids = Array.from({ length: n }, (_, i) => `p${i}`)
+      const points = new Map(ids.map(id => [id, [0, 0, 1, 5, 5, 6, 10, 11, 15][Math.floor(rng() * 9)]!]))
+      const ranked = [...ids].sort((a, b) => points.get(b)! - points.get(a)!)
+      const bottomMax = points.get(ranked[n - threeSeats]!)!
+      const pods = pairSwiss({ rankedIds: ranked, points, history: new Map(), rng, sizes, avoidRematches: false })
+      for (const pod of pods.filter(p => p.length === 3)) {
+        for (const id of pod) expect(points.get(id)!).toBeLessThanOrEqual(bottomMax)
+      }
+      expect(pods.map(p => p.length)).toEqual(sizes)
+      checked++
+    }
+    expect(checked).toBeGreaterThan(100)
+  })
+})
