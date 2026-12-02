@@ -76,6 +76,25 @@
       </section>
 
       <section class="cg-block box">
+        <div class="cg-block__head"><h2 class="cg-h2">Alterar senha</h2></div>
+        <form class="cg-block__body form" @submit.prevent="changePassword">
+          <UFormField label="Senha atual" class="w-full">
+            <UInput v-model="pw.current" type="password" autocomplete="current-password" required class="w-full" />
+          </UFormField>
+          <UFormField label="Nova senha" class="w-full" help="Pelo menos 6 caracteres.">
+            <UInput v-model="pw.next" type="password" autocomplete="new-password" required class="w-full" />
+          </UFormField>
+          <UFormField label="Repita a nova senha" class="w-full" :error="pwMismatch ? 'As senhas não são iguais.' : undefined">
+            <UInput v-model="pw.repeat" type="password" autocomplete="new-password" required class="w-full" />
+          </UFormField>
+          <UButton
+            type="submit" icon="ic:round-lock-reset" label="Alterar senha" :loading="busy"
+            :disabled="!pw.current || pw.next.length < 6 || pw.next !== pw.repeat"
+          />
+        </form>
+      </section>
+
+      <section class="cg-block box">
         <div class="cg-block__head">
           <h2 class="cg-h2">Minhas inscrições</h2>
           <UButton to="/eventos" variant="outline" icon="ic:round-event" label="Ver eventos" />
@@ -136,6 +155,16 @@ const password = ref('')
 const busy = ref(false)
 const sentTo = ref('')
 const profileName = ref('')
+const pw = reactive({ current: '', next: '', repeat: '' })
+const pwMismatch = computed(() => !!pw.repeat && pw.next !== pw.repeat)
+
+async function changePassword() {
+  if (await run(() => cloud.changePassword(pw.current, pw.next), 'Senha alterada')) {
+    pw.current = ''
+    pw.next = ''
+    pw.repeat = ''
+  }
+}
 
 watch(() => cloud.profile.value?.name, (n) => { profileName.value = n ?? '' }, { immediate: true })
 

@@ -331,6 +331,22 @@ export function useCloudSync() {
     await client().auth.signOut()
   }
 
+  /**
+   * Troca a senha de quem está logado. Confere a senha atual antes (entrando de
+   * novo com ela), para que alguém com o celular já logado não troque a senha.
+   */
+  async function changePassword(current: string, next: string) {
+    const email = session.value?.user.email
+    if (!email) throw new Error('Entre na sua conta.')
+    const check = await client().auth.signInWithPassword({ email, password: current })
+    if (check.error) throw new Error(check.error.message === 'Invalid login credentials' ? 'Senha atual incorreta.' : check.error.message)
+    const { error } = await client().auth.updateUser({ password: next })
+    if (!error) return
+    if (/different from the old password/i.test(error.message)) throw new Error('A nova senha precisa ser diferente da atual.')
+    if (/at least \d+ characters|weak/i.test(error.message)) throw new Error(`Senha nova fraca demais: ${error.message}`)
+    throw new Error(error.message)
+  }
+
   async function updateProfile(name: string) {
     const { data, error } = await client().rpc('update_profile', { display_name: name })
     if (error) throw new Error(error.message)
@@ -380,6 +396,7 @@ export function useCloudSync() {
     signIn,
     signUp,
     signOut,
+    changePassword,
     updateProfile,
     removeRegistration,
     publicUrl,

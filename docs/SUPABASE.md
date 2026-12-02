@@ -130,8 +130,8 @@ senha"**. Consequências:
   alguém que saiba o e-mail de outro jogador poderia ficar com o histórico dele (os e-mails não são
   públicos, então o risco é baixo). Se acontecer, corrija pelo **Authentication → Users** (apague a
   conta indevida) e ajuste `players.user_id` no **Table Editor**.
-- **Senha esquecida.** A tela de conta orienta o jogador a falar com o organizador. Para definir uma
-  senha nova, no **SQL Editor**:
+- **Senha esquecida.** Quem lembra a senha atual troca em **Minha conta → Alterar senha**. Quem esqueceu
+  é orientado a falar com o organizador; para definir uma senha nova, no **SQL Editor**:
 
   ```sql
   update auth.users
