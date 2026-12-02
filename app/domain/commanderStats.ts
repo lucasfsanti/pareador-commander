@@ -1,0 +1,112 @@
+/**
+ * Estatísticas da página de um comandante (sem Vue, para testar):
+ * retrospecto contra cada comandante que já sentou na mesma mesa e as cartas
+ * mais frequentes nas listas.
+ */
+import { cardKey } from './commanders'
+import { parseArenaDecklist } from './decklist'
+
+/** Um assento numa mesa já jogada, com o comandante de quem sentou. */
+export interface SeatRow {
+  tournament_id: string
+  round_number: number
+  table_number: number
+  entry_id: string
+  outcome: 'win' | 'draw' | 'loss' | 'bye' | null
+  commander: string | null
+}
+
+export interface HeadToHead {
+  opponent: string
+  /** Mesas em que os dois comandantes jogaram juntos. */
+  matches: number
+  /** Mesas vencidas pelo comandante da página. */
+  wins: number
+  /** Mesas vencidas pelo adversário. */
+  opponentWins: number
+  draws: number
+}
+
+/**
+ * Retrospecto do comandante contra cada outro que já esteve na mesma mesa.
+ * Numa mesa de 4, o comandante enfrenta os 3 de uma vez: a mesa conta uma vez
+ * para cada adversário. Byes e mesas sem resultado ficam de fora; quando o
+ * mesmo comandante aparece duas vezes na mesa (espelho), o espelho não entra.
+ */
+export function headToHead(commander: string, seats: SeatRow[]): HeadToHead[] {
+  const tables = new Map<string, SeatRow[]>()
+  for (const s of seats) {
+    if (s.outcome !== 'win' && s.outcome !== 'draw' && s.outcome !== 'loss') continue
+    const key = `${s.tournament_id}|${s.round_number}|${s.table_number}`
+    const list = tables.get(key)
+    if (list) list.push(s)
+    else tables.set(key, [s])
+  }
+
+  const rows = new Map<string, HeadToHead>()
+  for (const table of tables.values()) {
+    for (const me of table.filter(s => s.commander === commander)) {
+      // Cada adversário conta uma vez por mesa, mesmo com dois iguais sentados.
+      const opponents = new Map<string, SeatRow[]>()
+      for (const s of table) {
+        if (s === me || !s.commander || s.commander === commander) continue
+        opponents.set(s.commander, [...(opponents.get(s.commander) ?? []), s])
+      }
+      for (const [opponent, theirSeats] of opponents) {
+        const row = rows.get(opponent) ?? { opponent, matches: 0, wins: 0, opponentWins: 0, draws: 0 }
+        row.matches++
+        if (me.outcome === 'win') row.wins++
+        else if (theirSeats.some(s => s.outcome === 'win')) row.opponentWins++
+        else if (me.outcome === 'draw') row.draws++
+        rows.set(opponent, row)
+      }
+    }
+  }
+  return [...rows.values()].sort((a, b) => b.matches - a.matches || b.wins - a.wins || a.opponent.localeCompare(b.opponent))
+}
+
+export interface CardCount {
+  name: string
+  /** Em quantas listas a carta aparece (no deck principal). */
+  decks: number
+}
+
+/** Terrenos básicos: aparecem em quase toda lista e não dizem nada sobre o deck. */
+const BASIC_LANDS = new Set([
+  'plains', 'island', 'swamp', 'mountain', 'forest', 'wastes',
+  'snow-covered plains', 'snow-covered island', 'snow-covered swamp', 'snow-covered mountain', 'snow-covered forest', 'snow-covered wastes',
+])
+
+/**
+ * Cartas mais presentes nas listas: em quantas listas cada carta do deck
+ * principal aparece (sem o comandante, o sideboard e os terrenos básicos).
+ * Cartas dupla-face contam pela face da frente.
+ */
+export function cardFrequency(decklists: string[]): { total: number; cards: CardCount[] } {
+  const counts = new Map<string, CardCount>()
+  let total = 0
+  for (const text of decklists) {
+    const deck = parseArenaDecklist(text)
+    const names = new Map<string, string>()
+    for (const c of deck.cards) {
+      if (c.section !== 'deck') continue
+      const name = c.name.split(/\s*\/\/\s*/)[0]!.trim()
+      const key = cardKey(name)
+      if (!BASIC_LANDS.has(key)) names.set(key, name)
+    }
+    if (!names.size) continue
+    total++
+    for (const [key, name] of names) {
+      const row = counts.get(key)
+      if (row) row.decks++
+      else counts.set(key, { name, decks: 1 })
+    }
+  }
+  const cards = [...counts.values()].sort((a, b) => b.decks - a.decks || a.name.localeCompare(b.name))
+  return { total, cards }
+}
+
+/** Caminho da página de um comandante. */
+export function commanderPath(commander: string): string {
+  return `/comandante/${encodeURIComponent(commander)}`
+}

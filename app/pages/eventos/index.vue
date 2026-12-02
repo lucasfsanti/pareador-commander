@@ -126,7 +126,11 @@
             </thead>
             <tbody>
               <tr v-for="c in filteredCommanders" :key="c.commander">
-                <td class="cmd"><PlayerName :name="commanderLabel(c.commander)" :commander="c.commander" :sub="false" size="sm" /></td>
+                <td class="cmd">
+                  <NuxtLink :to="commanderPath(c.commander)" class="cmd__link">
+                    <PlayerName :name="commanderLabel(c.commander)" :commander="c.commander" :sub="false" size="sm" />
+                  </NuxtLink>
+                </td>
                 <td class="num">{{ c.entries }}</td>
                 <td class="num">{{ c.players }}</td>
                 <td class="num">{{ c.titles || '—' }}</td>
@@ -143,6 +147,7 @@
 </template>
 
 <script setup lang="ts">
+import { commanderPath } from '~/domain/commanderStats'
 import { commanderLabel } from '~/domain/commanders'
 import type { TournamentStatus } from '~/domain/types'
 
@@ -184,9 +189,18 @@ const tabs = [
   { label: 'Jogadores', icon: 'ic:round-people', value: 'players' },
   { label: 'Comandantes', icon: 'ic:round-style', value: 'commanders' },
 ]
-const tab = ref('tournaments')
+// A aba fica na URL (?aba=jogadores), para o "voltar" das páginas de jogador e comandante.
+const TAB_QUERY: Record<string, string> = { tournaments: 'torneios', players: 'jogadores', commanders: 'comandantes' }
+const route = useRoute()
+const router = useRouter()
+const tabFromQuery = () => Object.keys(TAB_QUERY).find(k => TAB_QUERY[k] === route.query.aba) ?? 'tournaments'
+const tab = ref(tabFromQuery())
 const search = ref('')
-watch(tab, () => { search.value = '' })
+watch(tab, (value) => {
+  search.value = ''
+  router.replace({ query: { ...route.query, aba: value === 'tournaments' ? undefined : TAB_QUERY[value] } })
+})
+watch(() => route.query.aba, () => { tab.value = tabFromQuery() })
 
 // Recarrega ao entrar/sair: organizadores também veem torneios em andamento.
 const { data, pending, error: fetchError, refresh } = useAsyncData(
@@ -274,6 +288,9 @@ const pct = (wins: number, matches: number) => (matches ? `${Math.round((wins / 
 .cg-table th.num { text-align: right; }
 .cmd { padding: 0; min-width: 280px; }
 .cmd :deep(.pn) { min-height: 48px; }
+.cmd__link { display: flex; }
+.cmd__link > :deep(.pn) { flex: 1; }
+.cmd__link:hover :deep(.pn) { text-decoration: underline; }
 .link { font-weight: 600; text-decoration: underline; text-decoration-color: var(--lilas); text-underline-offset: 3px; }
 .link:hover { text-decoration-color: var(--magia); }
 </style>

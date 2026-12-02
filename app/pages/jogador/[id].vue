@@ -30,7 +30,10 @@
           <span class="cg-muted cg-num">{{ e.tournaments.date ? formatDate(e.tournaments.date) : '' }}</span>
           <b>{{ e.tournaments.name }}</b>
         </NuxtLink>
-        <PlayerName class="erow__cmd" :name="commanderLabel(e.commander ?? undefined) || 'sem comandante'" :commander="e.commander ?? undefined" :sub="false" size="sm" />
+        <NuxtLink v-if="e.commander && !e.privateList" :to="commanderPath(e.commander)" class="erow__cmd cmd-link">
+          <PlayerName :name="commanderLabel(e.commander)" :commander="e.commander" :sub="false" size="sm" />
+        </NuxtLink>
+        <PlayerName v-else class="erow__cmd" :name="commanderLabel(e.commander ?? undefined) || 'sem comandante'" :commander="e.commander ?? undefined" :sub="false" size="sm" />
         <div class="erow__res">
           <span class="cg-tag" :class="e.champion ? 'cg-tag--dark' : 'cg-tag--line'">{{ finish(e) }}</span>
           <span v-if="!e.registrationOnly" class="cg-muted cg-num">{{ e.points }} pts · {{ e.wins }}-{{ e.draws }}-{{ e.losses }}</span>
@@ -45,7 +48,9 @@
     <section v-if="commanders.length > 1" class="cg-block">
       <div class="cg-block__head"><h2 class="cg-h2">Comandantes</h2></div>
       <div v-for="c in commanders" :key="c.commander" class="crow">
-        <PlayerName :name="commanderLabel(c.commander)" :commander="c.commander" :sub="false" size="sm" class="crow__name" />
+        <NuxtLink :to="commanderPath(c.commander)" class="crow__name cmd-link">
+          <PlayerName :name="commanderLabel(c.commander)" :commander="c.commander" :sub="false" size="sm" />
+        </NuxtLink>
         <span class="cg-muted cg-num crow__n">{{ c.count }} {{ c.count === 1 ? 'torneio' : 'torneios' }}<template v-if="c.titles"> · {{ c.titles }} {{ c.titles === 1 ? 'título' : 'títulos' }}</template></span>
       </div>
     </section>
@@ -74,6 +79,7 @@
 </template>
 
 <script setup lang="ts">
+import { commanderPath } from '~/domain/commanderStats'
 import { commanderLabel } from '~/domain/commanders'
 
 interface PlayerStats {
@@ -222,5 +228,8 @@ async function copyDecklist() {
 .crow { display: flex; flex-wrap: wrap; align-items: stretch; border-bottom: 2px solid var(--lilas); }
 .crow:last-child { border-bottom: 0; }
 .crow__name { flex: 1 1 280px; }
+.cmd-link { display: flex; }
+.cmd-link > :deep(.pn) { flex: 1; }
+.cmd-link:hover :deep(.pn) { text-decoration: underline; }
 .crow__n { display: flex; align-items: center; padding: 8px 24px; }
 </style>
