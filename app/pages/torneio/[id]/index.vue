@@ -19,6 +19,7 @@
         </div>
         <div class="cg-hero__acts">
           <UButton :to="`/torneio/${t.id}/inscricao`" size="lg" variant="outline" icon="ic:round-how-to-reg" label="Inscrição" />
+          <UButton v-if="cloud.isInCloud(t.id)" size="lg" variant="outline" icon="ic:round-share" label="Link público" @click="sharePublic" />
           <UButton size="lg" variant="outline" icon="ic:round-tv" label="Telão" @click="openDisplay" />
           <UTooltip v-if="t.status !== 'finished'" :text="step.kind === 'blocked' ? step.reason : ''" :disabled="step.kind !== 'blocked'">
             <UButton
@@ -148,12 +149,17 @@
             <UButton
               v-if="!hasPlayed(p.id)"
               size="xs" variant="outline" color="error" icon="ic:round-delete" aria-label="Remover"
-              @click="guard(() => removePlayer(t!, p.id))"
+              @click="removeOne(p)"
             />
           </div>
         </div>
         <p class="cg-block__foot">
-          Os e-mails ficam só neste navegador. Trate-os conforme a LGPD: use apenas para comunicação do evento e apague o torneio quando não precisar mais deles.
+          <template v-if="cloud.enabled.value">
+            Os e-mails ficam neste navegador e, no histórico online, visíveis só para organizadores. O público vê nomes, comandantes,
+            mesas e classificação; as listas, só depois que o torneio termina.
+          </template>
+          <template v-else>Os e-mails ficam só neste navegador.</template>
+          Trate-os conforme a LGPD: use apenas para comunicação do evento e apague o torneio quando não precisar mais deles.
         </p>
       </section>
 
@@ -193,7 +199,8 @@
           <UButton variant="outline" icon="ic:round-save-alt" label="Exportar backup (JSON)" @click="exportBackup" />
           <UButton variant="outline" icon="ic:round-table-view" label="Exportar classificação (CSV)" @click="exportStandings" />
           <UButton v-if="t.status === 'finished'" variant="outline" icon="ic:round-lock-open" label="Reabrir torneio" @click="reopen(t!)" />
-          <UButton color="error" variant="outline" icon="ic:round-delete-forever" label="Excluir torneio" @click="deleteTournament" />
+          <UButton v-if="cloud.isInCloud(t.id)" :to="`/eventos/${t.id}`" variant="outline" icon="ic:round-public" label="Ver página pública" />
+          <UButton color="error" variant="outline" icon="ic:round-delete-forever" label="Excluir deste navegador" @click="deleteTournament" />
         </div>
       </section>
     </div>
@@ -216,17 +223,43 @@ import {
   activePlayers, addPlayer, advance, currentRound, dropPlayer, hasReportedResults, nextStep, removePlayer, reopen,
   reportResult, resultKindFor, undoCurrentRound, undropPlayer, type NewPlayer,
 } from '~/domain/tournament'
-import type { PlayerSource } from '~/domain/types'
+import type { Player, PlayerSource } from '~/domain/types'
 
 const route = useRoute()
 const toast = useToast()
 const { useTournament, remove } = useTournaments()
+const cloud = useCloudSync()
 const t = useTournament(() => String(route.params.id))
 
 const { timerId, palette, startRound } = useRoundTimer()
 const { isMuted, toggleMute } = useSound()
 
-const SOURCE_LABEL: Record<PlayerSource, string> = { manual: 'manual', csv: 'lista', eventlink: 'EventLink' }
+const SOURCE_LABEL: Record<PlayerSource, string> = { manual: 'manual', csv: 'lista', eventlink: 'EventLink', online: 'online' }
+
+/** Link da página pública do evento: inscrição e acompanhamento das rodadas pelo celular. */
+async function sharePublic() {
+  const url = cloud.publicUrl(t.value!.id)
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: t.value!.settings.name, text: 'Inscrição e rodadas pelo celular', url })
+      return
+    }
+    catch { /* cancelado: copia */ }
+  }
+  await navigator.clipboard.writeText(url)
+  toast.add({ title: 'Link copiado', description: url, color: 'success' })
+}
+
+async function removeOne(p: Player) {
+  try {
+    // Inscrito pela conta: cancela também a inscrição online, senão ela volta na próxima sincronização.
+    if (p.playerId && cloud.isInCloud(t.value!.id)) await cloud.removeRegistration(t.value!.id, p.playerId)
+    removePlayer(t.value!, p.id)
+  }
+  catch (e) {
+    toast.add({ title: (e as Error).message, color: 'error' })
+  }
+}
 
 const tabs = [
   { label: 'Rodada', icon: 'ic:round-table-restaurant', value: 'round' },
@@ -342,7 +375,14 @@ function exportStandings() {
 }
 
 function deleteTournament() {
-  if (!confirm(`Excluir “${t.value!.settings.name}” e todos os dados dos jogadores? Esta ação não pode ser desfeita.`)) return
+  const name = t.value!.settings.name
+  const pendingUpload = cloud.isPending(t.value!.id) && cloud.status.value !== 'disabled'
+  const message = !cloud.isInCloud(t.value!.id)
+    ? `Excluir “${name}” e todos os dados dos jogadores? Esta ação não pode ser desfeita.`
+    : pendingUpload
+      ? `Excluir “${name}” deste navegador? As últimas mudanças ainda não foram enviadas ao histórico online e serão perdidas.`
+      : `Excluir “${name}” deste navegador? A cópia no histórico online continua lá (para apagá-la, use “Excluir do histórico” na página pública do evento).`
+  if (!confirm(message)) return
   remove(t.value!.id)
   navigateTo('/')
 }

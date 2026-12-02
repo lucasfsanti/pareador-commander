@@ -37,6 +37,17 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
 - **Timer do Time Walk** na tela da rodada (sons, ajustes) e **telão** (`/torneio/:id/telao`)
   sincronizado com a janela do organizador. Com a janela do telão diminuída (até 860 px de
   largura ou 560 px de altura), ela mostra só o timer — útil num canto da tela do organizador.
+- **Eventos online** (opcional, [Supabase](docs/SUPABASE.md)):
+  - **contas de jogador** (`/conta`): nome e e-mail vêm do cadastro, não da inscrição de cada torneio;
+  - **inscrição pelo celular** na página pública do evento (`/eventos/:id`), com a lista validada na hora;
+    o app do organizador recebe as inscrições sozinho;
+  - **acompanhamento ao vivo**: a mesma página mostra a mesa e o assento do jogador, a classificação e
+    as rodadas; **listas só ficam públicas com o torneio encerrado** (antes disso, só o próprio jogador vê
+    a dele, na página de jogador);
+  - **histórico**: com um organizador logado, os torneios — jogadores, listas, mesas e resultados — são
+    enviados ao banco (local-first: sem internet, envia quando a conexão voltar); páginas de eventos
+    (`/eventos`: abertos, ao vivo, encerrados, jogadores, comandantes) e de cada **jogador** (`/jogador/:id`).
+    E-mails ficam visíveis só para organizadores.
 - Exporta backup (JSON), jogadores e classificação (CSV). Dados ficam no navegador (`localStorage`);
   torneios salvos com o nome antigo do projeto (Counter cEDH) são migrados automaticamente.
 
@@ -68,6 +79,9 @@ npm install
 ```bash
 npm run dev
 ```
+
+Para usar o histórico online, copie `.env.example` para `.env` e preencha com os dados do projeto
+Supabase — o passo a passo (migração, organizadores, GitHub Pages) está em [docs/SUPABASE.md](docs/SUPABASE.md).
 
 Testes da lógica do torneio (pareamento, byes, pontuação, top cut, listas, importação/exportação).
 `tests/pairing-scenario.spec.ts` é um teste por cenário: você informa participantes, mesas
@@ -105,13 +119,18 @@ app/
     importers.ts   CSV/lista e JSON do EventLink
     eventlinkSnippet.ts  script de console para ler inscritos do EventLink
     commanders.ts  parceiros, cores da identidade, foco por rosto e posição da arte no nome
-  composables/   useTournaments (persistência), useRoundTimer (ponte com o Time Walk),
+    cloud.ts       torneio → linhas do Supabase (sem e-mails, e sem listas antes do fim) e impressão digital
+    registrations.ts  inscrições online aplicadas ao torneio local
+  composables/   useTournaments (persistência local), useCloudSync (envio ao Supabase, contas, inscrições online),
+                 useRoundTimer (ponte com o Time Walk),
                  useCommanderArt (Scryfall, detecção de rosto, smartcrop e cache)
   components/    PlayerName (nome com a arte), PodCard, StandingsTable, TickerBar, ArtFocusEditor,
                  TournamentSettingsForm, PlayerImportModal, EventLinkExportModal
   assets/        identidade visual (tokens, estampa C, logos)
-  pages/         torneios, novo torneio, inscrição, gestão do torneio, telão
+  pages/         organizador: torneios, novo torneio, inscrição, gestão do torneio, telão
+                 público: eventos (lista e página do evento), jogador, conta
 layers/time-walk/  Counter-Time-Walk (submódulo)
-docs/              estudo do EventLink
+supabase/          migrações do banco (tabelas, regras de acesso, contas, inscrições, save_tournament)
+docs/              estudo do EventLink, configuração do Supabase
 tests/             vitest
 ```

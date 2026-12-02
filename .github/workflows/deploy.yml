@@ -20,6 +20,10 @@ jobs:
       - run: npm test
       - run: npx eslint app tests
       - run: NUXT_APP_BASE_URL=/${{ github.event.repository.name }}/ npx nuxt generate --preset github_pages
+        env:
+          # Histórico online (opcional): variáveis do repositório, veja docs/SUPABASE.md.
+          NUXT_PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          NUXT_PUBLIC_SUPABASE_KEY: ${{ vars.SUPABASE_KEY }}
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:

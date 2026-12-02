@@ -1,0 +1,374 @@
+/**
+ * Sincronização com o histórico online (Supabase), local-first:
+ *
+ * - o torneio continua sendo salvo no localStorage a cada mudança, com ou sem internet;
+ * - com um organizador logado, cada torneio alterado é enviado inteiro para
+ *   `save_tournament` alguns segundos depois da última mudança (e de novo
+ *   quando a internet volta, se tiver ficado pendente);
+ * - ao entrar, torneios deste navegador que foram alterados em outro computador
+ *   (e que não têm mudanças locais pendentes) são atualizados a partir do banco.
+ *
+ * - inscrições que os jogadores fazem pela página pública do evento são
+ *   baixadas periodicamente e aplicadas ao torneio local (`applyRegistrations`).
+ *
+ * Também guarda a sessão e o cadastro (perfil) de quem está logado — organizador ou jogador.
+ *
+ * Se o mesmo torneio for alterado em dois computadores ao mesmo tempo, vale o
+ * último envio.
+ */
+import type { Session } from '@supabase/supabase-js'
+import { contentHash, toCloudPayload } from '~/domain/cloud'
+import { splitCommanders } from '~/domain/commanders'
+import { applyRegistrations, type OnlineRegistration } from '~/domain/registrations'
+import type { Tournament } from '~/domain/types'
+
+/** player: logado sem ser organizador (jogador). */
+export type CloudStatus = 'disabled' | 'signed-out' | 'player' | 'offline' | 'syncing' | 'error' | 'pending' | 'synced'
+
+export interface Profile {
+  /** Id em `players` (o mesmo das páginas de jogador). */
+  id: string
+  name: string
+}
+
+const session = ref<Session | null>(null)
+const profile = ref<Profile | null>(null)
+/** A sessão salva já foi lida e o papel (organizador ou não) conferido. */
+const ready = ref(false)
+const isOrganizer = ref(false)
+const syncing = ref(false)
+const lastError = ref<string>()
+const pendingIds = ref<string[]>([])
+const online = ref(typeof navigator === 'undefined' ? true : navigator.onLine)
+const enabled = ref(false)
+
+let started = false
+let flushAgain = false
+let flushTimer: ReturnType<typeof setTimeout> | undefined
+let pendingTimer: ReturnType<typeof setTimeout> | undefined
+
+const canWrite = computed(() => enabled.value && !!session.value && isOrganizer.value && online.value)
+
+const status = computed<CloudStatus>(() => {
+  if (!enabled.value) return 'disabled'
+  if (!session.value) return 'signed-out'
+  if (!isOrganizer.value) return 'player'
+  if (syncing.value) return 'syncing'
+  if (pendingIds.value.length && !online.value) return 'offline'
+  if (pendingIds.value.length && lastError.value) return 'error'
+  if (pendingIds.value.length) return 'pending'
+  return 'synced'
+})
+
+function errorMessage(e: unknown): string {
+  if (e && typeof e === 'object' && 'message' in e) return String((e as { message: unknown }).message)
+  return String(e)
+}
+
+function client() {
+  const sb = useSupabase()
+  if (!sb) throw new Error('Histórico online não configurado.')
+  return sb
+}
+
+function store() {
+  return useTournaments()
+}
+
+function dirtyIds(): string[] {
+  const state = readSyncState()
+  return store().tournaments.value.filter(t => state[t.id]?.hash !== contentHash(t)).map(t => t.id)
+}
+
+function updatePending() {
+  pendingIds.value = dirtyIds()
+}
+
+function schedule(delay = 2500) {
+  clearTimeout(flushTimer)
+  flushTimer = setTimeout(() => { void flush() }, delay)
+}
+
+/** Documento a enviar: o torneio mais o foco das artes ajustado à mão (como no backup). */
+function withArtFocus(t: Tournament): Tournament {
+  const artFocus = manualFocusFor(t.players.flatMap(p => splitCommanders(p.commander)))
+  return Object.keys(artFocus).length ? { ...t, artFocus: { ...t.artFocus, ...artFocus } } : t
+}
+
+/** Envia todos os torneios com mudanças ainda não salvas no histórico online. */
+async function flush() {
+  if (!canWrite.value) return
+  if (syncing.value) {
+    flushAgain = true
+    return
+  }
+  syncing.value = true
+  try {
+    for (const id of dirtyIds()) {
+      const current = store().tournaments.value.find(t => t.id === id)
+      if (!current) continue
+      const snapshot = JSON.parse(JSON.stringify(current)) as Tournament
+      const hash = contentHash(snapshot)
+      const { data, error } = await client().rpc('save_tournament', { payload: toCloudPayload(withArtFocus(snapshot)) })
+      if (error) throw error
+      writeSyncState(id, { hash, at: String(data) })
+    }
+    lastError.value = undefined
+  }
+  catch (e) {
+    lastError.value = errorMessage(e)
+  }
+  finally {
+    syncing.value = false
+    updatePending()
+    if (flushAgain) {
+      flushAgain = false
+      schedule(0)
+    }
+  }
+}
+
+/** Atualiza a partir do banco os torneios locais que mudaram em outro computador. */
+async function pull() {
+  const { tournaments } = store()
+  const ids = tournaments.value.map(t => t.id)
+  if (!ids.length) return
+  const { data, error } = await client().from('tournaments').select('id, updated_at').in('id', ids)
+  if (error) throw error
+  const state = readSyncState()
+  for (const row of data ?? []) {
+    const local = tournaments.value.find(t => t.id === row.id)
+    const synced = state[row.id]
+    // Nunca sincronizado daqui, ou com mudanças locais pendentes: vale a cópia local (será enviada).
+    if (!local || !synced || synced.hash !== contentHash(local)) continue
+    if (Date.parse(row.updated_at) > Date.parse(synced.at)) await download(row.id)
+  }
+}
+
+async function download(id: string): Promise<Tournament> {
+  const { data, error } = await client()
+    .from('tournament_docs')
+    .select('doc, tournaments(updated_at)')
+    .eq('tournament_id', id)
+    .single()
+  if (error) throw error
+  const row = data as unknown as { doc: Tournament; tournaments: { updated_at: string } }
+  const saved = store().upsertFromCloud(row.doc)
+  writeSyncState(id, { hash: contentHash(saved), at: row.tournaments.updated_at })
+  updatePending()
+  return saved
+}
+
+/** Último usuário confirmado como organizador, para continuar sincronizando quando o app abre sem internet. */
+const ROLE_KEY = 'pareador-commander:organizer'
+
+/** Busca (ou cria, na primeira vez) o cadastro de quem está logado. */
+async function refreshProfile() {
+  if (!session.value) {
+    profile.value = null
+    return
+  }
+  const { data, error } = await client().rpc('ensure_profile')
+  if (!error && data) profile.value = { id: data.id, name: data.name }
+}
+
+/** Baixa as inscrições online dos torneios abertos deste navegador e aplica ao torneio local. */
+async function pullRegistrations() {
+  if (!canWrite.value) return
+  const { tournaments } = store()
+  const state = readSyncState()
+  const open = tournaments.value.filter(t => (t.status === 'registration' || t.status === 'swiss') && state[t.id])
+  if (!open.length) return
+  const { data, error } = await client()
+    .from('registrations')
+    .select('tournament_id, player_id, commander, decklist, updated_at, players(name, player_contacts(email))')
+    .in('tournament_id', open.map(t => t.id))
+  if (error) return
+  type Row = {
+    tournament_id: string
+    player_id: string
+    commander: string | null
+    decklist: string | null
+    updated_at: string
+    players: { name: string; player_contacts: { email: string | null } | { email: string | null }[] | null } | null
+  }
+  const rows = (data ?? []) as unknown as Row[]
+  for (const t of open) {
+    const regs: OnlineRegistration[] = rows.filter(r => r.tournament_id === t.id).map((r) => {
+      const contacts = r.players?.player_contacts
+      const email = (Array.isArray(contacts) ? contacts[0] : contacts)?.email ?? undefined
+      return {
+        playerId: r.player_id,
+        name: r.players?.name ?? 'Jogador',
+        email,
+        commander: r.commander ?? undefined,
+        decklist: r.decklist ?? undefined,
+        updatedAt: r.updated_at,
+      }
+    })
+    // Aplica numa cópia e só troca se algo mudou, para não disparar envios à toa.
+    const copy = JSON.parse(JSON.stringify(t)) as Tournament
+    const changes = applyRegistrations(copy, regs)
+    if (!changes.added.length && !changes.updated.length && !changes.removed.length) continue
+    Object.assign(t, copy)
+    for (const p of changes.added) notify?.(`Inscrição online: ${p.name}`, t.settings.name)
+    for (const p of changes.removed) notify?.(`Inscrição cancelada: ${p.name}`, t.settings.name)
+  }
+}
+
+let notify: ((title: string, description?: string) => void) | undefined
+
+async function refreshRole() {
+  const userId = session.value?.user.id
+  if (!userId) {
+    isOrganizer.value = false
+    profile.value = null
+    ready.value = true
+    return
+  }
+  void refreshProfile()
+  const { data, error } = await client().rpc('is_organizer')
+  if (error) {
+    isOrganizer.value = localStorage.getItem(ROLE_KEY) === userId
+  }
+  else {
+    isOrganizer.value = data === true
+    if (isOrganizer.value) localStorage.setItem(ROLE_KEY, userId)
+    else localStorage.removeItem(ROLE_KEY)
+  }
+  ready.value = true
+  if (!isOrganizer.value || error) return
+  try {
+    await pull()
+  }
+  catch (e) {
+    lastError.value = errorMessage(e)
+  }
+  await flush()
+  await pullRegistrations()
+}
+
+/** Liga a sincronização (uma vez, pelo plugin `cloud-sync.client`). */
+export function startCloudSync() {
+  const sb = useSupabase()
+  if (started || !sb) return
+  started = true
+  enabled.value = true
+  const toast = useToast()
+  notify = (title, description) => toast.add({ title, description, color: 'info', icon: 'ic:round-how-to-reg' })
+
+  sb.auth.onAuthStateChange((event, s) => {
+    session.value = s
+    // Chamadas ao Supabase dentro deste callback podem travar a autenticação: adia.
+    if (event !== 'TOKEN_REFRESHED') setTimeout(() => { void refreshRole() }, 0)
+  })
+
+  // Calcula já o que está pendente: o indicador não pode mostrar "Salvo online" antes disso.
+  updatePending()
+  watch(store().tournaments, () => {
+    clearTimeout(pendingTimer)
+    pendingTimer = setTimeout(updatePending, 400)
+    schedule()
+  }, { deep: true, immediate: true })
+
+  window.addEventListener('online', () => {
+    online.value = true
+    void refreshRole()
+  })
+  window.addEventListener('offline', () => { online.value = false })
+  // Outra aba (ex.: telão) enviou ou baixou um torneio.
+  window.addEventListener('storage', (event) => {
+    if (event.key === SYNC_STORAGE_KEY) updatePending()
+  })
+  // Nova tentativa periódica do que ficou pendente (erro de rede, servidor fora do ar...).
+  setInterval(() => {
+    if (pendingIds.value.length && !syncing.value) void flush()
+  }, 60_000)
+  // Inscrições online chegando enquanto o organizador está com o app aberto.
+  setInterval(() => {
+    if (document.visibilityState === 'visible') void pullRegistrations()
+  }, 15_000)
+}
+
+export function useCloudSync() {
+  const accountUrl = () => `${window.location.origin}${useRuntimeConfig().app.baseURL}conta`
+
+  async function signIn(email: string, password: string) {
+    const { error } = await client().auth.signInWithPassword({ email, password })
+    if (!error) return
+    if (error.message === 'Invalid login credentials') throw new Error('E-mail ou senha incorretos.')
+    if (error.message === 'Email not confirmed') throw new Error('Confirme seu e-mail pelo link que enviamos antes de entrar.')
+    throw new Error(error.message)
+  }
+
+  /** Cria a conta; retorna `true` se já entrou, `false` se precisa confirmar o e-mail. */
+  async function signUp(name: string, email: string, password: string): Promise<boolean> {
+    const { data, error } = await client().auth.signUp({
+      email,
+      password,
+      options: { data: { name: name.trim() }, emailRedirectTo: accountUrl() },
+    })
+    if (error) throw new Error(error.message === 'User already registered' ? 'Já existe uma conta com este e-mail. Use “Entrar”.' : error.message)
+    return !!data.session
+  }
+
+  async function signOut() {
+    await client().auth.signOut()
+  }
+
+  async function updateProfile(name: string) {
+    const { data, error } = await client().rpc('update_profile', { display_name: name })
+    if (error) throw new Error(error.message)
+    profile.value = { id: data.id, name: data.name }
+  }
+
+  /** Apaga a inscrição online de um jogador (organizador removendo alguém do torneio). */
+  async function removeRegistration(tournamentId: string, playerId: string) {
+    const { error } = await client().from('registrations').delete().eq('tournament_id', tournamentId).eq('player_id', playerId)
+    if (error) throw new Error(`Não foi possível cancelar a inscrição online: ${error.message}`)
+  }
+
+  /** Endereço da página pública do evento (inscrição e acompanhamento). */
+  function publicUrl(id: string) {
+    return `${window.location.origin}${useRuntimeConfig().app.baseURL}eventos/${id}`
+  }
+
+  /** Baixa um torneio do histórico para este navegador (para continuar ou corrigir). */
+  async function openFromCloud(id: string): Promise<Tournament> {
+    return download(id)
+  }
+
+  /** Exclui o torneio do histórico online e deste navegador. */
+  async function deleteFromCloud(id: string) {
+    const { error } = await client().rpc('delete_tournament', { tid: id })
+    if (error) throw new Error(error.message)
+    store().remove(id)
+  }
+
+  /** Já foi enviado ao histórico online alguma vez. */
+  function isInCloud(id: string): boolean {
+    return !!readSyncState()[id]
+  }
+
+  return {
+    enabled: readonly(enabled),
+    ready: readonly(ready),
+    session: readonly(session),
+    profile: readonly(profile),
+    isOrganizer: readonly(isOrganizer),
+    status,
+    pendingCount: computed(() => pendingIds.value.length),
+    isPending: (id: string) => pendingIds.value.includes(id),
+    lastError: readonly(lastError),
+    syncNow: flush,
+    signIn,
+    signUp,
+    signOut,
+    updateProfile,
+    removeRegistration,
+    publicUrl,
+    openFromCloud,
+    deleteFromCloud,
+    isInCloud,
+  }
+}

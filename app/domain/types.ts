@@ -1,4 +1,5 @@
-export type PlayerSource = 'manual' | 'csv' | 'eventlink'
+/** manual: digitado pelo organizador · csv: lista importada · eventlink: importado do EventLink · online: o próprio jogador se inscreveu no site. */
+export type PlayerSource = 'manual' | 'csv' | 'eventlink' | 'online'
 
 export interface Player {
   id: string
@@ -12,6 +13,10 @@ export interface Player {
   /** Id do jogador na origem (ex.: personaId do EventLink), usado para evitar duplicatas. */
   externalId?: string
   source: PlayerSource
+  /** Id do jogador no cadastro do site (histórico online), quando ligado a uma conta. */
+  playerId?: string
+  /** `updated_at` da inscrição online já aplicada (para saber quando o jogador mudou a lista). */
+  registrationUpdatedAt?: string
   /** Desempate final estável, sorteado na inscrição. */
   seed: number
   /** Número da última rodada suíça que o jogador jogou antes de sair do torneio. */

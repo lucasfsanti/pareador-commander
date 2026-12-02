@@ -12,11 +12,23 @@
         </p>
       </div>
       <div class="cg-hero__acts">
+        <UButton v-if="cloud.isInCloud(t.id)" variant="outline" icon="ic:round-share" label="Link da inscrição" @click="sharePublic" />
         <EventLinkExportModal :players="activePlayersList" :file-base="fileBase" />
         <UButton variant="outline" icon="ic:round-description" label="Baixar listas (.txt)" :disabled="!withDeck" @click="downloadDecklists" />
         <UButton :to="`/torneio/${t.id}`" size="lg" icon="ic:round-table-restaurant" label="Ir para as rodadas" />
       </div>
     </section>
+
+    <UAlert
+      v-if="cloud.enabled.value && t.status === 'registration'"
+      color="info"
+      variant="subtle"
+      icon="ic:round-phone-iphone"
+      title="Inscrição pelo celular"
+      :description="cloud.isInCloud(t.id)
+        ? 'Os jogadores podem se inscrever sozinhos pela página pública do evento (botão “Link da inscrição”), com a própria conta: nome e e-mail vêm do cadastro deles. As inscrições aparecem aqui automaticamente. Use o formulário abaixo para quem não tem conta.'
+        : 'Entre como organizador (canto superior direito) para publicar o evento e abrir a inscrição pelo celular.'"
+    />
 
     <UAlert
       v-if="!canRegister"
@@ -34,25 +46,20 @@
           <h2 class="cg-h2">{{ editingId ? 'Editar inscrição' : 'Nova inscrição' }}</h2>
         </div>
         <form class="cg-block__body space-y-4" @submit.prevent="save">
+          <p v-if="editingLinked" class="cg-muted">
+            Inscrito pela conta no site: nome e e-mail vêm do cadastro do jogador e só ele pode alterá-los.
+          </p>
           <UFormField label="Nome" required>
-            <UInput ref="nameInput" v-model="form.name" size="lg" class="w-full" placeholder="Nome do jogador" autocomplete="off" />
+            <UInput ref="nameInput" v-model="form.name" size="lg" class="w-full" placeholder="Nome do jogador" autocomplete="off" :disabled="editingLinked" />
           </UFormField>
           <UFormField label="E-mail (Wizards Account)" help="Use o e-mail da conta Wizards para o jogador ser reconhecido no EventLink.">
-            <UInput v-model="form.email" size="lg" type="email" class="w-full" placeholder="jogador@email.com" autocomplete="off" />
+            <UInput v-model="form.email" size="lg" type="email" class="w-full" placeholder="jogador@email.com" autocomplete="off" :disabled="editingLinked" />
           </UFormField>
           <UFormField label="Lista do deck (formato MTG Arena)" help="No Moxfield/Archidekt: Export → MTG Arena. Inclua a seção “Commander”.">
             <UTextarea v-model="form.decklist" :rows="10" class="w-full font-mono text-xs" :placeholder="DECK_PLACEHOLDER" />
           </UFormField>
 
-          <div v-if="deck" class="deck">
-            <p v-if="deck.commanders.length" class="deck__ok">
-              <UIcon name="ic:round-shield" />
-              <span><strong>{{ deck.commanders.join(' + ') }}</strong> · {{ deck.mainCount }} cartas<template v-if="deck.name"> · “{{ deck.name }}”</template></span>
-            </p>
-            <p v-for="e in deck.errors" :key="e" class="deck__err">✕ {{ e }}</p>
-            <p v-for="w in deck.warnings" :key="w" class="deck__warn">⚠ {{ w }}</p>
-            <p v-if="!deck.errors.length && !deck.warnings.length" class="deck__ok">✓ Lista válida.</p>
-          </div>
+          <DeckCheck v-if="deck" :deck="deck" />
 
           <UFormField v-if="!deck?.commanders.length" label="Comandante" help="Opcional quando a lista não identifica o comandante. Partners: “Tymna the Weaver + Thrasios, Triton Hero”.">
             <UInput v-model="form.commander" size="lg" class="w-full" />
@@ -91,6 +98,7 @@
         >
           <PlayerName :player="p" :sub="[p.email || 'sem e-mail', commanderLabel(p.commander)].filter(Boolean).join(' · ')">
             <template #tags>
+              <span v-if="p.source === 'online'" class="cg-tag cg-tag--mana">online</span>
               <span v-if="deckStatus(p).kind === 'ok'" class="cg-tag cg-tag--dark">lista ok</span>
               <span v-else-if="deckStatus(p).kind === 'warn'" class="cg-tag cg-tag--warn">{{ deckStatus(p).count }} aviso(s)</span>
               <span v-else class="cg-tag cg-tag--line">sem lista</span>
@@ -143,6 +151,7 @@ const route = useRoute()
 const toast = useToast()
 const { useTournament } = useTournaments()
 const t = useTournament(() => String(route.params.id))
+const cloud = useCloudSync()
 
 const form = reactive({ name: '', email: '', decklist: '', commander: '' })
 const editingId = ref<string | null>(null)
@@ -175,6 +184,20 @@ function deckStatus(p: Player): { kind: 'ok' | 'warn' | 'none'; count: number } 
 }
 
 const previewCommander = computed(() => commanderFromForm())
+const editingLinked = computed(() => !!t.value?.players.find(p => p.id === editingId.value)?.playerId)
+
+async function sharePublic() {
+  const url = cloud.publicUrl(t.value!.id)
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: t.value!.settings.name, text: 'Inscrição e rodadas pelo celular', url })
+      return
+    }
+    catch { /* cancelado: copia */ }
+  }
+  await navigator.clipboard.writeText(url)
+  toast.add({ title: 'Link copiado', description: url, color: 'success' })
+}
 
 /** Guarda no torneio o foco ajustado à mão, para ir junto no backup. */
 function rememberFocus(key: string, focus: { fx: number; fy: number } | undefined) {
@@ -244,9 +267,11 @@ function hasPlayed(id: string) {
   return t.value!.rounds.some(r => r.pods.some(p => p.playerIds.includes(id)))
 }
 
-function remove(p: Player) {
+async function remove(p: Player) {
   if (!confirm(`Remover a inscrição de ${p.name}?`)) return
   try {
+    // Inscrito pela conta: cancela também a inscrição online, senão ela volta na próxima sincronização.
+    if (p.playerId && cloud.isInCloud(t.value!.id)) await cloud.removeRegistration(t.value!.id, p.playerId)
     removePlayer(t.value!, p.id)
     if (editingId.value === p.id) resetForm()
   }
@@ -269,11 +294,6 @@ async function copyDeck() {
 .back:hover { border-color: var(--amarelo); }
 .reg { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 24px; align-items: start; }
 @media (max-width: 1000px) { .reg { grid-template-columns: minmax(0, 1fr); } }
-.deck { display: flex; flex-direction: column; gap: 6px; font: 500 14px/1.35 var(--f-sans); }
-.deck p { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 12px; border-radius: 12px; }
-.deck__ok { background: #E2F3E9; color: var(--verde); }
-.deck__err { background: #FBE4E2; color: var(--vermelho); }
-.deck__warn { background: #FFF3C4; color: #6B4B00; }
 .preview { display: flex; margin: 4px -24px 0; border-top: 2px solid var(--lilas); }
 .urow { display: flex; flex-wrap: wrap; align-items: stretch; border-bottom: 2px solid var(--lilas); }
 .urow:last-child { border-bottom: 0; }

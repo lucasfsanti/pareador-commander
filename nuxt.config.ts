@@ -70,7 +70,14 @@ export default defineNuxtConfig({
   },
 
   runtimeConfig: {
-    public: { version: pkg.version },
+    public: {
+      version: pkg.version,
+      // Histórico online (opcional). No build: NUXT_PUBLIC_SUPABASE_URL e
+      // NUXT_PUBLIC_SUPABASE_KEY (chave pública "anon"/"publishable"; a
+      // segurança fica nas regras RLS do banco). Veja docs/SUPABASE.md.
+      supabaseUrl: '',
+      supabaseKey: '',
+    },
   },
 
   app: {
