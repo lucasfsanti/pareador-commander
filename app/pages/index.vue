@@ -25,7 +25,7 @@
     </div>
 
     <div class="list">
-      <NuxtLink v-for="t in tournaments" :key="t.id" :to="`/torneio/${t.id}`" class="cg-block cg-block--md card">
+      <NuxtLink v-for="t in pager.pageItems" :key="t.id" :to="`/torneio/${t.id}`" class="cg-block cg-block--md card">
         <div class="card__head">
           <span class="cg-chip" :class="t.status === 'finished' ? 'cg-chip--dark' : 'cg-chip--y'">{{ STATUS_LABEL[t.status] }}</span>
           <span class="cg-muted cg-num">{{ formatDate(t.settings.date) }}</span>
@@ -41,6 +41,8 @@
         </div>
       </NuxtLink>
     </div>
+
+    <ListPager v-model:page="pager.page" :total="pager.total" :page-size="pager.pageSize" standalone />
 
     <p class="cg-on-casa-muted note">
       <template v-if="cloud.enabled.value && cloud.isOrganizer.value">
@@ -61,6 +63,7 @@
 <script setup lang="ts">
 const { tournaments, importBackup } = useTournaments()
 const cloud = useCloudSync()
+const pager = reactive(usePaged(tournaments, 12))
 
 // Com o histórico online, quem não organiza (e não tem torneios neste navegador) vai direto para os eventos.
 watchEffect(() => {

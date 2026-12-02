@@ -25,12 +25,15 @@
     <section class="cg-block">
       <div class="cg-block__head"><h2 class="cg-h2">Torneios</h2></div>
       <p v-if="!entries.length" class="cg-block__body cg-muted">Nenhum torneio ainda.</p>
-      <div v-for="e in entries" :key="`${e.tournament_id}:${e.id}`" class="erow">
+      <div v-for="e in entryPager.pageItems" :key="`${e.tournament_id}:${e.id}`" class="erow">
         <NuxtLink :to="`/eventos/${e.tournament_id}`" class="erow__t">
           <span class="cg-muted cg-num">{{ e.tournaments.date ? formatDate(e.tournaments.date) : '' }}</span>
           <b>{{ e.tournaments.name }}</b>
         </NuxtLink>
-        <PlayerName class="erow__cmd" :name="commanderLabel(e.commander ?? undefined) || 'sem comandante'" :commander="e.commander ?? undefined" :sub="false" size="sm" />
+        <NuxtLink v-if="e.commander && !e.privateList" :to="commanderPath(e.commander)" class="erow__cmd cmd-link">
+          <PlayerName :name="commanderLabel(e.commander)" :commander="e.commander" :sub="false" size="sm" />
+        </NuxtLink>
+        <PlayerName v-else class="erow__cmd" :name="commanderLabel(e.commander ?? undefined) || 'sem comandante'" :commander="e.commander ?? undefined" :sub="false" size="sm" />
         <div class="erow__res">
           <span class="cg-tag" :class="e.champion ? 'cg-tag--dark' : 'cg-tag--line'">{{ finish(e) }}</span>
           <span v-if="!e.registrationOnly" class="cg-muted cg-num">{{ e.points }} pts · {{ e.wins }}-{{ e.draws }}-{{ e.losses }}</span>
@@ -40,14 +43,18 @@
           <UButton v-else-if="e.decklist" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" @click="() => { viewing = e }" />
         </div>
       </div>
+      <ListPager v-model:page="entryPager.page" :total="entryPager.total" :page-size="entryPager.pageSize" />
     </section>
 
     <section v-if="commanders.length > 1" class="cg-block">
       <div class="cg-block__head"><h2 class="cg-h2">Comandantes</h2></div>
-      <div v-for="c in commanders" :key="c.commander" class="crow">
-        <PlayerName :name="commanderLabel(c.commander)" :commander="c.commander" :sub="false" size="sm" class="crow__name" />
+      <div v-for="c in commanderPager.pageItems" :key="c.commander" class="crow">
+        <NuxtLink :to="commanderPath(c.commander)" class="crow__name cmd-link">
+          <PlayerName :name="commanderLabel(c.commander)" :commander="c.commander" :sub="false" size="sm" />
+        </NuxtLink>
         <span class="cg-muted cg-num crow__n">{{ c.count }} {{ c.count === 1 ? 'torneio' : 'torneios' }}<template v-if="c.titles"> · {{ c.titles }} {{ c.titles === 1 ? 'título' : 'títulos' }}</template></span>
       </div>
+      <ListPager v-model:page="commanderPager.page" :total="commanderPager.total" :page-size="commanderPager.pageSize" />
     </section>
 
     <UModal :open="!!viewing" :title="viewing ? `${viewing.tournaments.name} — ${commanderLabel(viewing.commander ?? undefined) || 'lista'}` : ''" @update:open="v => { if (!v) viewing = null }">
@@ -74,6 +81,7 @@
 </template>
 
 <script setup lang="ts">
+import { commanderPath } from '~/domain/commanderStats'
 import { commanderLabel } from '~/domain/commanders'
 
 interface PlayerStats {
@@ -188,6 +196,9 @@ const commanders = computed(() => {
   return [...map.values()].sort((a, b) => b.count - a.count || b.titles - a.titles)
 })
 
+const entryPager = reactive(usePaged(entries, 15))
+const commanderPager = reactive(usePaged(commanders, 10))
+
 function finish(e: EntryRow): string {
   if (e.registrationOnly) return e.tournaments.status === 'registration' ? 'Inscrito' : 'Inscrição pendente'
   if (e.champion) return 'Campeão'
@@ -222,5 +233,8 @@ async function copyDecklist() {
 .crow { display: flex; flex-wrap: wrap; align-items: stretch; border-bottom: 2px solid var(--lilas); }
 .crow:last-child { border-bottom: 0; }
 .crow__name { flex: 1 1 280px; }
+.cmd-link { display: flex; }
+.cmd-link > :deep(.pn) { flex: 1; }
+.cmd-link:hover :deep(.pn) { text-decoration: underline; }
 .crow__n { display: flex; align-items: center; padding: 8px 24px; }
 </style>

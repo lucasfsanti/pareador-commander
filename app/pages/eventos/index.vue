@@ -42,7 +42,7 @@
         <section v-for="group in groups" :key="group.title" class="group">
           <h2 class="cg-h2 cg-on-casa">{{ group.title }}</h2>
           <div class="list">
-            <NuxtLink v-for="t in group.items" :key="t.id" :to="`/eventos/${t.id}`" class="cg-block cg-block--md card">
+            <NuxtLink v-for="t in group.pager.pageItems" :key="t.id" :to="`/eventos/${t.id}`" class="cg-block cg-block--md card">
               <div class="card__head">
                 <span class="cg-chip" :class="t.status === 'finished' ? 'cg-chip--dark' : 'cg-chip--y'">
                   <i v-if="t.status === 'swiss' || t.status === 'top'" class="cg-live" />{{ t.status === 'registration' ? 'Inscrições abertas' : STATUS_LABEL[t.status] }}
@@ -68,6 +68,7 @@
               </div>
             </NuxtLink>
           </div>
+          <ListPager v-model:page="group.pager.page" :total="group.pager.total" :page-size="group.pager.pageSize" standalone />
         </section>
       </template>
 
@@ -91,7 +92,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="p in filteredPlayers" :key="p.id">
+              <tr v-for="p in playerPager.pageItems" :key="p.id">
                 <td><NuxtLink :to="`/jogador/${p.id}`" class="link">{{ p.name }}</NuxtLink></td>
                 <td class="num">{{ p.tournaments }}</td>
                 <td class="num">{{ p.titles || '—' }}</td>
@@ -104,6 +105,7 @@
           </table>
           <p v-if="!filteredPlayers.length" class="cg-block__body cg-muted">Nenhum jogador encontrado.</p>
         </div>
+        <ListPager v-model:page="playerPager.page" :total="playerPager.total" :page-size="playerPager.pageSize" />
       </section>
 
       <!-- Comandantes -->
@@ -125,8 +127,12 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="c in filteredCommanders" :key="c.commander">
-                <td class="cmd"><PlayerName :name="commanderLabel(c.commander)" :commander="c.commander" :sub="false" size="sm" /></td>
+              <tr v-for="c in commanderPager.pageItems" :key="c.commander">
+                <td class="cmd">
+                  <NuxtLink :to="commanderPath(c.commander)" class="cmd__link">
+                    <PlayerName :name="commanderLabel(c.commander)" :commander="c.commander" :sub="false" size="sm" />
+                  </NuxtLink>
+                </td>
                 <td class="num">{{ c.entries }}</td>
                 <td class="num">{{ c.players }}</td>
                 <td class="num">{{ c.titles || '—' }}</td>
@@ -137,12 +143,14 @@
           </table>
           <p v-if="!filteredCommanders.length" class="cg-block__body cg-muted">Nenhum comandante encontrado.</p>
         </div>
+        <ListPager v-model:page="commanderPager.page" :total="commanderPager.total" :page-size="commanderPager.pageSize" />
       </section>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
+import { commanderPath } from '~/domain/commanderStats'
 import { commanderLabel } from '~/domain/commanders'
 import type { TournamentStatus } from '~/domain/types'
 
@@ -184,9 +192,18 @@ const tabs = [
   { label: 'Jogadores', icon: 'ic:round-people', value: 'players' },
   { label: 'Comandantes', icon: 'ic:round-style', value: 'commanders' },
 ]
-const tab = ref('tournaments')
+// A aba fica na URL (?aba=jogadores), para o "voltar" das páginas de jogador e comandante.
+const TAB_QUERY: Record<string, string> = { tournaments: 'torneios', players: 'jogadores', commanders: 'comandantes' }
+const route = useRoute()
+const router = useRouter()
+const tabFromQuery = () => Object.keys(TAB_QUERY).find(k => TAB_QUERY[k] === route.query.aba) ?? 'tournaments'
+const tab = ref(tabFromQuery())
 const search = ref('')
-watch(tab, () => { search.value = '' })
+watch(tab, (value) => {
+  search.value = ''
+  router.replace({ query: { ...route.query, aba: value === 'tournaments' ? undefined : TAB_QUERY[value] } })
+})
+watch(() => route.query.aba, () => { tab.value = tabFromQuery() })
 
 // Recarrega ao entrar/sair: organizadores também veem torneios em andamento.
 const { data, pending, error: fetchError, refresh } = useAsyncData(
@@ -235,15 +252,14 @@ async function removeTournament(t: TournamentRow) {
   }
 }
 
-const groups = computed(() => {
-  const list = data.value?.tournaments ?? []
-  return [
-    // Próximos primeiro (data mais próxima no topo).
-    { title: 'Inscrições abertas', items: list.filter(t => t.status === 'registration').reverse() },
-    { title: 'Acontecendo agora', items: list.filter(t => t.status === 'swiss' || t.status === 'top') },
-    { title: 'Encerrados', items: list.filter(t => t.status === 'finished') },
-  ].filter(g => g.items.length)
-})
+const allTournaments = computed(() => data.value?.tournaments ?? [])
+const groupPagers = [
+  // Próximos primeiro (data mais próxima no topo).
+  { title: 'Inscrições abertas', pager: reactive(usePaged(() => allTournaments.value.filter(t => t.status === 'registration').reverse(), 12)) },
+  { title: 'Acontecendo agora', pager: reactive(usePaged(() => allTournaments.value.filter(t => t.status === 'swiss' || t.status === 'top'), 12)) },
+  { title: 'Encerrados', pager: reactive(usePaged(() => allTournaments.value.filter(t => t.status === 'finished'), 12)) },
+]
+const groups = computed(() => groupPagers.filter(g => g.pager.total))
 
 const filteredPlayers = computed(() => {
   const q = normalize(search.value.trim())
@@ -253,6 +269,8 @@ const filteredCommanders = computed(() => {
   const q = normalize(search.value.trim())
   return (data.value?.commanders ?? []).filter(c => !q || normalize(c.commander).includes(q))
 })
+const playerPager = reactive(usePaged(filteredPlayers, 25))
+const commanderPager = reactive(usePaged(filteredCommanders, 25))
 
 const pct = (wins: number, matches: number) => (matches ? `${Math.round((wins / matches) * 100)}%` : '—')
 </script>
@@ -274,6 +292,9 @@ const pct = (wins: number, matches: number) => (matches ? `${Math.round((wins / 
 .cg-table th.num { text-align: right; }
 .cmd { padding: 0; min-width: 280px; }
 .cmd :deep(.pn) { min-height: 48px; }
+.cmd__link { display: flex; }
+.cmd__link > :deep(.pn) { flex: 1; }
+.cmd__link:hover :deep(.pn) { text-decoration: underline; }
 .link { font-weight: 600; text-decoration: underline; text-decoration-color: var(--lilas); text-underline-offset: 3px; }
 .link:hover { text-decoration-color: var(--magia); }
 </style>

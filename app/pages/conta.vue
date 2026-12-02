@@ -100,13 +100,14 @@
           <UButton to="/eventos" variant="outline" icon="ic:round-event" label="Ver eventos" />
         </div>
         <p v-if="!myEvents.length" class="cg-block__body cg-muted">Nenhuma inscrição em torneios abertos ou em andamento.</p>
-        <NuxtLink v-for="e in myEvents" :key="e.id" :to="`/eventos/${e.id}`" class="event">
+        <NuxtLink v-for="e in eventPager.pageItems" :key="e.id" :to="`/eventos/${e.id}`" class="event">
           <span class="cg-muted cg-num">{{ e.date ? formatDate(e.date) : '' }}</span>
           <b>{{ e.name }}</b>
           <span class="cg-chip" :class="e.status === 'registration' ? 'cg-chip--line' : 'cg-chip--y'">
             <i v-if="e.status !== 'registration'" class="cg-live" />{{ e.status === 'registration' ? 'Inscrito' : 'Acontecendo agora' }}
           </span>
         </NuxtLink>
+        <ListPager v-model:page="eventPager.page" :total="eventPager.total" :page-size="eventPager.pageSize" />
       </section>
 
       <section v-if="cloud.isOrganizer.value" class="cg-block box">
@@ -239,6 +240,7 @@ const { data: myEventsData } = useAsyncData(
   { server: false, watch: [() => cloud.profile.value?.id] },
 )
 const myEvents = computed(() => myEventsData.value ?? [])
+const eventPager = reactive(usePaged(myEvents, 10))
 </script>
 
 <style scoped>

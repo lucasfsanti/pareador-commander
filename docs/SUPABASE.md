@@ -59,6 +59,8 @@ continuar um torneio em outro computador, abra-o pela página do evento → **Ab
    4. [`supabase/migrations/20261204000000_permissoes.sql`](../supabase/migrations/20261204000000_permissoes.sql) —
       libera o acesso às tabelas para os papéis do site (sem ela, projetos que não expõem tabelas
       novas automaticamente mostram “permission denied for table …”)
+   5. [`supabase/migrations/20261205000000_retrospecto_comandante.sql`](../supabase/migrations/20261205000000_retrospecto_comandante.sql) —
+      retrospecto da página do comandante calculado no banco
 
    (Ou, com a [CLI do Supabase](https://supabase.com/docs/guides/cli): `supabase link` e `supabase db push`.)
 3. Autenticação, em **Authentication**:
