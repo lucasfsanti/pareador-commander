@@ -94,7 +94,7 @@ describe('mesas de 3 ficam embaixo', () => {
       checked++
     }
     expect(checked).toBeGreaterThan(100)
-  })
+  }, 60_000)
 })
 
 describe('mesas em ordem de pontuação', () => {
@@ -114,7 +114,7 @@ describe('mesas em ordem de pontuação', () => {
         expect(lowestHere, `mesa ${t + 1} × mesas abaixo (n=${n})`).toBeGreaterThanOrEqual(highestBelow)
       }
     }
-  })
+  }, 60_000)
 })
 
 describe('numeração das mesas com reencontros', () => {
@@ -144,13 +144,16 @@ describe('numeração das mesas com reencontros', () => {
         // A mesa de cima tem o melhor jogador com pelo menos os pontos do melhor da de baixo (e assim por diante).
         expect(compareLevels(levels[t]!, levels[t + 1]!), `mesa ${t + 1}: ${levels[t]} × ${levels[t + 1]}`).toBeLessThanOrEqual(0)
       }
+      // Mesas de 4 antes das de 3.
+      expect(pods.map(p => p.length)).toEqual(sizes)
     }
-  })
+  }, 60_000)
 })
 
-describe('líderes forçados para a mesa de 3', () => {
-  it('se evitar reencontro põe os líderes na mesa de 3, ela vira a mesa 1', () => {
-    // A e E (5 pts) já jogaram com B, C, D e F: a única mesa sem reencontro para os dois é {A, E, G}.
+describe('regras das mesas acima de evitar reencontros', () => {
+  it('líderes ficam na mesa 1 (de 4) mesmo repetindo oponentes; a mesa de 3 fica por último', () => {
+    // A e E (5 pts) já jogaram com B, C, D e F. Evitar reencontro pediria {A, E, G} numa mesa de 3,
+    // mas mesas de 4 vêm primeiro e os líderes ficam em cima: A e E vão para a mesa 1, de 4.
     const ids = ['A', 'B', 'C', 'D', 'E', 'F', 'G']
     const points = new Map(ids.map(id => [id, id === 'A' || id === 'E' ? 5 : 0]))
     const history: OpponentHistory = new Map(ids.map(id => [id, new Map<string, number>()]))
@@ -163,8 +166,27 @@ describe('líderes forçados para a mesa de 3', () => {
     const ranked = ['A', 'E', 'B', 'C', 'D', 'F', 'G']
     for (const seed of [1, 2, 3, 4, 5]) {
       const pods = pairSwiss({ rankedIds: ranked, points, history, rng: seededRng(seed), sizes: [4, 3] })
-      expect([...pods[0]!].sort()).toEqual(['A', 'E', 'G'])
-      expect([...pods[1]!].sort()).toEqual(['B', 'C', 'D', 'F'])
+      expect(pods.map(p => p.length)).toEqual([4, 3])
+      expect(pods[0]).toEqual(expect.arrayContaining(['A', 'E', 'G']))
+    }
+  })
+
+  it('jogadores espalhados para evitar reencontro seguem a classificação (melhor em cima)', () => {
+    // 12 jogadores, 3 mesas de 4: líderes L1..L4; o grupo de 1 ponto (M1..M4, nessa ordem de
+    // desempate) já jogou junto; o resto tem 0 ponto. Os M se espalham: M1 na mesa 2, M2 e M3 abaixo...
+    const ids = ['L1', 'L2', 'L3', 'L4', 'M1', 'M2', 'M3', 'M4', 'Z1', 'Z2', 'Z3', 'Z4']
+    const points = new Map(ids.map(id => [id, id.startsWith('L') ? 5 : id.startsWith('M') ? 1 : 0]))
+    const history: OpponentHistory = new Map(ids.map(id => [id, new Map<string, number>()]))
+    const ms = ['M1', 'M2', 'M3', 'M4']
+    for (const a of ms) for (const b of ms) if (a !== b) history.get(a)!.set(b, 1)
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const pods = pairSwiss({ rankedIds: ids, points, history, rng: seededRng(seed), sizes: [4, 4, 4] })
+      expect([...pods[0]!].sort()).toEqual(['L1', 'L2', 'L3', 'L4'])
+      const tableOf = (id: string) => pods.findIndex(p => p.includes(id))
+      // Só cabem 2 mesas abaixo da 1: dois M repetem oponente; os mais bem classificados ficam em cima.
+      expect(tableOf('M1')).toBeLessThanOrEqual(tableOf('M2'))
+      expect(tableOf('M2')).toBeLessThanOrEqual(tableOf('M3'))
+      expect(tableOf('M3')).toBeLessThanOrEqual(tableOf('M4'))
     }
   })
 

@@ -11,10 +11,18 @@
  * extras ("Vinicius Mello" = "Vinícius Mello ").
  */
 import { describe, expect, it } from 'vitest'
-import { normalizedSeat } from '../app/domain/pods'
+import { compareLevels, normalizedSeat } from '../app/domain/pods'
 import { formatPairing, pairNextRound, parseParticipants, type NextPairing, type Scenario } from './support/scenario'
 
 const SEMENTES = Array.from({ length: 200 }, (_, i) => i + 1)
+
+/** Os jogadores dados aparecem em mesas cada vez mais baixas conforme pioram na classificação. */
+function espalhadosEmOrdem(resultado: NextPairing, nomes: string[]): boolean {
+  const posicao = new Map(resultado.classificacao.map((s, i) => [s.player.name, i]))
+  const mesaDe = (nome: string) => resultado.mesas.findIndex(m => m.includes(nome))
+  const ordem = [...nomes].sort((a, b) => posicao.get(a)! - posicao.get(b)!)
+  return ordem.every((nome, i) => i === 0 || mesaDe(nome) >= mesaDe(ordem[i - 1]!))
+}
 
 /** Regras que todo pareamento suíço do app precisa cumprir. */
 function verificarRegrasGerais(cenario: Scenario, resultado: NextPairing) {
@@ -32,12 +40,20 @@ function verificarRegrasGerais(cenario: Scenario, resultado: NextPairing) {
     }
   }
 
-  // Mesas em ordem de pontuação: a média de pontos não sobe de uma mesa para a seguinte.
+  // Mesas de 4 antes das de 3, e cada mesa com jogadores pelo menos tão bons
+  // quanto os da seguinte (comparando do melhor para o pior de cada mesa).
   const pontos = new Map(classificacao.map(s => [s.player.name, s.points]))
-  const media = (mesa: string[]) => mesa.reduce((t, n) => t + pontos.get(n)!, 0) / mesa.length
-  const tamanho = mesas[0]!.length
-  const mesasCheias = mesas.filter(m => m.length === tamanho)
-  for (let i = 1; i < mesasCheias.length; i++) expect(media(mesasCheias[i]!)).toBeLessThanOrEqual(media(mesasCheias[i - 1]!))
+  const tamanhos = mesas.map(m => m.length)
+  expect(tamanhos).toEqual([...tamanhos].sort((a, b) => b - a))
+  const nivel = (mesa: string[]) => mesa.map(n => pontos.get(n)!).sort((a, b) => b - a)
+  for (let i = 1; i < mesas.length; i++) expect(compareLevels(nivel(mesas[i - 1]!), nivel(mesas[i]!))).toBeLessThanOrEqual(0)
+  // Líderes (maior pontuação) nas primeiras mesas: depois da primeira mesa com
+  // alguém que não é líder, não aparece mais nenhum líder.
+  const lider = Math.max(...pontos.values())
+  const primeiraMista = mesas.findIndex(m => m.some(n => pontos.get(n) !== lider))
+  if (primeiraMista >= 0) {
+    for (const mesa of mesas.slice(primeiraMista + 1)) expect(mesa.some(n => pontos.get(n) === lider)).toBe(false)
+  }
 
   // Assento equilibrado (com base na última rodada): quem sentou mais para o fim joga antes.
   const ultima = cenario.rodadas[cenario.rodadas.length - 1]!.mesas
@@ -115,11 +131,11 @@ describe('cenário 1: 17 jogadores, rodada 1 com um empate de 4 e quatro vitóri
     // A semente sorteia os desempates exatos e a ordem de assento entre empatados.
     // Se o algoritmo mudar, esta saída pode mudar; as regras do teste abaixo não.
     expect(formatPairing(pairNextRound({ ...cenario, semente: 1 }))).toBe([
-      'Mesa 1: 1º Rei do Crime (5) | 2º Neeff (5) | 3º Vinícius Mello (5) | 4º Murilo (5)',
-      'Mesa 2: 1º Bruning (0) | 2º lucasfsanti (1) | 3º Kevin (0) | 4º Kalel (0)',
-      'Mesa 3: 1º LIP (0) | 2º LukeVil21 (0) | 3º Viana (1)',
-      'Mesa 4: 1º amdrekioshark (1) | 2º Ragnar Metaleiro (0) | 3º countergamehouse (0)',
-      'Mesa 5: 1º Cezinha (0) | 2º Ruivo (0) | 3º Nathan Cezar (1)',
+      'Mesa 1: 1º Neeff (5) | 2º Rei do Crime (5) | 3º Vinícius Mello (5) | 4º Murilo (5)',
+      'Mesa 2: 1º Cezinha (0) | 2º lucasfsanti (1) | 3º Kevin (0) | 4º Kalel (0)',
+      'Mesa 3: 1º LukeVil21 (0) | 2º Viana (1) | 3º countergamehouse (0)',
+      'Mesa 4: 1º LIP (0) | 2º amdrekioshark (1) | 3º Bruning (0)',
+      'Mesa 5: 1º Ruivo (0) | 2º Ragnar Metaleiro (0) | 3º Nathan Cezar (1)',
     ].join('\n'))
   })
 
@@ -133,8 +149,10 @@ describe('cenário 1: 17 jogadores, rodada 1 com um empate de 4 e quatro vitóri
     expect(mesas.map(m => m.length)).toEqual([4, 4, 3, 3, 3])
     // Mesa 1 = os quatro vencedores (5 pontos).
     expect([...mesas[0]!].sort()).toEqual([...vencedores].sort())
-    // Quem empatou (1 ponto) fica um em cada mesa restante, com jogadores de 0 ponto.
+    // Quem empatou (1 ponto) fica um em cada mesa restante, com jogadores de 0 ponto,
+    // na ordem dos desempates: o mais bem classificado na mesa 2, o pior na última.
     for (const mesa of mesas.slice(1)) expect(mesa.filter(n => empataram.includes(n))).toHaveLength(1)
+    expect(espalhadosEmOrdem(resultado, empataram)).toBe(true)
   })
 })
 
@@ -195,6 +213,8 @@ describe('cenário 2: 16 jogadores, rodada 1 com três vitórias e um empate de 
       expect(mesa.filter(n => empataram.includes(n))).toHaveLength(1)
       expect(mesa.filter(n => !empataram.includes(n) && !vencedores.includes(n))).toHaveLength(3)
     }
+    // Espalhados na ordem dos desempates (o melhor dos três na mesa 2).
+    expect(espalhadosEmOrdem(resultado, empataram.filter(n => !mesas[0]!.includes(n)))).toBe(true)
   })
 })
 
@@ -242,6 +262,6 @@ describe('validação do cenário', () => {
 const SAIDA_CENARIO_2 = [
   'Mesa 1: 1º countergamehouse (5) | 2º Bruning (5) | 3º Vinícius Mello (5) | 4º lucasfsanti (1)',
   'Mesa 2: 1º Salsichão (1) | 2º Nathan Cezar (0) | 3º Rei do Crime (0) | 4º LIP (0)',
-  'Mesa 3: 1º Viana (0) | 2º Ragnar Metaleiro (0) | 3º Tuka Mu (1) | 4º Kalel (0)',
-  'Mesa 4: 1º Cezinha (0) | 2º LukeVil21 (1) | 3º GDamian (0) | 4º MarDog06 (0)',
+  'Mesa 3: 1º Ragnar Metaleiro (0) | 2º Viana (0) | 3º Tuka Mu (1) | 4º Kalel (0)',
+  'Mesa 4: 1º Cezinha (0) | 2º LukeVil21 (1) | 3º MarDog06 (0) | 4º GDamian (0)',
 ].join('\n')

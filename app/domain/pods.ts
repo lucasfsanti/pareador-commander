@@ -35,60 +35,140 @@ export function timesPaired(history: OpponentHistory, a: string, b: string): num
   return history.get(a)?.get(b) ?? 0
 }
 
-const REPEAT_WEIGHT = 1000
 /**
- * Peso de cada ponto que um jogador fica fora da faixa de pontos da mesa que
- * lhe cabe pela classificação. Bem acima da diferença de pontos dentro da mesa
- * (para as mesas de 3 ficarem embaixo) e bem abaixo de um reencontro.
+ * Pesos do custo do pareamento, em ordem de prioridade (cada um domina com
+ * folga todos os seguintes):
+ * 1. ORDEM: líderes (maior pontuação) fora dos primeiros lugares, ou uma mesa
+ *    com jogadores piores que os da mesa de baixo (na prática, proibido);
+ * 2. REENCONTRO: cada par de jogadores que já dividiu mesa;
+ * 3. CLASSIFICAÇÃO: (posições na classificação fora da faixa da mesa)², para
+ *    que, ao espalhar jogadores, os melhores por desempate fiquem mais acima.
  */
-const LEVEL_WEIGHT = 10
+const ORDER_WEIGHT = 1e12
+const REPEAT_WEIGHT = 1e7
+const RANK_WEIGHT = 100
 
 export interface SwissPairingInput {
-  /** Jogadores a parear, já ordenados pela classificação atual (melhor primeiro). */
+  /** Jogadores a parear, já ordenados pela classificação atual (melhor primeiro, com desempates). */
   rankedIds: string[]
   points: Map<string, number>
   history: OpponentHistory
   rng?: Rng
-  /** Tamanhos das mesas (padrão: `podSizes`). */
+  /** Tamanhos das mesas, de cima para baixo (padrão: `podSizes`, mesas de 4 antes das de 3). */
   sizes?: number[]
   /** Penalizar reencontros (padrão: sim). */
   avoidRematches?: boolean
 }
 
-/** Custo de uma mesa na posição `slot` (0 = mesa de cima). */
-type CostFn = (pod: number[], slot: number) => number
+/**
+ * Qual mesa é a de cima: compara os pontos dos jogadores do maior para o menor
+ * (o melhor de cada mesa, depois o segundo melhor...). Negativo ou zero = `a`
+ * pode ficar acima de `b`; positivo = `a` tem jogadores piores (quanto pior,
+ * maior o número).
+ */
+export function compareLevels(a: number[], b: number[]): number {
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    if (a[i] !== b[i]) return b[i]! - a[i]!
+  }
+  return 0
+}
 
-function totalCost(costs: number[]): number {
-  return costs.reduce((a, b) => a + b, 0)
+interface Objective {
+  /** Custo de uma mesa na posição `slot` (0 = mesa 1). */
+  pod: (pod: number[], slot: number) => number
+  /** Pontos da mesa do maior para o menor (o "nível" da mesa). */
+  level: (pod: number[]) => number[]
+  /** Penalidade se a mesa de cima (nível `upper`) tiver jogadores piores que a de baixo. */
+  order: (upper: number[], lower: number[]) => number
+  /** Pontos de cada jogador (índice = posição na classificação). */
+  pts: Float64Array
+}
+
+/** Estado da busca: mesas, custo de cada uma, nível de cada uma e penalidade entre vizinhas. */
+interface State {
+  pods: number[][]
+  costs: number[]
+  levels: number[][]
+  /** `adj[s]` = penalidade de ordem entre a mesa `s` e a `s + 1`. */
+  adj: number[]
+}
+
+function makeState(pods: number[][], objective: Objective): State {
+  const costs = pods.map((pod, slot) => objective.pod(pod, slot))
+  const levels = pods.map(objective.level)
+  const adj = levels.slice(0, -1).map((level, s) => objective.order(level, levels[s + 1]!))
+  return { pods, costs, levels, adj }
+}
+
+function cloneState(st: State): State {
+  return { pods: st.pods.map(p => [...p]), costs: [...st.costs], levels: st.levels.map(l => [...l]), adj: [...st.adj] }
+}
+
+function totalCost(st: State): number {
+  let total = 0
+  for (const c of st.costs) total += c
+  for (const a of st.adj) total += a
+  return total
+}
+
+/**
+ * Tenta trocar o jogador `x` da mesa `i` com o `y` da mesa `j`; mantém a troca
+ * se o custo total diminuir (ou sempre, com `force`). Retorna se trocou.
+ */
+function trySwap(st: State, objective: Objective, i: number, j: number, x: number, y: number, force = false): boolean {
+  const podA = st.pods[i]!
+  const podB = st.pods[j]!
+  const a = podA[x]!
+  const b = podB[y]!
+  podA[x] = b
+  podB[y] = a
+  const newA = objective.pod(podA, i)
+  const newB = objective.pod(podB, j)
+  let delta = newA + newB - st.costs[i]! - st.costs[j]!
+  // Trocar dois jogadores com a mesma pontuação não muda o nível das mesas.
+  const samePoints = objective.pts[a] === objective.pts[b]
+  let levelA: number[] | undefined
+  let levelB: number[] | undefined
+  const touched: number[] = []
+  const newAdj: number[] = []
+  if (!samePoints) {
+    levelA = objective.level(podA)
+    levelB = objective.level(podB)
+    const levelAt = (s: number) => (s === i ? levelA! : s === j ? levelB! : st.levels[s]!)
+    for (const s of [i - 1, i, j - 1, j]) {
+      if (s < 0 || s + 1 >= st.pods.length || touched.includes(s)) continue
+      touched.push(s)
+      const value = objective.order(levelAt(s), levelAt(s + 1))
+      newAdj.push(value)
+      delta += value - st.adj[s]!
+    }
+  }
+  if (force || delta < 0) {
+    st.costs[i] = newA
+    st.costs[j] = newB
+    if (levelA && levelB) {
+      st.levels[i] = levelA
+      st.levels[j] = levelB
+      touched.forEach((s, k) => { st.adj[s] = newAdj[k]! })
+    }
+    return true
+  }
+  podA[x] = a
+  podB[y] = b
+  return false
 }
 
 /** Troca pares de jogadores entre mesas enquanto o custo total diminuir. */
-function localSearch(pods: number[][], costs: number[], cost: CostFn, rng: Rng) {
+function localSearch(st: State, objective: Objective, rng: Rng) {
   for (let pass = 0; pass < 50; pass++) {
     let improved = false
     // Percorre as mesas em ordem aleatória para não viciar o resultado.
-    for (const i of shuffle(pods.map((_, k) => k), rng)) {
-      for (let j = 0; j < pods.length; j++) {
+    for (const i of shuffle(st.pods.map((_, k) => k), rng)) {
+      for (let j = 0; j < st.pods.length; j++) {
         if (i === j) continue
-        const podA = pods[i]!
-        const podB = pods[j]!
-        for (let x = 0; x < podA.length; x++) {
-          for (let y = 0; y < podB.length; y++) {
-            const a = podA[x]!
-            const b = podB[y]!
-            podA[x] = b
-            podB[y] = a
-            const newA = cost(podA, i)
-            const newB = cost(podB, j)
-            if (newA + newB < costs[i]! + costs[j]!) {
-              costs[i] = newA
-              costs[j] = newB
-              improved = true
-            }
-            else {
-              podA[x] = a
-              podB[y] = b
-            }
+        for (let x = 0; x < st.pods[i]!.length; x++) {
+          for (let y = 0; y < st.pods[j]!.length; y++) {
+            if (trySwap(st, objective, i, j, x, y)) improved = true
           }
         }
       }
@@ -98,135 +178,97 @@ function localSearch(pods: number[][], costs: number[], cost: CostFn, rng: Rng) 
 }
 
 /**
- * Pareamento suíço em mesas: agrupa jogadores com pontuação próxima e
- * minimiza reencontros. Custo de cada mesa = reencontros × 1000
- * + (pontos fora da faixa da mesa) × 10 + diferença de pontos dentro da mesa.
+ * Pareamento suíço em mesas. As mesas são posições fixas de cima para baixo
+ * (as de 4 antes das de 3). Ponto de partida: preencher as mesas pela
+ * classificação. Depois, trocas de jogadores entre mesas reduzem o custo, com
+ * prioridades (ver os pesos acima):
+ * 1. os líderes (maior pontuação) ocupam os primeiros lugares — mesmo que
+ *    isso repita oponentes — e a mesa de cima nunca tem jogadores piores que a
+ *    de baixo (comparando do melhor para o pior jogador de cada mesa);
+ * 2. evitar reencontros — entre jogadores do mesmo nível, espalha quem já se
+ *    enfrentou;
+ * 3. seguir a classificação (com desempates): quem precisa sair da sua mesa
+ *    "natural" se move o mínimo, e os melhores ficam mais acima.
  *
- * As mesas são posições fixas de cima para baixo, na ordem de `sizes` (as de 4
- * antes das de 3). A faixa de uma mesa vai dos pontos do último ao do primeiro
- * jogador que ela receberia preenchendo pela classificação. Sem esse termo, a
- * soma das diferenças favorece juntar os líderes nas mesas menores (menos
- * pares): ex. dois vencedores numa mesa de 3 com um jogador sem pontos custa
- * menos que os dois numa mesa de 4. Com ele, as mesas de 3 ficam com os
- * últimos colocados (mesas de baixo), salvo para evitar reencontro.
- *
- * 1. Monta as mesas de cima para baixo (gulosa), puxando para baixo quem
- *    já enfrentou os jogadores da mesa.
- * 2. Refina com busca local por trocas de 2 jogadores entre mesas.
- * 3. Como algumas correções exigem mover 3 ou mais jogadores de uma vez
- *    (toda troca simples criaria um reencontro), a busca é iterada: a
- *    melhor solução é perturbada com trocas aleatórias e otimizada de
- *    novo, até várias tentativas seguidas sem melhora. Só troca a
- *    solução por uma estritamente melhor, então nunca piora a etapa 1 e,
- *    entre opções equivalentes, mantém a ordem da classificação.
+ * Como algumas correções exigem mover 3 ou mais jogadores de uma vez, a busca
+ * é iterada: a melhor solução é perturbada com trocas aleatórias e otimizada
+ * de novo, até várias tentativas seguidas sem melhora (só aceita melhora estrita).
  */
 export function pairSwiss({ rankedIds, points, history, rng = Math.random, sizes = podSizes(rankedIds.length), avoidRematches = true }: SwissPairingInput): string[][] {
   const n = rankedIds.length
   const weight = avoidRematches ? REPEAT_WEIGHT : 0
-  // Índices numéricos + matriz de reencontros: o custo é avaliado milhões de vezes.
+  // Índices numéricos (= posição na classificação) + matriz de reencontros: o custo é avaliado milhões de vezes.
   const pts = Float64Array.from(rankedIds, id => points.get(id) ?? 0)
   const repeats = new Uint16Array(n * n)
   for (let a = 0; a < n; a++) {
     for (let b = 0; b < n; b++) repeats[a * n + b] = a === b ? 0 : timesPaired(history, rankedIds[a]!, rankedIds[b]!)
   }
-  // Faixa de pontos de cada mesa preenchida pela classificação (pts vem do maior para o menor).
-  const levels: { max: number; min: number }[] = []
-  for (let slot = 0, start = 0; slot < sizes.length; start += sizes[slot]!, slot++) {
-    levels.push({ max: pts[start] ?? 0, min: pts[Math.min(start + sizes[slot]!, n) - 1] ?? 0 })
-  }
-  const cost: CostFn = (pod, slot) => {
-    const level = levels[slot]!
-    let c = 0
-    for (let i = 0; i < pod.length; i++) {
-      const a = pod[i]!
-      c += LEVEL_WEIGHT * Math.max(0, pts[a]! - level.max, level.min - pts[a]!)
-      for (let j = i + 1; j < pod.length; j++) {
-        const b = pod[j]!
-        c += weight * repeats[a * n + b]! + Math.abs(pts[a]! - pts[b]!)
-      }
-    }
-    return c
-  }
+  // Faixa "natural" de cada mesa na classificação.
+  const starts: number[] = []
+  for (let s = 0, acc = 0; s < sizes.length; acc += sizes[s]!, s++) starts.push(acc)
+  // Líderes = maior pontuação; quantos cabem em cada mesa preenchendo de cima para baixo.
+  const top = n ? pts[0]! : 0
+  let leaderCount = 0
+  while (leaderCount < n && pts[leaderCount] === top) leaderCount++
+  const leadersAt = sizes.map((size, s) => Math.max(0, Math.min(size, leaderCount - starts[s]!)))
 
-  // Construção gulosa de cima para baixo, como no suíço feito à mão: cada
-  // mesa começa pelo melhor colocado ainda livre e é completada com quem
-  // aumenta menos o custo (sem reencontro, pontos mais próximos; empate →
-  // melhor colocado). Índices já estão em ordem de classificação.
-  let pods: number[][] = []
-  const free = Array.from({ length: n }, (_, i) => i)
-  for (const size of sizes) {
-    const pod = [free.shift()!]
-    while (pod.length < size) {
-      let bestIndex = 0
-      let bestIncrement = Infinity
-      for (let k = 0; k < free.length; k++) {
-        const candidate = free[k]!
-        let increment = 0
-        for (const member of pod) increment += weight * repeats[member * n + candidate]! + Math.abs(pts[member]! - pts[candidate]!)
-        if (increment < bestIncrement) {
-          bestIncrement = increment
-          bestIndex = k
+  const objective: Objective = {
+    pts,
+    level: pod => pod.map(i => pts[i]!).sort((a, b) => b - a),
+    pod: (pod, slot) => {
+      const first = starts[slot]!
+      const last = first + sizes[slot]! - 1
+      let leaders = 0
+      let c = 0
+      for (let i = 0; i < pod.length; i++) {
+        const a = pod[i]!
+        if (pts[a] === top) leaders++
+        const off = a < first ? first - a : a > last ? a - last : 0
+        c += RANK_WEIGHT * off * off
+        for (let j = i + 1; j < pod.length; j++) {
+          const b = pod[j]!
+          c += weight * repeats[a * n + b]!
         }
       }
-      pod.push(free.splice(bestIndex, 1)[0]!)
-    }
-    pods.push(pod)
+      return c + ORDER_WEIGHT * Math.abs(leaders - leadersAt[slot]!)
+    },
+    order: (upper, lower) => {
+      const worse = compareLevels(upper, lower)
+      return worse > 0 ? ORDER_WEIGHT * worse : 0
+    },
   }
-  let costs = pods.map((pod, slot) => cost(pod, slot))
-  localSearch(pods, costs, cost, rng)
 
-  if (pods.length > 1) {
-    let best = pods.map(p => [...p])
-    let bestCosts = [...costs]
-    let bestTotal = totalCost(bestCosts)
+  // Ponto de partida: mesas preenchidas pela classificação (já cumpre a ordem das mesas).
+  let st = makeState(sizes.map((size, s) => Array.from({ length: size }, (_, k) => starts[s]! + k)), objective)
+  localSearch(st, objective, rng)
+
+  if (st.pods.length > 1) {
+    let best = cloneState(st)
+    let bestTotal = totalCost(best)
     const maxStale = 60
+    // Custo zero = mesas pela classificação, sem reencontro: não há o que melhorar.
     for (let it = 0, stale = 0; it < 400 && stale < maxStale && bestTotal > 0; it++) {
-      pods = best.map(p => [...p])
-      costs = [...bestCosts]
+      st = cloneState(best)
       const kicks = 2 + Math.floor(rng() * 2)
       for (let k = 0; k < kicks; k++) {
-        const i = Math.floor(rng() * pods.length)
-        const j = (i + 1 + Math.floor(rng() * (pods.length - 1))) % pods.length
-        const x = Math.floor(rng() * pods[i]!.length)
-        const y = Math.floor(rng() * pods[j]!.length)
-        ;[pods[i]![x], pods[j]![y]] = [pods[j]![y]!, pods[i]![x]!]
-        costs[i] = cost(pods[i]!, i)
-        costs[j] = cost(pods[j]!, j)
+        const i = Math.floor(rng() * st.pods.length)
+        const j = (i + 1 + Math.floor(rng() * (st.pods.length - 1))) % st.pods.length
+        trySwap(st, objective, i, j, Math.floor(rng() * st.pods[i]!.length), Math.floor(rng() * st.pods[j]!.length), true)
       }
-      localSearch(pods, costs, cost, rng)
-      const total = totalCost(costs)
-      // Só aceita melhora estrita: entre soluções de mesmo custo vale a
-      // montada pela classificação (quem sobe de mesa é o melhor colocado).
+      localSearch(st, objective, rng)
+      const total = totalCost(st)
       if (total < bestTotal) {
-        best = pods
-        bestCosts = costs
+        best = st
         bestTotal = total
         stale = 0
       }
       else stale++
     }
-    pods = best
+    st = best
   }
 
-  // Numeração pela pontuação (mesa 1 = mesa de cima): normalmente já é a ordem
-  // das posições; muda só quando evitar um reencontro põe alguém fora da faixa.
-  return pods
-    .map((pod, index) => ({ pod: pod.map(i => rankedIds[i]!), index, pts: pod.map(i => pts[i]!).sort((a, b) => b - a) }))
-    .sort((a, b) => compareLevels(a.pts, b.pts) || (b.pod.length - a.pod.length) || (a.index - b.index))
-    .map(p => p.pod)
-}
-
-/**
- * Qual mesa fica em cima: compara os pontos dos jogadores do maior para o menor
- * (o melhor de cada mesa, depois o segundo melhor...). Negativo = `a` em cima.
- * Uma mesa de 4 e uma de 3 com os mesmos jogadores de cima empatam; aí vale
- * a mesa de 4 (desempate de quem chama).
- */
-export function compareLevels(a: number[], b: number[]): number {
-  for (let i = 0; i < Math.min(a.length, b.length); i++) {
-    if (a[i] !== b[i]) return b[i]! - a[i]!
-  }
-  return 0
+  // Mesa 1 = posição 0: as posições já seguem a ordem das mesas (e as de 4 vêm antes das de 3).
+  return st.pods.map(pod => pod.map(i => rankedIds[i]!))
 }
 
 /**
