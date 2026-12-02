@@ -56,6 +56,9 @@ continuar um torneio em outro computador, abra-o pela página do evento → **Ab
    1. [`supabase/migrations/20261201000000_historico.sql`](../supabase/migrations/20261201000000_historico.sql)
    2. [`supabase/migrations/20261202000000_inscricoes_online.sql`](../supabase/migrations/20261202000000_inscricoes_online.sql)
    3. [`supabase/migrations/20261203000000_minhas_listas.sql`](../supabase/migrations/20261203000000_minhas_listas.sql)
+   4. [`supabase/migrations/20261204000000_permissoes.sql`](../supabase/migrations/20261204000000_permissoes.sql) —
+      libera o acesso às tabelas para os papéis do site (sem ela, projetos que não expõem tabelas
+      novas automaticamente mostram “permission denied for table …”)
 
    (Ou, com a [CLI do Supabase](https://supabase.com/docs/guides/cli): `supabase link` e `supabase db push`.)
 3. Autenticação, em **Authentication**:
