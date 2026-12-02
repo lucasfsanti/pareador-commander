@@ -17,6 +17,10 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
 - **Página de inscrição** (`/torneio/:id/inscricao`): nome, e-mail e **lista do deck no formato
   MTG Arena**, com validação na hora (comandante(s), 100 cartas, singleton, básicos e exceções
   como Relentless Rats/Seven Dwarves). Edição, busca, visualização e download das listas.
+- **Comandante só do Scryfall**: sem lista, o comandante é escolhido num seletor que busca no
+  Scryfall enquanto se digita (até 2, para partner/Background). Na hora de salvar, os comandantes —
+  escolhidos ou lidos da lista — são conferidos no Scryfall (`!"nome" is:commander`) e gravados com o
+  nome oficial e em ordem fixa, para as estatísticas contarem cada comandante uma vez só.
 - **Exportar para o EventLink:** gera o CSV de convidados aceito pelo EventLink na criação
   do evento (e-mail da Wizards Account ou nome na 1ª coluna). Veja [docs/EVENTLINK.md](docs/EVENTLINK.md).
 - **Importar jogadores** por lista/CSV ou (experimental) a partir de um evento do EventLink.
