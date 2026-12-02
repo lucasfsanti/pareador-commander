@@ -110,8 +110,10 @@ histórico pessoal, onde ele vê as próprias listas mesmo antes de o torneio te
 
 - **Excluir torneios** (torneios de teste ou criados por engano), só organizadores:
   - **Excluir do site**: na aba Regras do torneio, na página pública do evento ou na lixeira de cada
-    cartão em **Eventos**. Apaga do banco o torneio, a página pública, as inscrições online, as mesas
-    e os resultados — e a cópia neste navegador. Jogadores sem conta que só tinham esse torneio saem
+    cartão em **Eventos**. Apaga do banco o torneio, a página pública, as inscrições online, **todas as
+    listas enviadas para ele** (na inscrição, no torneio e na cópia do organizador), as mesas e os
+    resultados — e a cópia neste navegador. Cópias locais em outros computadores de organizadores
+    não são apagadas (use “Excluir deste navegador” neles). Jogadores sem conta que só tinham esse torneio saem
     do cadastro; contas de jogador continuam. Precisa de internet.
   - **Excluir deste navegador** (aba Regras): apaga só a cópia local; a do site continua lá.
 - Torneios criados antes de configurar o Supabase são enviados assim que um organizador entrar

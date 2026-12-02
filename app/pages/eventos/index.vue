@@ -220,7 +220,7 @@ const deletingId = ref<string>()
 
 /** Organizador: apaga o torneio do site (e deste navegador, se estiver aqui). Útil para torneios de teste. */
 async function removeTournament(t: TournamentRow) {
-  if (!confirm(`Excluir “${t.name}” do site?\n\nSomem o histórico, a página pública, as inscrições online e os resultados deste torneio (e a cópia neste navegador, se houver). Esta ação não pode ser desfeita.`)) return
+  if (!confirm(`Excluir “${t.name}” do site?\n\nSomem o histórico, a página pública, as inscrições e as listas dos jogadores, as mesas e os resultados deste torneio (e a cópia neste navegador, se houver). Esta ação não pode ser desfeita.`)) return
   deletingId.value = t.id
   try {
     await cloud.deleteFromCloud(t.id)

@@ -383,7 +383,7 @@ const deleting = ref(false)
 /** Apaga o torneio do site (histórico, página pública, inscrições online) e deste navegador. */
 async function deleteEverywhere() {
   const name = t.value!.settings.name
-  if (!confirm(`Excluir “${name}” do site e deste navegador?\n\nSomem o histórico, a página pública, as inscrições online e os resultados deste torneio. Esta ação não pode ser desfeita.`)) return
+  if (!confirm(`Excluir “${name}” do site e deste navegador?\n\nSomem o histórico, a página pública, as inscrições e as listas dos jogadores, as mesas e os resultados deste torneio. Esta ação não pode ser desfeita.`)) return
   deleting.value = true
   try {
     await cloud.deleteFromCloud(t.value!.id)

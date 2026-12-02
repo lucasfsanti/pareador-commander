@@ -422,7 +422,7 @@ async function openHere() {
 }
 
 async function deleteHere() {
-  if (!confirm(`Excluir “${t.value!.settings.name}” do site e deste navegador?\n\nSomem o histórico, a página pública, as inscrições online e os resultados deste torneio. Esta ação não pode ser desfeita.`)) return
+  if (!confirm(`Excluir “${t.value!.settings.name}” do site e deste navegador?\n\nSomem o histórico, a página pública, as inscrições e as listas dos jogadores, as mesas e os resultados deste torneio. Esta ação não pode ser desfeita.`)) return
   busy.value = true
   try {
     await cloud.deleteFromCloud(id.value)
