@@ -26,7 +26,7 @@
       <p class="cg-muted">Crie um novo para inscrever jogadores com suas listas, parear as mesas e rodar o timer do Time Walk.</p>
     </div>
     <div v-else-if="!shown.length" class="cg-block cg-block__body empty">
-      <p class="cg-h3">Nenhum torneio do tipo “{{ tag }}”</p>
+      <p class="cg-h3">Nenhum torneio com a tag “{{ tag }}”</p>
       <UButton class="self-start" label="Ver todos" @click="() => { tag = undefined }" />
     </div>
 
@@ -73,7 +73,9 @@ import { collectTags, hasTag } from '~/domain/tags'
 const { tournaments, importBackup } = useTournaments()
 const cloud = useCloudSync()
 const { tag } = useTagFilter()
-const availableTags = computed(() => collectTags(tournaments.value.map(t => t.settings.tags)))
+const catalog = useTagCatalog()
+/** Toda tag já usada, mesmo sem torneio (excluído) — o filtro mostra a lista vazia. */
+const availableTags = computed(() => collectTags([catalog.tags.value, ...tournaments.value.map(t => t.settings.tags)]))
 const shown = computed(() => tournaments.value.filter(t => hasTag(t.settings.tags, tag.value)))
 const pager = reactive(usePaged(shown, 12))
 

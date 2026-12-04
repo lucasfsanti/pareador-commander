@@ -1,18 +1,13 @@
 /**
- * Tags do torneio ("tipo de torneio"): separam estatísticas e filtram
+ * Tags do torneio: separam estatísticas e filtram
  * torneios, resultados e mesas (ex.: só cEDH, só Bracket 3).
  *
- * São livres, com sugestões. Comparações não diferenciam maiúsculas e
- * acentos, e uma tag digitada igual a uma sugestão vira a sugestão
- * ("cedh" → "cEDH"), para "cEDH" e "cedh" não virarem dois tipos.
+ * São livres; as já existentes (as padrão e as já usadas) vêm do catálogo
+ * no banco (`tournament_tags`), não do app. Comparações não diferenciam
+ * maiúsculas e acentos, para "cEDH" e "cedh" não virarem duas tags.
  * Ficam em `settings.tags` e vão junto no documento público do torneio
- * (`tournaments.data`), onde o banco as lê para as estatísticas por tipo.
+ * (`tournaments.data`), onde o banco as lê para as estatísticas por tag.
  */
-
-export const TAG_SUGGESTIONS = [
-  'cEDH', 'Casual', 'Evento', 'Tribal', '500',
-  'Bracket 1', 'Bracket 2', 'Bracket 3', 'Bracket 4', 'Bracket 5',
-] as const
 
 export const MAX_TAGS = 8
 export const MAX_TAG_LENGTH = 30
@@ -22,10 +17,16 @@ export function tagKey(tag: string): string {
   return tag.normalize('NFD').replace(/\p{Diacritic}/gu, '').trim().replace(/\s+/g, ' ').toLowerCase()
 }
 
-/** Tag limpa (sem espaços sobrando, no máximo 30 letras); a grafia da sugestão quando é uma delas. */
+/** Tag limpa: sem espaços sobrando, no máximo 30 letras. */
 export function normalizeTag(tag: string): string {
-  const clean = tag.trim().replace(/\s+/g, ' ').slice(0, MAX_TAG_LENGTH).trim()
-  return TAG_SUGGESTIONS.find(s => tagKey(s) === tagKey(clean)) ?? clean
+  return tag.trim().replace(/\s+/g, ' ').slice(0, MAX_TAG_LENGTH).trim()
+}
+
+/** Ordem das tags: a da chave, letra a letra — a mesma do catálogo no banco (collation "C"). */
+export function compareTags(a: string, b: string): number {
+  const ka = tagKey(a)
+  const kb = tagKey(b)
+  return ka < kb ? -1 : ka > kb ? 1 : 0
 }
 
 /** Tags limpas, sem repetidas e sem vazias, até 8. */
@@ -47,17 +48,51 @@ export function hasTag(tags: readonly string[] | null | undefined, tag: string |
   return (tags ?? []).some(t => tagKey(t) === key)
 }
 
-/** Tags usadas num conjunto de torneios, sem repetidas: as sugestões na ordem delas, depois as outras em ordem alfabética. */
+/** Tags de várias listas, sem repetidas, na ordem do catálogo. */
 export function collectTags(lists: Iterable<readonly string[] | null | undefined>): string[] {
   const byKey = new Map<string, string>()
   for (const list of lists) {
-    for (const tag of normalizeTags(list ?? [])) {
-      if (!byKey.has(tagKey(tag))) byKey.set(tagKey(tag), tag)
+    // Sem o limite de 8 de `normalizeTags`: esse é por torneio, não para o catálogo.
+    for (const raw of list ?? []) {
+      const tag = typeof raw === 'string' ? normalizeTag(raw) : ''
+      if (tag && !byKey.has(tagKey(tag))) byKey.set(tagKey(tag), tag)
     }
   }
-  const order = (t: string) => {
-    const i = TAG_SUGGESTIONS.findIndex(s => tagKey(s) === tagKey(t))
-    return i < 0 ? TAG_SUGGESTIONS.length : i
+  return [...byKey.values()].sort(compareTags)
+}
+
+/** Itens por página do seletor de tags. */
+export const TAG_PAGE_SIZE = 25
+
+export interface TagPickerSource {
+  /** Tags guardadas no navegador (todas, já disponíveis). */
+  local: readonly string[]
+  /** Tags do banco já carregadas, em ordem de chave, só as que batem com a busca. */
+  cloud: readonly string[]
+  /** Chave da última tag do banco carregada (nenhuma ainda: `undefined`). */
+  cloudCursor?: string
+  /** O banco não tem mais tags (ou não há banco). */
+  cloudDone: boolean
+  search: string
+  /** Quantos itens mostrar (páginas carregadas × 25). */
+  limit: number
+}
+
+/**
+ * Lista do seletor de tags: as do navegador e as do banco que batem com a
+ * busca, em ordem de chave. Uma tag do navegador só entra depois que o banco
+ * carregou até a posição dela: a lista só cresce no fim, sem itens surgindo
+ * no meio enquanto se rola.
+ */
+export function pickTags(src: TagPickerSource): { items: string[]; hasMore: boolean; needsCloud: boolean } {
+  const q = tagKey(src.search)
+  // Grafia do banco primeiro: "cEDH" do catálogo vale mais que um "cedh" do navegador.
+  const all = collectTags([src.cloud, src.local])
+    .filter(t => !q || tagKey(t).includes(q))
+    .filter(t => src.cloudDone || (src.cloudCursor !== undefined && tagKey(t) <= src.cloudCursor))
+  return {
+    items: all.slice(0, src.limit),
+    hasMore: all.length > src.limit || !src.cloudDone,
+    needsCloud: !src.cloudDone && all.length < src.limit,
   }
-  return [...byKey.values()].sort((a, b) => order(a) - order(b) || a.localeCompare(b, 'pt-BR'))
 }

@@ -42,7 +42,7 @@
           <p class="cg-muted">Os torneios aparecem aqui quando o organizador abre as inscrições.</p>
         </div>
         <div v-else-if="!groups.length" class="cg-block cg-block__body empty">
-          <p class="cg-h3">Nenhum torneio do tipo “{{ tag }}”</p>
+          <p class="cg-h3">Nenhum torneio com a tag “{{ tag }}”</p>
           <UButton label="Ver todos" @click="() => { tag = undefined }" />
         </div>
         <section v-for="group in groups" :key="group.title" class="group">
@@ -168,7 +168,7 @@ interface TournamentRow {
   date: string | null
   status: TournamentStatus
   player_count: number
-  /** Tipo do torneio (`settings.tags` do documento público). */
+  /** Tags do torneio (`settings.tags` do documento público). */
   tags: string[] | null
   tournament_entries: { name: string; commander: string | null }[]
 }
@@ -241,12 +241,14 @@ const { data, pending, error: fetchError, refresh } = useAsyncData(
 )
 const error = computed(() => fetchError.value?.message ?? taggedError.value?.message)
 
-// ---------- tipo de torneio ----------
+// ---------- tags ----------
 const { tag, withTag } = useTagFilter()
-const availableTags = computed(() => collectTags((data.value?.tournaments ?? []).map(t => t.tags)))
-/** Com um tipo escolhido, as estatísticas vêm do banco só com os torneios daquele tipo. */
+const catalog = useTagCatalog()
+/** Toda tag já usada, mesmo que os torneios dela tenham sido excluídos. */
+const availableTags = computed(() => collectTags([catalog.tags.value, ...(data.value?.tournaments ?? []).map(t => t.tags)]))
+/** Com uma tag escolhida, as estatísticas vêm do banco só com os torneios dela. */
 const { data: tagged, pending: taggedPending, error: taggedError } = useAsyncData(
-  () => `eventos-tipo-${tab.value === 'tournaments' ? '' : tag.value ?? ''}`,
+  () => `eventos-tag-${tab.value === 'tournaments' ? '' : tag.value ?? ''}`,
   async () => {
     // Na aba Torneios o filtro é só na lista (já carregada): nada a buscar.
     if (!sb || !tag.value || tab.value === 'tournaments') return null

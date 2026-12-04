@@ -5,7 +5,7 @@
 </template>
 
 <script setup lang="ts">
-/** Tags (tipo) do torneio. `ghost`: chips do cabeçalho, sobre o roxo; sem ele, etiquetas pequenas para os cartões. */
+/** Tags do torneio. `ghost`: chips do cabeçalho, sobre o roxo; sem ele, etiquetas pequenas para os cartões. */
 defineProps<{ tags?: string[] | null; ghost?: boolean }>()
 </script>
 

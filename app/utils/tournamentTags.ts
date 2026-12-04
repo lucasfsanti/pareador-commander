@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 /**
- * Tipo (tags) de cada torneio do histórico, por id. As tags ficam no documento
+ * Tags de cada torneio do histórico, por id. As tags ficam no documento
  * público do torneio (`data.settings.tags`); a consulta traz só esse pedaço.
  */
 export async function fetchTournamentTags(sb: SupabaseClient): Promise<Map<string, string[]>> {

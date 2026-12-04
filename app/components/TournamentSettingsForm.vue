@@ -12,21 +12,28 @@
         </UFormField>
       </div>
       <UFormField
-        label="Tipo do torneio"
-        help="Separa as estatísticas de jogadores e comandantes e filtra o histórico. Escolha nas sugestões ou digite um tipo novo e tecle Enter."
+        label="Tags"
+        help="Separam as estatísticas de jogadores e comandantes e filtram o histórico. Escolha uma tag da lista ou digite uma nova e tecle Enter."
       >
         <UInputMenu
           v-model="tags"
           v-model:search-term="tagSearch"
-          :items="tagItems"
+          v-model:open="tagMenuOpen"
+          :items="picker.items.value"
           multiple
           create-item
+          ignore-filter
+          open-on-click
           icon="ic:round-sell"
-          placeholder="cEDH, Casual, Bracket 3…"
+          placeholder="Escolha ou crie tags…"
           class="w-full"
+          :ui="{ content: 'tag-picker' }"
           @create="addTag"
         >
-          <template #create-item-label="{ item }">Criar o tipo “{{ item }}”</template>
+          <template #create-item-label="{ item }">Criar a tag “{{ item }}”</template>
+          <template #content-bottom>
+            <p v-if="picker.loading.value" class="tag-picker__more">Carregando tags…</p>
+          </template>
         </UInputMenu>
       </UFormField>
     </section>
@@ -146,7 +153,7 @@
 
 <script setup lang="ts">
 import { suggestedSwissRounds } from '~/domain/pods'
-import { normalizeTag, normalizeTags, TAG_SUGGESTIONS, collectTags } from '~/domain/tags'
+import { normalizeTag, normalizeTags } from '~/domain/tags'
 import {
   defaultPairDownGap, INCOMPLETE_POD_OPTIONS, matchingPreset, PAIRING_METHOD_OPTIONS, SCORING_PRESETS, SCORING_TYPE_OPTIONS,
   SEATING_OPTIONS, TOP_CUT_OPTIONS,
@@ -158,14 +165,33 @@ const settings = defineModel<TournamentSettings>({ required: true })
 const suggested = computed(() => suggestedSwissRounds(props.playerCount ?? 0))
 const radioUi = { fieldset: 'grid gap-2 sm:grid-cols-2 w-full', item: 'w-full' }
 
-// Tipo do torneio: sugestões, mais os tipos já usados nos torneios deste navegador.
-const { tournaments } = useTournaments()
+// Tags do torneio: as do catálogo no banco (padrão e já usadas, mesmo de torneios
+// excluídos), 25 por vez: a primeira página ao abrir o formulário, as outras ao rolar.
 const tagSearch = ref('')
+const tagMenuOpen = ref(false)
+const picker = useTagPicker(tagSearch)
 const tags = computed({
   get: () => settings.value.tags ?? [],
   set: (value: string[]) => { settings.value.tags = normalizeTags(value) },
 })
-const tagItems = computed(() => collectTags([[...TAG_SUGGESTIONS], ...tournaments.value.map(t => t.settings.tags), tags.value]))
+
+/** Área de rolagem da lista (o menu é renderizado fora do formulário). */
+let viewport: HTMLElement | null = null
+/** Perto do fim da lista (ou sem rolagem ainda): pede a próxima página. */
+function loadMoreIfNeeded() {
+  if (viewport && viewport.scrollTop + viewport.clientHeight >= viewport.scrollHeight - 48) picker.more()
+}
+watch(tagMenuOpen, async (open) => {
+  viewport?.removeEventListener('scroll', loadMoreIfNeeded)
+  viewport = null
+  if (!open) return
+  await nextTick()
+  viewport = document.querySelector<HTMLElement>('.tag-picker [data-slot="viewport"]')
+  viewport?.addEventListener('scroll', loadMoreIfNeeded, { passive: true })
+})
+// Página nova que não chega a encher a lista: pede a seguinte.
+watch(() => picker.items.value.length, () => nextTick(loadMoreIfNeeded))
+onBeforeUnmount(() => viewport?.removeEventListener('scroll', loadMoreIfNeeded))
 function addTag(item: string) {
   const tag = normalizeTag(item)
   if (tag) tags.value = [...tags.value, tag]
@@ -203,6 +229,7 @@ function toggleTopCut(on: boolean) {
 </script>
 
 <style scoped>
+.tag-picker__more { padding: 6px 10px; color: var(--ui-text-muted); font-size: 12px; text-align: center; }
 .section-title {
   font: 400 22px/1.05 var(--f-display);
   letter-spacing: .04em;

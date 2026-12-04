@@ -9,7 +9,7 @@
         <h1 class="cg-h1">{{ commanderLabel(commander) }}</h1>
         <p class="cg-lede cg-hero__lede">
           <template v-if="splitCommanders(commander).length > 1">{{ commander }} · </template>
-          {{ stats.entries }} {{ stats.entries === 1 ? 'deck' : 'decks' }} de {{ stats.players }} {{ stats.players === 1 ? 'jogador' : 'jogadores' }}<template v-if="tag"> em torneios do tipo {{ tag }}</template>
+          {{ stats.entries }} {{ stats.entries === 1 ? 'deck' : 'decks' }} de {{ stats.players }} {{ stats.players === 1 ? 'jogador' : 'jogadores' }}<template v-if="tag"> em torneios com a tag {{ tag }}</template>
         </p>
       </div>
     </section>
@@ -33,7 +33,7 @@
         adversários ao mesmo tempo: a mesa conta uma vez para cada um, e a vitória pode ter sido de um terceiro. No espelho, cada
         assento conta: uma mesa com dois iguais entra duas vezes.
       </p>
-      <p v-if="!matchupPager.total" class="cg-block__body cg-muted">Nenhuma mesa com resultado ainda.</p>
+      <p v-if="!matchupPager.total" class="cg-block__body cg-muted">{{ tag ? `Nenhuma mesa com resultado em torneios com a tag “${tag}”.` : 'Nenhuma mesa com resultado ainda.' }}</p>
       <div v-else class="scroll">
         <table class="cg-table">
           <thead>
@@ -71,7 +71,7 @@
         <h2 class="cg-h2">Cartas mais jogadas</h2>
         <span v-if="lists.total" class="cg-muted cg-num">{{ lists.total }} {{ lists.total === 1 ? 'lista' : 'listas' }}</span>
       </div>
-      <p v-if="!lists.total" class="cg-block__body cg-muted">Nenhuma lista de torneio encerrado ainda.</p>
+      <p v-if="!lists.total" class="cg-block__body cg-muted">{{ tag ? `Nenhuma lista de torneio com a tag “${tag}”.` : 'Nenhuma lista de torneio encerrado ainda.' }}</p>
       <template v-else>
         <div class="basics">
           <h3 class="cg-h3">Terrenos básicos</h3>
@@ -118,7 +118,7 @@
     <div class="duo">
       <section class="cg-block">
         <div class="cg-block__head"><h2 class="cg-h2">Jogadores · {{ players.length }}</h2></div>
-        <p v-if="!players.length" class="cg-block__body cg-muted">Nenhum torneio encerrado ainda.</p>
+        <p v-if="!players.length" class="cg-block__body cg-muted">{{ tag ? `Nenhum torneio com a tag “${tag}”.` : 'Nenhum torneio encerrado ainda.' }}</p>
         <div v-else class="scroll">
           <table class="cg-table cg-table--compact">
             <thead>
@@ -245,13 +245,15 @@ const { data, pending, error: fetchError } = useAsyncData(
 )
 const error = computed(() => fetchError.value?.message)
 
-// ---------- tipo de torneio ----------
+// ---------- tags ----------
 const { tag, withTag } = useTagFilter()
 const tagsOf = (tournamentId: string) => data.value?.tags.get(tournamentId) ?? []
-const availableTags = computed(() => collectTags((data.value?.entries ?? []).map(e => tagsOf(e.tournament_id))))
-/** Com um tipo escolhido, o retrospecto vem do banco só com os torneios daquele tipo. */
+/** Para o filtro: toda tag já usada (com o comandante ou não, mesmo de torneios excluídos). */
+const catalog = useTagCatalog()
+const availableTags = computed(() => collectTags([catalog.tags.value, ...(data.value?.entries ?? []).map(e => tagsOf(e.tournament_id))]))
+/** Com uma tag escolhida, o retrospecto vem do banco só com os torneios dela. */
 const { data: taggedMatchups } = useAsyncData(
-  () => `comandante-${commander.value}-tipo-${tag.value ?? ''}`,
+  () => `comandante-${commander.value}-tag-${tag.value ?? ''}`,
   async () => {
     if (!sb || !tag.value) return null
     const { data: rows, error: e } = await sb.rpc('commander_matchups', { c: commander.value, tag: tag.value })
@@ -262,7 +264,7 @@ const { data: taggedMatchups } = useAsyncData(
 )
 const matchups = computed(() => (tag.value ? taggedMatchups.value : data.value?.matchups) ?? [])
 
-// Inscrições (e, por elas, os assentos) só dos torneios do tipo escolhido.
+// Inscrições (e, por elas, os assentos) só dos torneios com a tag escolhida.
 const entries = computed(() => (data.value?.entries ?? []).filter(e => hasTag(tagsOf(e.tournament_id), tag.value)).sort(compareByTournamentAndResult))
 
 // Estatísticas só com torneios encerrados (os em andamento aparecem nas listas, ainda sem a lista do deck).
