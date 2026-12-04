@@ -101,6 +101,17 @@ export default defineAppConfig({
     },
     alert: {
       slots: { root: 'rounded-2xl border-3 border-dark', title: 'font-bold' },
+      // O "subtle" padrão tem fundo translúcido (cor/10): sobre o roxo da página o texto some.
+      // Mesmo tom, mas opaco (misturado com branco), para ficar legível em qualquer fundo.
+      compoundVariants: [
+        { color: 'primary', variant: 'subtle', class: { root: 'bg-[color-mix(in_srgb,var(--ui-primary)_10%,white)]' } },
+        { color: 'secondary', variant: 'subtle', class: { root: 'bg-[color-mix(in_srgb,var(--ui-secondary)_10%,white)]' } },
+        { color: 'success', variant: 'subtle', class: { root: 'bg-[color-mix(in_srgb,var(--ui-success)_10%,white)]' } },
+        { color: 'info', variant: 'subtle', class: { root: 'bg-[color-mix(in_srgb,var(--ui-info)_10%,white)]' } },
+        { color: 'warning', variant: 'subtle', class: { root: 'bg-[color-mix(in_srgb,var(--ui-warning)_10%,white)]' } },
+        { color: 'error', variant: 'subtle', class: { root: 'bg-[color-mix(in_srgb,var(--ui-error)_10%,white)]' } },
+        { color: 'neutral', variant: 'subtle', class: { root: 'bg-nevoa' } },
+      ],
     },
     tabs: {
       slots: {

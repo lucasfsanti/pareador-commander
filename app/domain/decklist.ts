@@ -1,6 +1,6 @@
 /**
  * Leitura de listas no formato de exportação do MTG Arena (também gerado por
- * Moxfield, Archidekt etc. em "Export for MTGA"):
+ * Moxfield, Archidekt, LigaMagic etc. na exportação para MTG Arena):
  *
  *   Commander
  *   1 Kinnan, Bonder Prodigy (IKO) 192
