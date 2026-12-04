@@ -22,7 +22,9 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
   - **Tags:** livres, até 8 por torneio. As tags padrão (Bracket 1 a 5, Tribal, 500, cEDH, Liga Mensal,
     Playoffs) ficam no banco, não no app. Filtram a lista de torneios (inicial e `/eventos`) e separam as
     estatísticas de jogadores e comandantes, as páginas de jogador e de comandante (resultados, listas,
-    retrospecto) — o filtro fica no endereço (`?tag=cEDH`) e acompanha os links. Maiúsculas e acentos
+    retrospecto). O filtro é um botão **Tags** que abre um menu para escolher uma ou mais tags e se o
+    torneio precisa ter **qualquer uma** delas ou **todas**; fora do menu aparecem só as escolhidas. Ele
+    fica no endereço (`?tag=cEDH&tag=Liga%20Mensal&modo=todas`) e acompanha os links. Maiúsculas e acentos
     não contam ("cedh" e "cEDH" são a mesma tag). Uma tag já usada não some quando seus torneios são
     excluídos: continua no seletor e nos filtros (catálogo no navegador e, com o histórico online, no
     banco). O seletor carrega as tags sob demanda, 25 por vez: a primeira página ao abrir o formulário,

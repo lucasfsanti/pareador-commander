@@ -19,15 +19,15 @@
       </div>
     </section>
 
-    <TagFilter v-model="tag" :tags="availableTags" />
+    <TagFilter v-model:selected="tagFilter.selected.value" v-model:match-all="tagFilter.matchAll.value" :tags="availableTags" />
 
     <div v-if="!tournaments.length" class="cg-block cg-block__body empty">
       <p class="cg-h3">Nenhum torneio ainda</p>
       <p class="cg-muted">Crie um novo para inscrever jogadores com suas listas, parear as mesas e rodar o timer do Time Walk.</p>
     </div>
     <div v-else-if="!shown.length" class="cg-block cg-block__body empty">
-      <p class="cg-h3">Nenhum torneio com a tag “{{ tag }}”</p>
-      <UButton class="self-start" label="Ver todos" @click="() => { tag = undefined }" />
+      <p class="cg-h3">Nenhum torneio {{ tagFilter.phrase.value }}</p>
+      <UButton class="self-start" label="Ver todos" @click="tagFilter.clear" />
     </div>
 
     <div class="list">
@@ -68,15 +68,15 @@
 </template>
 
 <script setup lang="ts">
-import { collectTags, hasTag } from '~/domain/tags'
+import { collectTags } from '~/domain/tags'
 
 const { tournaments, importBackup } = useTournaments()
 const cloud = useCloudSync()
-const { tag } = useTagFilter()
+const tagFilter = useTagFilter()
 const catalog = useTagCatalog()
 /** Toda tag já usada, mesmo sem torneio (excluído) — o filtro mostra a lista vazia. */
 const availableTags = computed(() => collectTags([catalog.tags.value, ...tournaments.value.map(t => t.settings.tags)]))
-const shown = computed(() => tournaments.value.filter(t => hasTag(t.settings.tags, tag.value)))
+const shown = computed(() => tournaments.value.filter(t => tagFilter.matches(t.settings.tags)))
 const pager = reactive(usePaged(shown, 12))
 
 // Com o histórico online, quem não organiza (e não tem torneios neste navegador) vai direto para os eventos.

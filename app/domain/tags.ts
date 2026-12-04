@@ -41,13 +41,6 @@ export function normalizeTags(tags: readonly string[] | undefined): string[] {
   return out
 }
 
-/** O torneio tem a tag? Sem tag escolhida, todos têm. */
-export function hasTag(tags: readonly string[] | null | undefined, tag: string | undefined): boolean {
-  if (!tag) return true
-  const key = tagKey(tag)
-  return (tags ?? []).some(t => tagKey(t) === key)
-}
-
 /** Tags de várias listas, sem repetidas, na ordem do catálogo. */
 export function collectTags(lists: Iterable<readonly string[] | null | undefined>): string[] {
   const byKey = new Map<string, string>()
@@ -95,4 +88,30 @@ export function pickTags(src: TagPickerSource): { items: string[]; hasMore: bool
     hasMore: all.length > src.limit || !src.cloudDone,
     needsCloud: !src.cloudDone && all.length < src.limit,
   }
+}
+
+/** Filtro por tags: as escolhidas e se o torneio precisa ter todas (`all`) ou qualquer uma. */
+export interface TagFilterValue {
+  tags: readonly string[]
+  all: boolean
+}
+
+/** O torneio passa no filtro? Sem tags escolhidas, todos passam. */
+export function matchesTags(tournamentTags: readonly string[] | null | undefined, filter: TagFilterValue): boolean {
+  if (!filter.tags.length) return true
+  const have = new Set((tournamentTags ?? []).map(tagKey))
+  const wanted = filter.tags.map(tagKey)
+  return filter.all ? wanted.every(k => have.has(k)) : wanted.some(k => have.has(k))
+}
+
+/** As tags escolhidas em texto: "cEDH", "cEDH ou Bracket 3", "cEDH, 500 e Liga Mensal". */
+export function describeTags(filter: TagFilterValue, quote = false): string {
+  const names = filter.tags.map(t => (quote ? `“${t}”` : t))
+  if (names.length < 2) return names[0] ?? ''
+  return `${names.slice(0, -1).join(', ')} ${filter.all ? 'e' : 'ou'} ${names.at(-1)}`
+}
+
+/** "com a tag “cEDH”" / "com as tags “cEDH” ou “500”", para frases como "Nenhum torneio …". */
+export function withTagsPhrase(filter: TagFilterValue): string {
+  return `com ${filter.tags.length === 1 ? 'a tag' : 'as tags'} ${describeTags(filter, true)}`
 }

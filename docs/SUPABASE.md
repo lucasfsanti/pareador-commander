@@ -78,6 +78,8 @@ continuar um torneio em outro computador, abra-o pela página do evento → **Ab
    9. [`supabase/migrations/20261209000000_catalogo_de_tags.sql`](../supabase/migrations/20261209000000_catalogo_de_tags.sql) —
       catálogo das tags já usadas (`tournament_tags`), que não perde uma tag quando os torneios dela
       são excluídos: segue nas sugestões e nos filtros
+   10. [`supabase/migrations/20261210000000_filtro_por_varias_tags.sql`](../supabase/migrations/20261210000000_filtro_por_varias_tags.sql) —
+       estatísticas e retrospecto filtrados por várias tags (qualquer uma ou todas)
 
    (Ou, com a [CLI do Supabase](https://supabase.com/docs/guides/cli): `supabase link` e `supabase db push`.)
 3. Autenticação, em **Authentication**:

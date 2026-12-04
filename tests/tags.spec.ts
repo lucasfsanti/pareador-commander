@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { normalizeSettings } from '../app/domain/settings'
-import { collectTags, hasTag, normalizeTag, normalizeTags, pickTags, TAG_PAGE_SIZE, tagKey } from '../app/domain/tags'
+import { collectTags, describeTags, matchesTags, normalizeTag, normalizeTags, pickTags, TAG_PAGE_SIZE, tagKey, withTagsPhrase } from '../app/domain/tags'
 
 describe('tags do torneio', () => {
   it('limpa espaços e corta em 30 letras, mantendo a grafia', () => {
@@ -16,11 +16,25 @@ describe('tags do torneio', () => {
     expect(normalizeTags(undefined)).toEqual([])
   })
 
-  it('filtra sem diferenciar maiúsculas; sem tag escolhida, tudo passa', () => {
-    expect(hasTag(['cEDH', 'Evento'], 'cedh')).toBe(true)
-    expect(hasTag(['Casual'], 'cEDH')).toBe(false)
-    expect(hasTag(undefined, 'cEDH')).toBe(false)
-    expect(hasTag(undefined, undefined)).toBe(true)
+  it('filtro com qualquer uma ou todas as tags, sem diferenciar maiúsculas', () => {
+    const any = (...tags: string[]) => ({ tags, all: false })
+    const all = (...tags: string[]) => ({ tags, all: true })
+    expect(matchesTags(['cEDH', 'Liga Mensal'], any('cedh'))).toBe(true)
+    expect(matchesTags(['cEDH', 'Liga Mensal'], any('Bracket 3', 'liga mensal'))).toBe(true)
+    expect(matchesTags(['cEDH'], any('Bracket 3', '500'))).toBe(false)
+    expect(matchesTags(['cEDH', 'Liga Mensal'], all('CEDH', 'Liga Mensal'))).toBe(true)
+    expect(matchesTags(['cEDH'], all('cEDH', 'Liga Mensal'))).toBe(false)
+    expect(matchesTags(undefined, any('cEDH'))).toBe(false)
+    expect(matchesTags(undefined, all())).toBe(true)
+    expect(matchesTags(['x'], any())).toBe(true)
+  })
+
+  it('descreve o filtro', () => {
+    expect(describeTags({ tags: ['cEDH'], all: false })).toBe('cEDH')
+    expect(describeTags({ tags: ['cEDH', 'Bracket 3'], all: false })).toBe('cEDH ou Bracket 3')
+    expect(describeTags({ tags: ['cEDH', '500', 'Liga Mensal'], all: true })).toBe('cEDH, 500 e Liga Mensal')
+    expect(withTagsPhrase({ tags: ['cEDH'], all: false })).toBe('com a tag “cEDH”')
+    expect(withTagsPhrase({ tags: ['cEDH', '500'], all: true })).toBe('com as tags “cEDH” e “500”')
   })
 
   it('junta as tags na ordem do catálogo (chave), valendo a primeira grafia', () => {
