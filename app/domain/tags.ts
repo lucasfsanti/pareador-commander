@@ -1,12 +1,12 @@
 /**
- * Tags do torneio ("tipo de torneio"): separam estatísticas e filtram
+ * Tags do torneio: separam estatísticas e filtram
  * torneios, resultados e mesas (ex.: só cEDH, só Bracket 3).
  *
  * São livres, com sugestões. Comparações não diferenciam maiúsculas e
  * acentos, e uma tag digitada igual a uma sugestão vira a sugestão
- * ("cedh" → "cEDH"), para "cEDH" e "cedh" não virarem dois tipos.
+ * ("cedh" → "cEDH"), para "cEDH" e "cedh" não virarem duas tags.
  * Ficam em `settings.tags` e vão junto no documento público do torneio
- * (`tournaments.data`), onde o banco as lê para as estatísticas por tipo.
+ * (`tournaments.data`), onde o banco as lê para as estatísticas por tag.
  */
 
 export const TAG_SUGGESTIONS = [
@@ -64,17 +64,17 @@ export function collectTags(lists: Iterable<readonly string[] | null | undefined
   return [...byKey.values()].sort((a, b) => order(a) - order(b) || a.localeCompare(b, 'pt-BR'))
 }
 
-/** Itens por página do seletor de tipos. */
+/** Itens por página do seletor de tags. */
 export const TAG_PAGE_SIZE = 25
 
 export interface TagPickerSource {
-  /** Tipos guardados no navegador (todos, já disponíveis). */
+  /** Tags guardadas no navegador (todas, já disponíveis). */
   local: readonly string[]
-  /** Tipos do banco já carregados, em ordem de chave, só os que batem com a busca. */
+  /** Tags do banco já carregadas, em ordem de chave, só as que batem com a busca. */
   cloud: readonly string[]
-  /** Chave do último tipo do banco carregado (nenhum ainda: `undefined`). */
+  /** Chave da última tag do banco carregada (nenhuma ainda: `undefined`). */
   cloudCursor?: string
-  /** O banco não tem mais tipos (ou não há banco). */
+  /** O banco não tem mais tags (ou não há banco). */
   cloudDone: boolean
   search: string
   /** Quantos itens mostrar (páginas carregadas × 25). */
@@ -82,9 +82,9 @@ export interface TagPickerSource {
 }
 
 /**
- * Lista do seletor de tipos: as sugestões que batem com a busca, depois os
- * demais tipos (navegador + banco) em ordem de chave. Um tipo do navegador só
- * entra depois que o banco carregou até a posição dele: a lista só cresce no
+ * Lista do seletor de tags: as sugestões que batem com a busca, depois as
+ * demais tags (navegador + banco) em ordem de chave. Uma tag do navegador só
+ * entra depois que o banco carregou até a posição dela: a lista só cresce no
  * fim, sem itens surgindo no meio enquanto se rola.
  */
 export function pickTags(src: TagPickerSource): { items: string[]; hasMore: boolean; needsCloud: boolean } {

@@ -12,8 +12,8 @@
         </UFormField>
       </div>
       <UFormField
-        label="Tipo do torneio"
-        help="Separa as estatísticas de jogadores e comandantes e filtra o histórico. Escolha nas sugestões ou digite um tipo novo e tecle Enter."
+        label="Tags"
+        help="Separam as estatísticas de jogadores e comandantes e filtram o histórico. Escolha nas sugestões ou digite uma tag nova e tecle Enter."
       >
         <UInputMenu
           v-model="tags"
@@ -30,9 +30,9 @@
           :ui="{ content: 'tag-picker' }"
           @create="addTag"
         >
-          <template #create-item-label="{ item }">Criar o tipo “{{ item }}”</template>
+          <template #create-item-label="{ item }">Criar a tag “{{ item }}”</template>
           <template #content-bottom>
-            <p v-if="picker.loading.value" class="tag-picker__more">Carregando tipos…</p>
+            <p v-if="picker.loading.value" class="tag-picker__more">Carregando tags…</p>
           </template>
         </UInputMenu>
       </UFormField>
@@ -165,7 +165,7 @@ const settings = defineModel<TournamentSettings>({ required: true })
 const suggested = computed(() => suggestedSwissRounds(props.playerCount ?? 0))
 const radioUi = { fieldset: 'grid gap-2 sm:grid-cols-2 w-full', item: 'w-full' }
 
-// Tipo do torneio: sugestões, mais todo tipo já usado (mesmo de torneios excluídos),
+// Tags do torneio: sugestões, mais toda tag já usada (mesmo de torneios excluídos),
 // 25 por vez: rolar até o fim da lista carrega mais.
 const tagSearch = ref('')
 const tagMenuOpen = ref(false)

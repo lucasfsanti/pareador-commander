@@ -1,6 +1,6 @@
 <template>
-  <nav v-if="options.length" class="tagf" aria-label="Filtrar por tipo de torneio">
-    <span class="tagf__label"><UIcon name="ic:round-filter-list" />Tipo</span>
+  <nav v-if="options.length" class="tagf" aria-label="Filtrar por tag">
+    <span class="tagf__label"><UIcon name="ic:round-filter-list" />Tag</span>
     <button type="button" class="cg-chip tagf__chip" :class="model ? 'cg-chip--ghost' : 'cg-chip--y'" :aria-pressed="!model" @click="model = undefined">
       Todos
     </button>
@@ -22,14 +22,14 @@
 import { tagKey } from '~/domain/tags'
 
 /**
- * Filtro por tipo de torneio (tags), para o fundo roxo das páginas. Some
- * quando não há tags. Um tipo por vez; clicar de novo volta para "Todos".
+ * Filtro por tag do torneio, para o fundo roxo das páginas. Some quando
+ * não há tags. Uma tag por vez; clicar de novo volta para "Todos".
  */
 const props = defineProps<{ tags: string[] }>()
 const model = defineModel<string | undefined>()
 
 const isOn = (t: string) => !!model.value && tagKey(model.value) === tagKey(t)
-/** Tipos disponíveis, mais o escolhido se ele não estiver entre eles (ex.: link antigo). */
+/** Tags disponíveis, mais a escolhida se ela não estiver entre elas (ex.: link antigo). */
 const options = computed(() => (model.value && !props.tags.some(isOn) ? [...props.tags, model.value] : props.tags))
 </script>
 

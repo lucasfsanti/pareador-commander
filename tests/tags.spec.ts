@@ -28,7 +28,7 @@ describe('tags do torneio', () => {
       .toEqual(['cEDH', 'Bracket 1', 'Bracket 3', 'Amistoso', 'Liga'])
   })
 
-  it('o catálogo não tem o limite de 8 tipos do torneio', () => {
+  it('o catálogo não tem o limite de 8 tags do torneio', () => {
     const all = collectTags([[...TAG_SUGGESTIONS], ['Pauper', 'Liga Vintage']])
     expect(all).toEqual([...TAG_SUGGESTIONS, 'Liga Vintage', 'Pauper'])
   })
@@ -39,7 +39,7 @@ describe('tags do torneio', () => {
   })
 })
 
-describe('seletor de tipos em páginas', () => {
+describe('seletor de tags em páginas', () => {
   const many = Array.from({ length: 60 }, (_, i) => `Liga ${String(i).padStart(2, '0')}`)
   const keys = (tags: string[]) => tags.map(tagKey)
 
@@ -54,7 +54,7 @@ describe('seletor de tipos em páginas', () => {
     expect(last.hasMore).toBe(false)
   })
 
-  it('tipo do navegador só entra quando o banco chegou na posição dele', () => {
+  it('tag do navegador só entra quando o banco chegou na posição dela', () => {
     const cloud = many.slice(0, 25)
     const src = { local: ['Amistoso', 'Zebra'], cloud, cloudCursor: tagKey(cloud[24]!), cloudDone: false, search: '', limit: 25 }
     const r = pickTags(src)
@@ -72,7 +72,7 @@ describe('seletor de tipos em páginas', () => {
     expect(r.needsCloud).toBe(true)
   })
 
-  it('a busca filtra sugestões e demais tipos, sem acento e sem caixa', () => {
+  it('a busca filtra sugestões e demais tags, sem acento e sem caixa', () => {
     const r = pickTags({ local: ['Liga de Verão', 'Pauper'], cloud: [], cloudDone: true, search: 'VERAO', limit: 25 })
     expect(r.items).toEqual(['Liga de Verão'])
     expect(pickTags({ local: [], cloud: [], cloudDone: true, search: 'bracket', limit: 25 }).items).toHaveLength(5)

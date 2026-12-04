@@ -103,7 +103,7 @@ export interface TournamentSettings {
   topCut: TopCutSize
   /** Piso aplicado ao aproveitamento de cada oponente no cálculo do OW%. */
   opponentWinFloor: number
-  /** Tipo do torneio (cEDH, Casual, Bracket 3…): separa estatísticas e filtra o histórico. Veja `domain/tags.ts`. */
+  /** Tags do torneio (cEDH, Casual, Bracket 3…): separa estatísticas e filtra o histórico. Veja `domain/tags.ts`. */
   tags?: string[]
 }
 

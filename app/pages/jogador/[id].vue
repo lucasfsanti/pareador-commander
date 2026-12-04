@@ -8,7 +8,7 @@
         </div>
         <h1 class="cg-h1">{{ data.stats.name }}</h1>
         <p class="cg-lede cg-hero__lede">
-          {{ stats.tournaments }} {{ stats.tournaments === 1 ? 'torneio encerrado' : 'torneios encerrados' }}<template v-if="tag"> do tipo {{ tag }}</template>
+          {{ stats.tournaments }} {{ stats.tournaments === 1 ? 'torneio encerrado' : 'torneios encerrados' }}<template v-if="tag"> com a tag {{ tag }}</template>
           <template v-if="stats.last_played"> · último em {{ formatDate(stats.last_played) }}</template>
           <template v-if="isMe"> · <NuxtLink to="/conta" class="underline">este é você</NuxtLink></template>
         </p>
@@ -26,7 +26,7 @@
 
     <section class="cg-block">
       <div class="cg-block__head"><h2 class="cg-h2">Torneios<template v-if="tag"> · {{ tag }}</template></h2></div>
-      <p v-if="!entries.length" class="cg-block__body cg-muted">{{ tag ? `Nenhum torneio do tipo “${tag}”.` : 'Nenhum torneio ainda.' }}</p>
+      <p v-if="!entries.length" class="cg-block__body cg-muted">{{ tag ? `Nenhum torneio com a tag “${tag}”.` : 'Nenhum torneio ainda.' }}</p>
       <div v-for="e in entryPager.pageItems" :key="`${e.tournament_id}:${e.id}`" class="erow">
         <NuxtLink :to="`/eventos/${e.tournament_id}`" class="erow__t">
           <span class="cg-muted cg-num">{{ e.tournaments.date ? formatDate(e.tournaments.date) : '' }}</span>
@@ -159,12 +159,12 @@ const { data, pending, error: fetchError } = useAsyncData(
 )
 const isMe = computed(() => cloud.profile.value?.id === id.value)
 
-// ---------- tipo de torneio ----------
+// ---------- tags ----------
 const { tag, withTag } = useTagFilter()
 const tagsOf = (tournamentId: string) => data.value?.tags.get(tournamentId) ?? []
-/** Com um tipo escolhido, os números do topo vêm do banco só com os torneios daquele tipo. */
+/** Com uma tag escolhida, os números do topo vêm do banco só com os torneios dela. */
 const { data: taggedStats } = useAsyncData(
-  () => `jogador-${id.value}-tipo-${tag.value ?? ''}`,
+  () => `jogador-${id.value}-tag-${tag.value ?? ''}`,
   async () => {
     if (!sb || !tag.value) return null
     const { data: row, error: e } = await sb.rpc('player_stats_for', { tag: tag.value }).eq('id', id.value).maybeSingle()
@@ -205,7 +205,7 @@ const entries = computed(() => {
   return rows.sort((a, b) => (b.tournaments.date ?? '').localeCompare(a.tournaments.date ?? ''))
 })
 
-/** Para o filtro: todo tipo já usado (do jogador ou não, mesmo de torneios excluídos). */
+/** Para o filtro: toda tag já usada (do jogador ou não, mesmo de torneios excluídos). */
 const catalog = useTagCatalog()
 const availableTags = computed(() => collectTags([
   catalog.tags.value,

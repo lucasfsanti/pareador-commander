@@ -1,13 +1,13 @@
--- Catálogo de tipos de torneio (tags).
+-- Catálogo de tags dos torneios.
 --
--- Um tipo, depois de usado num torneio, continua existindo mesmo que todos os
--- torneios dele sejam excluídos: segue como sugestão na criação de torneios e
+-- Uma tag, depois de usada num torneio, continua existindo mesmo que todos os
+-- torneios dela sejam excluídos: segue como sugestão na criação de torneios e
 -- como opção nos filtros. Por isso o catálogo é uma tabela própria, que só
 -- cresce: cada vez que um torneio é gravado (`save_tournament`), as tags de
 -- `data.settings.tags` entram nela; excluir o torneio não mexe no catálogo.
 --
--- A chave é `tag_key` (migração `tipos_de_torneio`): "cedh" e "cEDH" são o
--- mesmo tipo, e vale a grafia da primeira vez. A ordem da chave é a binária
+-- A chave é `tag_key` (migração `tipos_de_torneio`): "cedh" e "cEDH" são a
+-- mesma tag, e vale a grafia da primeira vez. A ordem da chave é a binária
 -- (collation "C"), a mesma do app, que pede o catálogo em páginas de 25 em
 -- ordem de chave (`key > última da página anterior`).
 
@@ -53,7 +53,7 @@ create trigger remember_tournament_tags
 -- Função de trigger: não precisa ser chamável pela API.
 revoke execute on function public.remember_tournament_tags() from public, anon, authenticated;
 
--- Os tipos dos torneios que já estão no banco.
+-- As tags dos torneios que já estão no banco.
 insert into public.tournament_tags (key, name)
 select public.tag_key(tag), min(tag)
 from (

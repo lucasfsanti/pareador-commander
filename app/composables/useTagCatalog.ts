@@ -3,15 +3,15 @@ import { collectTags, pickTags, TAG_PAGE_SIZE, TAG_SUGGESTIONS, tagKey } from '~
 import { useTournaments } from './useTournaments'
 
 /**
- * Catálogo de tipos de torneio (tags): todo tipo já usado num torneio, mesmo
- * que os torneios dele tenham sido excluídos. Alimenta as sugestões do
+ * Catálogo de tags: toda tag já usada num torneio, mesmo que os torneios
+ * dela tenham sido excluídos. Alimenta as sugestões do
  * formulário e as opções dos filtros.
  *
- * Junta duas fontes, e nenhuma delas esquece um tipo:
- * - a do navegador (`localStorage`): os tipos dos torneios deste computador,
- *   guardados assim que aparecem num torneio — vale sem internet e antes de
+ * Junta duas fontes, e nenhuma delas esquece uma tag:
+ * - a do navegador (`localStorage`): as tags dos torneios deste computador,
+ *   guardadas assim que aparecem num torneio — vale sem internet e antes de
  *   o torneio ser enviado;
- * - a do banco (`tournament_tags`): os tipos de todos os torneios enviados,
+ * - a do banco (`tournament_tags`): as tags de todos os torneios enviados,
  *   de qualquer computador (lida uma vez por visita; sem o banco configurado,
  *   ou antes da migração, fica só a do navegador).
  */
@@ -33,7 +33,7 @@ const localTags = ref<string[]>(load())
 const cloudTags = ref<string[]>([])
 let cloudRequested = false
 
-/** Acrescenta tipos ao catálogo do navegador (os que já estão ficam como estão). */
+/** Acrescenta tags ao catálogo do navegador (as que já estão ficam como estão). */
 function remember(tags: Iterable<readonly string[] | null | undefined>) {
   const next = collectTags([localTags.value, ...tags])
   if (next.length === localTags.value.length) return
@@ -43,7 +43,7 @@ function remember(tags: Iterable<readonly string[] | null | undefined>) {
 
 if (typeof window !== 'undefined') {
   const { tournaments } = useTournaments()
-  // Inclui os tipos dos torneios que já estavam salvos antes do catálogo existir.
+  // Inclui as tags dos torneios que já estavam salvos antes do catálogo existir.
   watch(() => tournaments.value.map(t => t.settings.tags), lists => remember(lists), { immediate: true })
 
   window.addEventListener('storage', (event) => {
@@ -60,9 +60,9 @@ export function useTagCatalog() {
     }, () => { cloudRequested = false })
   }
 
-  /** Tipos já usados (no navegador ou no banco), sem repetidos, as sugestões primeiro. */
+  /** Tags já usadas (no navegador ou no banco), sem repetidas, as sugestões primeiro. */
   const tags = computed(() => collectTags([localTags.value, cloudTags.value]))
-  /** Para o formulário: as sugestões e todos os tipos já usados. */
+  /** Para o formulário: as sugestões e todas as tags já usadas. */
   const suggestions = computed(() => collectTags([[...TAG_SUGGESTIONS], tags.value]))
 
   return { tags, suggestions }
@@ -72,9 +72,9 @@ export function useTagCatalog() {
 const likeEscape = (text: string) => text.replace(/[\\%_]/g, c => `\\${c}`)
 
 /**
- * Seletor de tipos com carregamento sob demanda: mostra 25 por vez e, ao
+ * Seletor de tags com carregamento sob demanda: mostra 25 por vez e, ao
  * rolar até o fim (`more()`), mais 25. Do banco, busca só o necessário, em
- * páginas de 25 em ordem de chave e já filtradas pela busca; os tipos do
+ * páginas de 25 em ordem de chave e já filtradas pela busca; as tags do
  * navegador entram na mesma ordem. Só começa a buscar quando `active` (o menu
  * aberto); mudar a busca recomeça do início.
  */
