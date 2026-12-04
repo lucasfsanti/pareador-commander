@@ -1,5 +1,5 @@
-import { computed, ref, watch } from 'vue'
-import { collectTags, TAG_SUGGESTIONS } from '~/domain/tags'
+import { computed, onScopeDispose, ref, watch, type Ref } from 'vue'
+import { collectTags, pickTags, TAG_PAGE_SIZE, TAG_SUGGESTIONS, tagKey } from '~/domain/tags'
 import { useTournaments } from './useTournaments'
 
 /**
@@ -66,4 +66,89 @@ export function useTagCatalog() {
   const suggestions = computed(() => collectTags([[...TAG_SUGGESTIONS], tags.value]))
 
   return { tags, suggestions }
+}
+
+/** Escapa `%`, `_` e `\\` para usar o texto dentro de um padrão `like`. */
+const likeEscape = (text: string) => text.replace(/[\\%_]/g, c => `\\${c}`)
+
+/**
+ * Seletor de tipos com carregamento sob demanda: mostra 25 por vez e, ao
+ * rolar até o fim (`more()`), mais 25. Do banco, busca só o necessário, em
+ * páginas de 25 em ordem de chave e já filtradas pela busca; os tipos do
+ * navegador entram na mesma ordem. Só começa a buscar quando `active` (o menu
+ * aberto); mudar a busca recomeça do início.
+ */
+export function useTagPicker(search: Ref<string>, active: Ref<boolean>) {
+  const sb = useSupabase()
+  const limit = ref(TAG_PAGE_SIZE)
+  const cloud = ref<string[]>([])
+  const cursor = ref<string>()
+  const done = ref(!sb)
+  const loading = ref(false)
+  let generation = 0
+
+  const view = computed(() => pickTags({
+    local: localTags.value,
+    cloud: cloud.value,
+    cloudCursor: cursor.value,
+    cloudDone: done.value,
+    search: search.value,
+    limit: limit.value,
+  }))
+
+  async function fetchPage() {
+    if (!sb || done.value || loading.value) return
+    const mine = generation
+    loading.value = true
+    let query = sb.from('tournament_tags').select('key, name').order('key').limit(TAG_PAGE_SIZE)
+    if (cursor.value !== undefined) query = query.gt('key', cursor.value)
+    const q = tagKey(search.value)
+    if (q) query = query.like('key', `%${likeEscape(q)}%`)
+    const { data, error } = await query
+    if (mine !== generation) return
+    loading.value = false
+    // Sem a tabela (migração não aplicada) ou sem conexão: fica só o que o navegador conhece.
+    if (error || !data) {
+      done.value = true
+      return
+    }
+    cloud.value = [...cloud.value, ...data.map(r => String(r.name))]
+    if (data.length) cursor.value = String(data[data.length - 1]!.key)
+    if (data.length < TAG_PAGE_SIZE) done.value = true
+  }
+
+  /** Esperando a digitação parar antes de ir ao banco. */
+  const typing = ref(false)
+
+  // Busca páginas do banco até ter o bastante para a página pedida.
+  watch([active, () => view.value.needsCloud, loading, typing], () => {
+    if (active.value && view.value.needsCloud && !loading.value && !typing.value) void fetchPage()
+  }, { immediate: true })
+
+  let timer: ReturnType<typeof setTimeout> | undefined
+  watch(search, () => {
+    generation++
+    limit.value = TAG_PAGE_SIZE
+    loading.value = false
+    cloud.value = []
+    cursor.value = undefined
+    done.value = !sb
+    if (!sb) return
+    typing.value = true
+    clearTimeout(timer)
+    timer = setTimeout(() => { typing.value = false }, 250)
+  })
+  onScopeDispose(() => clearTimeout(timer))
+
+  /** Mais uma página (ao rolar até o fim). */
+  function more() {
+    if (view.value.hasMore && !view.value.needsCloud) limit.value += TAG_PAGE_SIZE
+  }
+
+  return {
+    items: computed(() => view.value.items),
+    hasMore: computed(() => view.value.hasMore),
+    loading,
+    more,
+  }
 }

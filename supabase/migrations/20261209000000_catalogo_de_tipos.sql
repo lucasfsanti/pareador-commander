@@ -7,10 +7,12 @@
 -- `data.settings.tags` entram nela; excluir o torneio não mexe no catálogo.
 --
 -- A chave é `tag_key` (migração `tipos_de_torneio`): "cedh" e "cEDH" são o
--- mesmo tipo, e vale a grafia da primeira vez.
+-- mesmo tipo, e vale a grafia da primeira vez. A ordem da chave é a binária
+-- (collation "C"), a mesma do app, que pede o catálogo em páginas de 25 em
+-- ordem de chave (`key > última da página anterior`).
 
 create table public.tournament_tags (
-  key text primary key,
+  key text collate "C" primary key,
   name text not null check (char_length(name) between 1 and 30),
   created_at timestamptz not null default now()
 );
