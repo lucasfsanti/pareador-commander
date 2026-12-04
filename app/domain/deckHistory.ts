@@ -7,14 +7,15 @@
  * coleção, a ordem das linhas ou maiúsculas mudem entre uma exportação e outra.
  * Mudou uma carta, é outra lista.
  *
- * Para o jogador reconhecer a lista: o comandante e a data em que ela foi
- * criada — a data do primeiro torneio em que foi inscrita.
+ * Para o jogador reconhecer a lista: o comandante e o último torneio em que
+ * ela foi inscrita (nome e data).
  */
 import { cardKey } from './commanders'
 import { parseArenaDecklist } from './decklist'
 
 export interface DeckUse {
   tournamentId: string
+  tournamentName: string
   /** Data do torneio (AAAA-MM-DD), quando houver. */
   date: string | null
   /** Comandante gravado na inscrição (nome oficial do Scryfall). */
@@ -27,12 +28,8 @@ export interface SavedDeck {
   /** Texto da lista no uso mais recente (é o que vai para o formulário). */
   decklist: string
   commander?: string
-  /** Data da primeira inscrição da lista num torneio. */
-  createdOn: string | null
-  /** Data do uso mais recente. */
-  lastUsedOn: string | null
-  /** Em quantos torneios a lista foi usada. */
-  uses: number
+  /** Último torneio em que a lista foi inscrita. */
+  lastTournament: { id: string; name: string; date: string | null }
 }
 
 /** Identidade da lista: cartas e quantidades do comandante e do deck principal, sem coleção nem ordem. */
@@ -70,7 +67,6 @@ export function savedDecks(uses: DeckUse[], exceptTournamentId?: string): SavedD
 
   return [...groups].map(([key, list]) => {
     const sorted = [...list].sort((a, b) => byDate(a.date, b.date))
-    const first = sorted[0]!
     const last = [...sorted].reverse().find(u => u.date) ?? sorted.at(-1)!
     const commander = [...sorted].reverse().find(u => u.commander?.trim())?.commander?.trim()
       ?? (parseArenaDecklist(last.decklist!).commanders.join(' + ') || undefined)
@@ -78,10 +74,8 @@ export function savedDecks(uses: DeckUse[], exceptTournamentId?: string): SavedD
       key,
       decklist: last.decklist!,
       commander,
-      createdOn: first.date,
-      lastUsedOn: last.date,
-      uses: list.length,
+      lastTournament: { id: last.tournamentId, name: last.tournamentName, date: last.date },
     }
-  }).sort((a, b) => byDate(b.lastUsedOn ?? '', a.lastUsedOn ?? '') || byDate(b.createdOn ?? '', a.createdOn ?? ''))
+  }).sort((a, b) => byDate(b.lastTournament.date ?? '', a.lastTournament.date ?? ''))
 }
 

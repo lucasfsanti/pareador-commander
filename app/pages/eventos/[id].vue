@@ -312,15 +312,15 @@ const { data: myDeckUses } = useAsyncData(
   async (): Promise<DeckUse[]> => {
     if (!sb || !myPlayerId.value) return []
     const [past, current] = await Promise.all([
-      sb.from('tournament_entries').select('tournament_id, commander, decklist, tournaments(date)')
+      sb.from('tournament_entries').select('tournament_id, commander, decklist, tournaments(name, date)')
         .eq('player_id', myPlayerId.value).not('decklist', 'is', null),
       sb.rpc('my_decklists'),
     ])
     const uses: DeckUse[] = []
-    for (const e of (past.data ?? []) as unknown as { tournament_id: string; commander: string | null; decklist: string | null; tournaments: { date: string | null } | null }[])
-      uses.push({ tournamentId: e.tournament_id, date: e.tournaments?.date ?? null, commander: e.commander, decklist: e.decklist })
-    for (const m of (current.data ?? []) as { tournament_id: string; date: string | null; commander: string | null; decklist: string | null }[])
-      uses.push({ tournamentId: m.tournament_id, date: m.date, commander: m.commander, decklist: m.decklist })
+    for (const e of (past.data ?? []) as unknown as { tournament_id: string; commander: string | null; decklist: string | null; tournaments: { name: string; date: string | null } | null }[])
+      uses.push({ tournamentId: e.tournament_id, tournamentName: e.tournaments?.name ?? '', date: e.tournaments?.date ?? null, commander: e.commander, decklist: e.decklist })
+    for (const m of (current.data ?? []) as { tournament_id: string; name: string; date: string | null; commander: string | null; decklist: string | null }[])
+      uses.push({ tournamentId: m.tournament_id, tournamentName: m.name, date: m.date, commander: m.commander, decklist: m.decklist })
     return uses
   },
   { server: false, watch: [myPlayerId] },
@@ -330,9 +330,10 @@ const myDecks = computed(() => savedDecks(myDeckUses.value ?? [], id.value))
 const savedDeckList = reactive(useShowMore(myDecks, 3))
 const formDeckKey = computed(() => (form.decklist.trim() ? deckKey(form.decklist) : ''))
 
+/** Último torneio em que a lista foi inscrita: "Liga cEDH Novembro · 08/11/2026". */
 function savedDeckSub(d: SavedDeck): string {
-  const created = d.createdOn ? `Lista de ${formatDate(d.createdOn)}` : 'Lista sem data'
-  return d.uses > 1 ? `${created} · ${d.uses} torneios` : created
+  const { name, date } = d.lastTournament
+  return [name || 'Torneio sem nome', date ? formatDate(date) : ''].filter(Boolean).join(' · ')
 }
 
 function useSavedDeck(d: SavedDeck) {

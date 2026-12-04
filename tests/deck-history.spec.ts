@@ -7,7 +7,7 @@ const KINNAN_OTHER = 'Commander\n1 Kinnan, Bonder Prodigy\nDeck\n1 Sol Ring\n1 M
 const TYMNA = 'Commander\n1 Tymna the Weaver\n1 Thrasios, Triton Hero\nDeck\n1 Sol Ring\n'
 
 const use = (tournamentId: string, date: string | null, decklist: string | null, commander: string | null = null): DeckUse =>
-  ({ tournamentId, date, decklist, commander })
+  ({ tournamentId, tournamentName: `Torneio ${tournamentId}`, date, decklist, commander })
 
 describe('deckKey', () => {
   it('ignora coleção, número, ordem e maiúsculas', () => {
@@ -24,15 +24,15 @@ describe('deckKey', () => {
 })
 
 describe('savedDecks', () => {
-  it('junta a mesma lista e data pela primeira inscrição; a mais usada recentemente vem antes', () => {
+  it('junta a mesma lista e mostra o último torneio em que foi inscrita; a mais recente vem antes', () => {
     const decks = savedDecks([
       use('t3', '2026-11-20', KINNAN_REEXPORT, 'Kinnan, Bonder Prodigy'),
       use('t1', '2026-09-01', KINNAN, 'Kinnan, Bonder Prodigy'),
       use('t2', '2026-10-15', TYMNA, 'Tymna the Weaver + Thrasios, Triton Hero'),
     ])
-    expect(decks.map(d => [d.commander, d.createdOn, d.lastUsedOn, d.uses])).toEqual([
-      ['Kinnan, Bonder Prodigy', '2026-09-01', '2026-11-20', 2],
-      ['Tymna the Weaver + Thrasios, Triton Hero', '2026-10-15', '2026-10-15', 1],
+    expect(decks.map(d => [d.commander, d.lastTournament])).toEqual([
+      ['Kinnan, Bonder Prodigy', { id: 't3', name: 'Torneio t3', date: '2026-11-20' }],
+      ['Tymna the Weaver + Thrasios, Triton Hero', { id: 't2', name: 'Torneio t2', date: '2026-10-15' }],
     ])
     // O texto é o do uso mais recente.
     expect(decks[0]!.decklist).toBe(KINNAN_REEXPORT.trim())
@@ -47,15 +47,15 @@ describe('savedDecks', () => {
       use('t3', '2026-10-02', '   '),
     ], 'atual')
     expect(decks).toHaveLength(1)
-    expect(decks[0]!.uses).toBe(1)
+    expect(decks[0]!.lastTournament.id).toBe('t1')
   })
 
   it('sem comandante gravado, usa o da lista', () => {
     expect(savedDecks([use('t1', '2026-09-01', TYMNA)])[0]!.commander).toBe('Tymna the Weaver + Thrasios, Triton Hero')
   })
 
-  it('torneios sem data vão para o fim', () => {
-    const decks = savedDecks([use('t1', null, TYMNA), use('t2', '2026-01-01', KINNAN)])
-    expect(decks.map(d => d.createdOn)).toEqual(['2026-01-01', null])
+  it('torneios sem data vão para o fim e não contam como o último uso', () => {
+    const decks = savedDecks([use('t1', null, TYMNA), use('t2', '2026-01-01', KINNAN), use('t3', null, KINNAN)])
+    expect(decks.map(d => d.lastTournament.id)).toEqual(['t2', 't1'])
   })
 })
