@@ -11,6 +11,10 @@
  * - inscrições que os jogadores fazem pela página pública do evento são
  *   baixadas periodicamente e aplicadas ao torneio local (`applyRegistrations`).
  *
+ * - torneios excluídos do site (em qualquer computador) são apagados deste
+ *   navegador, em vez de serem enviados de novo; um backup restaurado aqui
+ *   traz o torneio de volta.
+ *
  * Também guarda a sessão e o cadastro (perfil) de quem está logado — organizador ou jogador.
  *
  * Se o mesmo torneio for alterado em dois computadores ao mesmo tempo, vale o
@@ -46,6 +50,9 @@ let started = false
 let flushAgain = false
 let flushTimer: ReturnType<typeof setTimeout> | undefined
 let pendingTimer: ReturnType<typeof setTimeout> | undefined
+
+/** Erro do banco ao salvar um torneio excluído do site (migração `torneios_excluidos`). */
+const TOURNAMENT_DELETED = 'PC410'
 
 const canWrite = computed(() => enabled.value && !!session.value && isOrganizer.value && online.value)
 
@@ -109,9 +116,18 @@ async function flush() {
       if (!current) continue
       const snapshot = JSON.parse(JSON.stringify(current)) as Tournament
       const hash = contentHash(snapshot)
+      const restoring = readPendingRestores().includes(id)
+      // Backup restaurado: se o torneio tinha sido excluído do site, volta. Se a
+      // exclusão não puder ser desfeita agora, o envio abaixo falha e fica pendente.
+      if (restoring) await client().from('deleted_tournaments').delete().eq('id', id)
       const { data, error } = await client().rpc('save_tournament', { payload: toCloudPayload(withArtFocus(snapshot)) })
+      if (error?.code === TOURNAMENT_DELETED && !restoring) {
+        dropDeleted(id)
+        continue
+      }
       if (error) throw error
       writeSyncState(id, { hash, at: String(data) })
+      if (restoring) forgetPendingRestore(id)
     }
     lastError.value = undefined
   }
@@ -141,6 +157,24 @@ async function saveNow(id: string): Promise<boolean> {
   // Sem internet ou sem permissão o envio nem começa: atualiza já o indicador de pendências.
   updatePending()
   return !pendingIds.value.includes(id)
+}
+
+/** Apaga deste navegador um torneio que foi excluído do site. */
+function dropDeleted(id: string) {
+  const t = store().tournaments.value.find(x => x.id === id)
+  if (!t) return
+  store().remove(id)
+  notify?.('Torneio excluído do site', `“${t.settings.name}” foi apagado também deste navegador.`, 'ic:round-delete-outline')
+}
+
+/** Apaga deste navegador os torneios excluídos do site (em qualquer computador). */
+async function pruneDeleted() {
+  const restoring = readPendingRestores()
+  const ids = store().tournaments.value.map(t => t.id).filter(id => !restoring.includes(id))
+  if (!ids.length) return
+  const { data, error } = await client().from('deleted_tournaments').select('id').in('id', ids)
+  if (error) throw error
+  for (const row of data ?? []) dropDeleted(row.id)
 }
 
 /** Atualiza a partir do banco os torneios locais que mudaram em outro computador. */
@@ -231,7 +265,7 @@ async function pullRegistrations() {
   }
 }
 
-let notify: ((title: string, description?: string) => void) | undefined
+let notify: ((title: string, description?: string, icon?: string) => void) | undefined
 
 async function refreshRole() {
   const userId = session.value?.user.id
@@ -253,6 +287,8 @@ async function refreshRole() {
   }
   ready.value = true
   if (!isOrganizer.value || error) return
+  // Sem a migração `torneios_excluidos` a consulta falha: a sincronização segue normal.
+  await pruneDeleted().catch(() => {})
   try {
     await pull()
   }
@@ -270,7 +306,7 @@ export function startCloudSync() {
   started = true
   enabled.value = true
   const toast = useToast()
-  notify = (title, description) => toast.add({ title, description, color: 'info', icon: 'ic:round-how-to-reg' })
+  notify = (title, description, icon = 'ic:round-how-to-reg') => toast.add({ title, description, color: 'info', icon })
 
   sb.auth.onAuthStateChange((event, s) => {
     session.value = s
@@ -295,9 +331,11 @@ export function startCloudSync() {
   window.addEventListener('storage', (event) => {
     if (event.key === SYNC_STORAGE_KEY) updatePending()
   })
-  // Nova tentativa periódica do que ficou pendente (erro de rede, servidor fora do ar...).
+  // Nova tentativa periódica do que ficou pendente (erro de rede, servidor fora do ar...)
+  // e limpeza dos torneios excluídos do site em outro computador.
   setInterval(() => {
     if (pendingIds.value.length && !syncing.value) void flush()
+    if (canWrite.value && document.visibilityState === 'visible') pruneDeleted().catch(() => {})
   }, 60_000)
   // Inscrições online chegando enquanto o organizador está com o app aberto.
   setInterval(() => {

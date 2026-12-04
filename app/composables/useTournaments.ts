@@ -51,14 +51,17 @@ export function useTournaments() {
   function remove(id: string) {
     tournaments.value = tournaments.value.filter(t => t.id !== id)
     forgetSyncState(id)
+    forgetPendingRestore(id)
   }
 
+  /** Restaura um backup; se o torneio tinha sido excluído do site, o próximo envio o traz de volta. */
   function importBackup(json: string): Tournament {
     const data = JSON.parse(json) as Tournament
     if (!data?.id || !Array.isArray(data.players) || !Array.isArray(data.rounds) || !data.settings) {
       throw new Error('Arquivo não parece ser um backup do Commander.')
     }
     remove(data.id)
+    markPendingRestore(data.id)
     importManualFocus(data.artFocus)
     tournaments.value.unshift(migrate(data))
     return tournaments.value[0]!
