@@ -59,6 +59,35 @@
           Inscrevendo como <strong>{{ cloud.profile.value?.name ?? '…' }}</strong>
           ({{ cloud.session.value.user.email }}) · <NuxtLink to="/conta" class="underline">alterar nome</NuxtLink>
         </p>
+        <div v-if="savedDeckList.total" class="saved">
+          <p class="saved__title">
+            <UIcon name="ic:round-history" />Usar uma lista que você já inscreveu
+          </p>
+          <button
+            v-for="d in savedDeckList.visible"
+            :key="d.key"
+            type="button"
+            class="saved__row"
+            :class="{ 'saved__row--on': d.key === formDeckKey }"
+            :aria-pressed="d.key === formDeckKey"
+            @click="useSavedDeck(d)"
+          >
+            <PlayerName :name="commanderLabel(d.commander) || 'Sem comandante'" :commander="d.commander" :sub="savedDeckSub(d)" size="sm">
+              <template #end>
+                <UIcon v-if="d.key === formDeckKey" name="ic:round-check-circle" class="saved__check" />
+              </template>
+            </PlayerName>
+          </button>
+          <UButton
+            v-if="savedDeckList.remaining"
+            size="sm"
+            variant="outline"
+            icon="ic:round-expand-more"
+            :label="`Mostrar mais (${Math.min(savedDeckList.step, savedDeckList.remaining)})`"
+            class="saved__more"
+            @click="savedDeckList.more()"
+          />
+        </div>
         <UFormField label="Lista do deck (formato MTG Arena)" help="No Moxfield/Archidekt: Export → MTG Arena. Inclua a seção “Commander”. A lista só fica pública quando o torneio terminar.">
           <UTextarea v-model="form.decklist" :rows="10" class="w-full font-mono text-xs" :placeholder="DECK_PLACEHOLDER" />
         </UFormField>
@@ -179,6 +208,7 @@ import type { PublicPlayer, PublicTournament } from '~/domain/cloud'
 import { listsArePublic } from '~/domain/cloud'
 import { canonicalCommander } from '~/composables/useScryfallCommanders'
 import { commanderLabel, splitCommanders } from '~/domain/commanders'
+import { deckKey, savedDecks, type DeckUse, type SavedDeck } from '~/domain/deckHistory'
 import { parseArenaDecklist } from '~/domain/decklist'
 import { decklistsText } from '~/domain/exporters'
 import { computeStandings } from '~/domain/standings'
@@ -274,6 +304,47 @@ async function loadMyRegistration() {
   form.commander = row?.decklist ? '' : row?.commander ?? ''
 }
 watch(myPlayerId, loadMyRegistration, { immediate: true })
+
+// ---------- listas anteriores ----------
+/** Inscrições do jogador logado com lista: do histórico (torneios encerrados) e as privadas (em andamento). */
+const { data: myDeckUses } = useAsyncData(
+  () => `minhas-listas-anteriores-${myPlayerId.value ?? ''}`,
+  async (): Promise<DeckUse[]> => {
+    if (!sb || !myPlayerId.value) return []
+    const [past, current] = await Promise.all([
+      sb.from('tournament_entries').select('tournament_id, commander, decklist, tournaments(date)')
+        .eq('player_id', myPlayerId.value).not('decklist', 'is', null),
+      sb.rpc('my_decklists'),
+    ])
+    const uses: DeckUse[] = []
+    for (const e of (past.data ?? []) as unknown as { tournament_id: string; commander: string | null; decklist: string | null; tournaments: { date: string | null } | null }[])
+      uses.push({ tournamentId: e.tournament_id, date: e.tournaments?.date ?? null, commander: e.commander, decklist: e.decklist })
+    for (const m of (current.data ?? []) as { tournament_id: string; date: string | null; commander: string | null; decklist: string | null }[])
+      uses.push({ tournamentId: m.tournament_id, date: m.date, commander: m.commander, decklist: m.decklist })
+    return uses
+  },
+  { server: false, watch: [myPlayerId] },
+)
+/** Listas já usadas em outros torneios, da usada mais recentemente para a mais antiga. */
+const myDecks = computed(() => savedDecks(myDeckUses.value ?? [], id.value))
+const savedDeckList = reactive(useShowMore(myDecks, 3))
+const formDeckKey = computed(() => (form.decklist.trim() ? deckKey(form.decklist) : ''))
+
+function savedDeckSub(d: SavedDeck): string {
+  const created = d.createdOn ? `Lista de ${formatDate(d.createdOn)}` : 'Lista sem data'
+  return d.uses > 1 ? `${created} · ${d.uses} torneios` : created
+}
+
+function useSavedDeck(d: SavedDeck) {
+  if (d.key === formDeckKey.value) return
+  // Só pergunta se a lista do formulário foi digitada agora (não é a inscrição salva nem outra lista anterior).
+  const typed = !!formDeckKey.value
+    && formDeckKey.value !== (myRegistration.value?.decklist ? deckKey(myRegistration.value.decklist) : '')
+    && !myDecks.value.some(s => s.key === formDeckKey.value)
+  if (typed && !confirm('Trocar a lista que está no formulário por esta?')) return
+  form.decklist = d.decklist
+  form.commander = parseArenaDecklist(d.decklist).commanders.length ? '' : d.commander ?? ''
+}
 
 async function register() {
   if (!sb) return
@@ -458,6 +529,14 @@ async function deleteHere() {
 
 .register { max-width: 860px; }
 .register__cta { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+.saved { display: flex; flex-direction: column; gap: 8px; }
+.saved__title { display: flex; align-items: center; gap: 6px; margin: 0; font: 600 14px/1.3 var(--f-sans); }
+.saved__row { display: flex; width: 100%; padding: 0; border: 2px solid var(--lilas); border-radius: 14px; overflow: hidden; background: var(--branco); text-align: left; cursor: pointer; }
+.saved__row > :deep(.pn) { flex: 1; }
+.saved__row:hover, .saved__row:focus-visible { border-color: var(--dark); }
+.saved__row--on { border-color: var(--dark); box-shadow: 0 0 0 3px var(--amarelo); }
+.saved__check { width: 22px; height: 22px; color: var(--verde); }
+.saved__more { align-self: flex-start; }
 .preview { display: flex; margin: 4px -24px 0; border-top: 2px solid var(--lilas); }
 
 .round-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }

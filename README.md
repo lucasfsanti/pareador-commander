@@ -49,7 +49,9 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
 - **Eventos online** (opcional, [Supabase](docs/SUPABASE.md)):
   - **contas de jogador** (`/conta`): nome e e-mail vêm do cadastro, não da inscrição de cada torneio;
   - **inscrição pelo celular** na página pública do evento (`/eventos/:id`), com a lista validada na hora;
-    o app do organizador recebe as inscrições sozinho;
+    o app do organizador recebe as inscrições sozinho. O jogador pode **reaproveitar uma lista que já
+    inscreveu**: cada lista aparece com o comandante e a data da primeira inscrição dela num torneio
+    (a mesma lista exportada de novo, com outras coleções ou outra ordem, conta como uma só);
   - **acompanhamento ao vivo**: a mesma página mostra a mesa e o assento do jogador, a classificação e
     as rodadas; **listas só ficam públicas com o torneio encerrado** (antes disso, só o próprio jogador vê
     a dele, na página de jogador);
@@ -124,6 +126,7 @@ app/
     topcut.ts      chaves de Top 4 / 10 / 16
     tournament.ts  operações (inscrever, avançar rodada, lançar resultado, drop…)
     decklist.ts    leitura e validação de listas no formato MTG Arena
+    deckHistory.ts listas já usadas pelo jogador (agrupa a mesma lista; data da primeira inscrição)
     exporters.ts   CSV de convidados do EventLink, listas em texto
     importers.ts   CSV/lista e JSON do EventLink
     eventlinkSnippet.ts  script de console para ler inscritos do EventLink
