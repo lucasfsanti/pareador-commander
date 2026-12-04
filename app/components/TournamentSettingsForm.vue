@@ -11,6 +11,24 @@
           <UInput v-model="settings.date" type="date" class="w-full" />
         </UFormField>
       </div>
+      <UFormField
+        label="Tipo do torneio"
+        help="Separa as estatísticas de jogadores e comandantes e filtra o histórico. Escolha nas sugestões ou digite um tipo novo e tecle Enter."
+      >
+        <UInputMenu
+          v-model="tags"
+          v-model:search-term="tagSearch"
+          :items="tagItems"
+          multiple
+          create-item
+          icon="ic:round-sell"
+          placeholder="cEDH, Casual, Bracket 3…"
+          class="w-full"
+          @create="addTag"
+        >
+          <template #create-item-label="{ item }">Criar o tipo “{{ item }}”</template>
+        </UInputMenu>
+      </UFormField>
     </section>
 
     <!-- Rodadas e tempo -->
@@ -128,6 +146,7 @@
 
 <script setup lang="ts">
 import { suggestedSwissRounds } from '~/domain/pods'
+import { normalizeTag, normalizeTags, TAG_SUGGESTIONS, collectTags } from '~/domain/tags'
 import {
   defaultPairDownGap, INCOMPLETE_POD_OPTIONS, matchingPreset, PAIRING_METHOD_OPTIONS, SCORING_PRESETS, SCORING_TYPE_OPTIONS,
   SEATING_OPTIONS, TOP_CUT_OPTIONS,
@@ -138,6 +157,20 @@ const props = defineProps<{ playerCount?: number; lockScoringType?: boolean }>()
 const settings = defineModel<TournamentSettings>({ required: true })
 const suggested = computed(() => suggestedSwissRounds(props.playerCount ?? 0))
 const radioUi = { fieldset: 'grid gap-2 sm:grid-cols-2 w-full', item: 'w-full' }
+
+// Tipo do torneio: sugestões, mais os tipos já usados nos torneios deste navegador.
+const { tournaments } = useTournaments()
+const tagSearch = ref('')
+const tags = computed({
+  get: () => settings.value.tags ?? [],
+  set: (value: string[]) => { settings.value.tags = normalizeTags(value) },
+})
+const tagItems = computed(() => collectTags([[...TAG_SUGGESTIONS], ...tournaments.value.map(t => t.settings.tags), tags.value]))
+function addTag(item: string) {
+  const tag = normalizeTag(item)
+  if (tag) tags.value = [...tags.value, tag]
+  tagSearch.value = ''
+}
 
 const activePreset = computed(() => matchingPreset(settings.value.scoring))
 const autoPairDownGap = computed(() => defaultPairDownGap(settings.value.scoring))

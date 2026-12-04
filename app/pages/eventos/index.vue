@@ -25,19 +25,25 @@
         </button>
       </nav>
 
+      <TagFilter v-model="tag" :tags="availableTags" />
+
       <div v-if="error" class="cg-block cg-block__body empty">
         <p class="cg-h3">Não foi possível carregar os eventos</p>
         <p class="cg-muted">{{ error }}</p>
         <UButton label="Tentar de novo" @click="() => refresh()" />
       </div>
 
-      <div v-else-if="pending" class="cg-block cg-block__body cg-muted">Carregando…</div>
+      <div v-else-if="pending || (tag && tab !== 'tournaments' && taggedPending)" class="cg-block cg-block__body cg-muted">Carregando…</div>
 
       <!-- Torneios -->
       <template v-else-if="tab === 'tournaments'">
         <div v-if="!data?.tournaments.length" class="cg-block cg-block__body empty">
           <p class="cg-h3">Nenhum evento ainda</p>
           <p class="cg-muted">Os torneios aparecem aqui quando o organizador abre as inscrições.</p>
+        </div>
+        <div v-else-if="!groups.length" class="cg-block cg-block__body empty">
+          <p class="cg-h3">Nenhum torneio do tipo “{{ tag }}”</p>
+          <UButton label="Ver todos" @click="() => { tag = undefined }" />
         </div>
         <section v-for="group in groups" :key="group.title" class="group">
           <h2 class="cg-h2 cg-on-casa">{{ group.title }}</h2>
@@ -58,6 +64,7 @@
                 </span>
               </div>
               <h2 class="cg-h2 card__name">{{ t.name }}</h2>
+              <TournamentTags v-if="t.tags?.length" :tags="t.tags" class="card__tags" />
               <p class="cg-muted card__meta">
                 {{ t.status === 'registration' ? 'Inscreva-se pelo site' : `${t.player_count} jogadores` }}
               </p>
@@ -75,7 +82,7 @@
       <!-- Jogadores -->
       <section v-else-if="tab === 'players'" class="cg-block">
         <div class="cg-block__head">
-          <h2 class="cg-h2">Jogadores · {{ data?.players.length ?? 0 }}</h2>
+          <h2 class="cg-h2">Jogadores<template v-if="tag"> · {{ tag }}</template> · {{ allPlayers.length }}</h2>
           <UInput v-model="search" icon="ic:round-search" placeholder="Buscar jogador" />
         </div>
         <div class="scroll">
@@ -93,7 +100,7 @@
             </thead>
             <tbody>
               <tr v-for="p in playerPager.pageItems" :key="p.id">
-                <td><NuxtLink :to="`/jogador/${p.id}`" class="link">{{ p.name }}</NuxtLink></td>
+                <td><NuxtLink :to="withTag(`/jogador/${p.id}`)" class="link">{{ p.name }}</NuxtLink></td>
                 <td class="num">{{ p.tournaments }}</td>
                 <td class="num">{{ p.titles || '—' }}</td>
                 <td class="num">{{ p.top_cuts || '—' }}</td>
@@ -111,7 +118,7 @@
       <!-- Comandantes -->
       <section v-else class="cg-block">
         <div class="cg-block__head">
-          <h2 class="cg-h2">Comandantes · {{ data?.commanders.length ?? 0 }}</h2>
+          <h2 class="cg-h2">Comandantes<template v-if="tag"> · {{ tag }}</template> · {{ allCommanders.length }}</h2>
           <UInput v-model="search" icon="ic:round-search" placeholder="Buscar comandante" />
         </div>
         <div class="scroll">
@@ -129,7 +136,7 @@
             <tbody>
               <tr v-for="c in commanderPager.pageItems" :key="c.commander">
                 <td class="cmd">
-                  <NuxtLink :to="commanderPath(c.commander)" class="cmd__link">
+                  <NuxtLink :to="withTag(commanderPath(c.commander))" class="cmd__link">
                     <PlayerName :name="commanderLabel(c.commander)" :commander="c.commander" :sub="false" size="sm" />
                   </NuxtLink>
                 </td>
@@ -152,6 +159,7 @@
 <script setup lang="ts">
 import { commanderPath } from '~/domain/commanderStats'
 import { commanderLabel } from '~/domain/commanders'
+import { collectTags, hasTag } from '~/domain/tags'
 import type { TournamentStatus } from '~/domain/types'
 
 interface TournamentRow {
@@ -160,6 +168,8 @@ interface TournamentRow {
   date: string | null
   status: TournamentStatus
   player_count: number
+  /** Tipo do torneio (`settings.tags` do documento público). */
+  tags: string[] | null
   tournament_entries: { name: string; commander: string | null }[]
 }
 interface PlayerStats {
@@ -212,7 +222,7 @@ const { data, pending, error: fetchError, refresh } = useAsyncData(
     if (!sb) return { tournaments: [], players: [], commanders: [] }
     const [tournaments, players, commanders] = await Promise.all([
       sb.from('tournaments')
-        .select('id, name, date, status, player_count, tournament_entries(name, commander)')
+        .select('id, name, date, status, player_count, tags:data->settings->tags, tournament_entries(name, commander)')
         .eq('tournament_entries.champion', true)
         .order('date', { ascending: false, nullsFirst: false })
         .order('created_at', { ascending: false }),
@@ -229,7 +239,29 @@ const { data, pending, error: fetchError, refresh } = useAsyncData(
   },
   { server: false, watch: [() => cloud.session.value?.user.id, () => cloud.isOrganizer.value] },
 )
-const error = computed(() => fetchError.value?.message)
+const error = computed(() => fetchError.value?.message ?? taggedError.value?.message)
+
+// ---------- tipo de torneio ----------
+const { tag, withTag } = useTagFilter()
+const availableTags = computed(() => collectTags((data.value?.tournaments ?? []).map(t => t.tags)))
+/** Com um tipo escolhido, as estatísticas vêm do banco só com os torneios daquele tipo. */
+const { data: tagged, pending: taggedPending, error: taggedError } = useAsyncData(
+  () => `eventos-tipo-${tab.value === 'tournaments' ? '' : tag.value ?? ''}`,
+  async () => {
+    // Na aba Torneios o filtro é só na lista (já carregada): nada a buscar.
+    if (!sb || !tag.value || tab.value === 'tournaments') return null
+    const [players, commanders] = await Promise.all([
+      sb.rpc('player_stats_for', { tag: tag.value }).order('tournaments', { ascending: false }).order('name'),
+      sb.rpc('commander_stats_for', { tag: tag.value }).order('entries', { ascending: false }).order('commander'),
+    ])
+    const failed = players.error ?? commanders.error
+    if (failed) throw new Error(failed.message)
+    return { players: players.data as PlayerStats[], commanders: commanders.data as CommanderStats[] }
+  },
+  { server: false, watch: [tag, tab] },
+)
+const allPlayers = computed(() => (tag.value ? tagged.value?.players : data.value?.players) ?? [])
+const allCommanders = computed(() => (tag.value ? tagged.value?.commanders : data.value?.commanders) ?? [])
 
 const normalize = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 const deletingId = ref<string>()
@@ -248,7 +280,7 @@ async function removeTournament(t: TournamentRow) {
 }
 
 // Excluído aqui com a exclusão ainda pendente: já some da lista.
-const allTournaments = computed(() => (data.value?.tournaments ?? []).filter(t => !cloud.isDeleting(t.id)))
+const allTournaments = computed(() => (data.value?.tournaments ?? []).filter(t => !cloud.isDeleting(t.id) && hasTag(t.tags, tag.value)))
 const groupPagers = [
   // Próximos primeiro (data mais próxima no topo).
   { title: 'Inscrições abertas', pager: reactive(usePaged(() => allTournaments.value.filter(t => t.status === 'registration').reverse(), 12)) },
@@ -259,11 +291,11 @@ const groups = computed(() => groupPagers.filter(g => g.pager.total))
 
 const filteredPlayers = computed(() => {
   const q = normalize(search.value.trim())
-  return (data.value?.players ?? []).filter(p => !q || normalize(p.name).includes(q))
+  return allPlayers.value.filter(p => !q || normalize(p.name).includes(q))
 })
 const filteredCommanders = computed(() => {
   const q = normalize(search.value.trim())
-  return (data.value?.commanders ?? []).filter(c => !q || normalize(c.commander).includes(q))
+  return allCommanders.value.filter(c => !q || normalize(c.commander).includes(q))
 })
 const playerPager = reactive(usePaged(filteredPlayers, 25))
 const commanderPager = reactive(usePaged(filteredCommanders, 25))
@@ -280,6 +312,7 @@ const pct = (wins: number, matches: number) => (matches ? `${Math.round((wins / 
 .card__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 18px 22px 0; }
 .card__right { display: inline-flex; align-items: center; gap: 6px; }
 .card__name { padding: 14px 22px 0; }
+.card__tags { padding: 8px 22px 0; }
 .card__meta { padding: 8px 22px 18px; }
 .card__champ { display: flex; margin-top: auto; border-top: 2px solid var(--lilas); }
 .scroll { overflow-x: auto; }

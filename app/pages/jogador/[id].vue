@@ -3,34 +3,37 @@
     <section class="cg-hero">
       <div class="cg-hero__main">
         <div class="cg-hero__chips">
-          <NuxtLink to="/eventos" class="cg-chip cg-chip--ghost"><UIcon name="ic:round-arrow-back" />Eventos</NuxtLink>
-          <span v-if="data.stats.titles" class="cg-chip cg-chip--y"><UIcon name="ic:round-emoji-events" />{{ data.stats.titles }} {{ data.stats.titles === 1 ? 'título' : 'títulos' }}</span>
+          <NuxtLink :to="withTag('/eventos', { aba: 'jogadores' })" class="cg-chip cg-chip--ghost"><UIcon name="ic:round-arrow-back" />Eventos</NuxtLink>
+          <span v-if="stats.titles" class="cg-chip cg-chip--y"><UIcon name="ic:round-emoji-events" />{{ stats.titles }} {{ stats.titles === 1 ? 'título' : 'títulos' }}</span>
         </div>
         <h1 class="cg-h1">{{ data.stats.name }}</h1>
         <p class="cg-lede cg-hero__lede">
-          {{ data.stats.tournaments }} {{ data.stats.tournaments === 1 ? 'torneio encerrado' : 'torneios encerrados' }}
-          <template v-if="data.stats.last_played"> · último em {{ formatDate(data.stats.last_played) }}</template>
+          {{ stats.tournaments }} {{ stats.tournaments === 1 ? 'torneio encerrado' : 'torneios encerrados' }}<template v-if="tag"> do tipo {{ tag }}</template>
+          <template v-if="stats.last_played"> · último em {{ formatDate(stats.last_played) }}</template>
           <template v-if="isMe"> · <NuxtLink to="/conta" class="underline">este é você</NuxtLink></template>
         </p>
       </div>
     </section>
 
+    <TagFilter v-model="tag" :tags="availableTags" />
+
     <div class="stats">
-      <div class="cg-block cg-block--yellow stat"><b class="cg-num">{{ data.stats.wins }}-{{ data.stats.draws }}-{{ data.stats.losses }}</b><span>vitórias-empates-derrotas</span></div>
-      <div class="cg-block stat"><b class="cg-num">{{ pct(data.stats.wins, data.stats.matches) }}</b><span>mesas vencidas</span></div>
-      <div class="cg-block stat"><b class="cg-num">{{ data.stats.top_cuts }}</b><span>top cuts</span></div>
+      <div class="cg-block cg-block--yellow stat"><b class="cg-num">{{ stats.wins }}-{{ stats.draws }}-{{ stats.losses }}</b><span>vitórias-empates-derrotas</span></div>
+      <div class="cg-block stat"><b class="cg-num">{{ pct(stats.wins, stats.matches) }}</b><span>mesas vencidas</span></div>
+      <div class="cg-block stat"><b class="cg-num">{{ stats.top_cuts }}</b><span>top cuts</span></div>
       <div class="cg-block stat"><b class="cg-num">{{ commanders.length }}</b><span>{{ commanders.length === 1 ? 'comandante' : 'comandantes' }}</span></div>
     </div>
 
     <section class="cg-block">
-      <div class="cg-block__head"><h2 class="cg-h2">Torneios</h2></div>
-      <p v-if="!entries.length" class="cg-block__body cg-muted">Nenhum torneio ainda.</p>
+      <div class="cg-block__head"><h2 class="cg-h2">Torneios<template v-if="tag"> · {{ tag }}</template></h2></div>
+      <p v-if="!entries.length" class="cg-block__body cg-muted">{{ tag ? `Nenhum torneio do tipo “${tag}”.` : 'Nenhum torneio ainda.' }}</p>
       <div v-for="e in entryPager.pageItems" :key="`${e.tournament_id}:${e.id}`" class="erow">
         <NuxtLink :to="`/eventos/${e.tournament_id}`" class="erow__t">
           <span class="cg-muted cg-num">{{ e.tournaments.date ? formatDate(e.tournaments.date) : '' }}</span>
           <b>{{ e.tournaments.name }}</b>
+          <TournamentTags :tags="tagsOf(e.tournament_id)" />
         </NuxtLink>
-        <NuxtLink v-if="e.commander && !e.privateList" :to="commanderPath(e.commander)" class="erow__cmd cmd-link">
+        <NuxtLink v-if="e.commander && !e.privateList" :to="withTag(commanderPath(e.commander))" class="erow__cmd cmd-link">
           <PlayerName :name="commanderLabel(e.commander)" :commander="e.commander" :sub="false" size="sm" />
         </NuxtLink>
         <PlayerName v-else class="erow__cmd" :name="commanderLabel(e.commander ?? undefined) || 'sem comandante'" :commander="e.commander ?? undefined" :sub="false" size="sm" />
@@ -49,7 +52,7 @@
     <section v-if="commanders.length > 1" class="cg-block">
       <div class="cg-block__head"><h2 class="cg-h2">Comandantes</h2></div>
       <div v-for="c in commanderPager.pageItems" :key="c.commander" class="crow">
-        <NuxtLink :to="commanderPath(c.commander)" class="crow__name cmd-link">
+        <NuxtLink :to="withTag(commanderPath(c.commander))" class="crow__name cmd-link">
           <PlayerName :name="commanderLabel(c.commander)" :commander="c.commander" :sub="false" size="sm" />
         </NuxtLink>
         <span class="cg-muted cg-num crow__n">{{ c.count }} {{ c.count === 1 ? 'torneio' : 'torneios' }}<template v-if="c.titles"> · {{ c.titles }} {{ c.titles === 1 ? 'título' : 'títulos' }}</template></span>
@@ -83,6 +86,7 @@
 <script setup lang="ts">
 import { commanderPath } from '~/domain/commanderStats'
 import { commanderLabel } from '~/domain/commanders'
+import { collectTags, hasTag } from '~/domain/tags'
 
 interface PlayerStats {
   id: string
@@ -136,23 +140,40 @@ const { data, pending, error: fetchError } = useAsyncData(
   () => `jogador-${id.value}`,
   async () => {
     if (!sb) return null
-    const [player, stats, entries] = await Promise.all([
+    const [player, stats, entries, tags] = await Promise.all([
       sb.from('players').select('id, name').eq('id', id.value).maybeSingle(),
       sb.from('player_stats').select('*').eq('id', id.value).maybeSingle(),
       sb.from('tournament_entries')
         .select('tournament_id, id, commander, decklist, rank, points, wins, draws, losses, top_cut_seed, champion, dropped_after_round, tournaments(name, date, player_count, status)')
         .eq('player_id', id.value),
+      fetchTournamentTags(sb),
     ])
     const failed = player.error ?? stats.error ?? entries.error
     if (failed) throw new Error(failed.message)
     if (!player.data) return null
     // As estatísticas só somam torneios encerrados; quem ainda não terminou nenhum aparece zerado.
     const empty: PlayerStats = { ...player.data, tournaments: 0, titles: 0, top_cuts: 0, last_played: null, matches: 0, wins: 0, draws: 0, losses: 0 }
-    return { stats: (stats.data as PlayerStats | null) ?? empty, entries: (entries.data ?? []) as unknown as EntryRow[] }
+    return { stats: (stats.data as PlayerStats | null) ?? empty, empty, entries: (entries.data ?? []) as unknown as EntryRow[], tags }
   },
   { server: false, watch: [() => cloud.isOrganizer.value] },
 )
 const isMe = computed(() => cloud.profile.value?.id === id.value)
+
+// ---------- tipo de torneio ----------
+const { tag, withTag } = useTagFilter()
+const tagsOf = (tournamentId: string) => data.value?.tags.get(tournamentId) ?? []
+/** Com um tipo escolhido, os números do topo vêm do banco só com os torneios daquele tipo. */
+const { data: taggedStats } = useAsyncData(
+  () => `jogador-${id.value}-tipo-${tag.value ?? ''}`,
+  async () => {
+    if (!sb || !tag.value) return null
+    const { data: row, error: e } = await sb.rpc('player_stats_for', { tag: tag.value }).eq('id', id.value).maybeSingle()
+    if (e) throw new Error(e.message)
+    return row as PlayerStats | null
+  },
+  { server: false, watch: [tag] },
+)
+const stats = computed(() => (tag.value ? taggedStats.value ?? data.value!.empty : data.value!.stats))
 const error = computed(() => fetchError.value?.message)
 
 // Na própria página, o jogador vê as listas que mandou mesmo antes do torneio terminar.
@@ -168,12 +189,12 @@ const { data: myLists } = useAsyncData(
 
 const entries = computed(() => {
   const own = myLists.value ?? []
-  const rows: EntryRow[] = (data.value?.entries ?? []).map((e) => {
+  const rows: EntryRow[] = (data.value?.entries ?? []).filter(e => hasTag(tagsOf(e.tournament_id), tag.value)).map((e) => {
     const mine = own.find(m => m.tournament_id === e.tournament_id && m.entry_id === e.id)
     return mine && !e.decklist ? { ...e, decklist: mine.decklist, privateList: true } : e
   })
   for (const m of own) {
-    if (m.entry_id || rows.some(r => r.tournament_id === m.tournament_id)) continue
+    if (m.entry_id || rows.some(r => r.tournament_id === m.tournament_id) || !hasTag(tagsOf(m.tournament_id), tag.value)) continue
     rows.push({
       tournament_id: m.tournament_id, id: `inscricao-${m.tournament_id}`, commander: m.commander, decklist: m.decklist,
       rank: null, points: 0, wins: 0, draws: 0, losses: 0, top_cut_seed: null, champion: false, dropped_after_round: null,
@@ -183,6 +204,12 @@ const entries = computed(() => {
   }
   return rows.sort((a, b) => (b.tournaments.date ?? '').localeCompare(a.tournaments.date ?? ''))
 })
+
+/** Tipos dos torneios do jogador, para o filtro. */
+const availableTags = computed(() => collectTags([
+  ...(data.value?.entries ?? []).map(e => tagsOf(e.tournament_id)),
+  ...(myLists.value ?? []).map(m => tagsOf(m.tournament_id)),
+]))
 
 const commanders = computed(() => {
   const map = new Map<string, { commander: string; count: number; titles: number }>()

@@ -19,9 +19,15 @@
       </div>
     </section>
 
+    <TagFilter v-model="tag" :tags="availableTags" />
+
     <div v-if="!tournaments.length" class="cg-block cg-block__body empty">
       <p class="cg-h3">Nenhum torneio ainda</p>
       <p class="cg-muted">Crie um novo para inscrever jogadores com suas listas, parear as mesas e rodar o timer do Time Walk.</p>
+    </div>
+    <div v-else-if="!shown.length" class="cg-block cg-block__body empty">
+      <p class="cg-h3">Nenhum torneio do tipo “{{ tag }}”</p>
+      <UButton class="self-start" label="Ver todos" @click="() => { tag = undefined }" />
     </div>
 
     <div class="list">
@@ -31,6 +37,7 @@
           <span class="cg-muted cg-num">{{ formatDate(t.settings.date) }}</span>
         </div>
         <h2 class="cg-h2 card__name">{{ t.settings.name }}</h2>
+        <TournamentTags v-if="t.settings.tags?.length" :tags="t.settings.tags" class="card__tags" />
         <p class="cg-muted card__meta">
           {{ t.players.length }} jogadores<template v-if="t.rounds.length"> · {{ t.rounds[t.rounds.length - 1]!.label }}</template>
         </p>
@@ -61,9 +68,14 @@
 </template>
 
 <script setup lang="ts">
+import { collectTags, hasTag } from '~/domain/tags'
+
 const { tournaments, importBackup } = useTournaments()
 const cloud = useCloudSync()
-const pager = reactive(usePaged(tournaments, 12))
+const { tag } = useTagFilter()
+const availableTags = computed(() => collectTags(tournaments.value.map(t => t.settings.tags)))
+const shown = computed(() => tournaments.value.filter(t => hasTag(t.settings.tags, tag.value)))
+const pager = reactive(usePaged(shown, 12))
 
 // Com o histórico online, quem não organiza (e não tem torneios neste navegador) vai direto para os eventos.
 watchEffect(() => {
@@ -92,6 +104,7 @@ async function importFile(event: Event) {
 .card:hover { transform: translateY(-2px); box-shadow: 0 9px 0 var(--dark); }
 .card__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 18px 22px 0; }
 .card__name { padding: 14px 22px 0; }
+.card__tags { padding: 8px 22px 0; }
 .card__meta { padding: 8px 22px 18px; }
 .card__champ { display: flex; margin-top: auto; border-top: 2px solid var(--lilas); }
 .note { font: 500 13px/1.5 var(--f-sans); }

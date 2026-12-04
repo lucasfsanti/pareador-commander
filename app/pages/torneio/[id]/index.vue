@@ -10,6 +10,7 @@
             <span v-if="round && t.status !== 'finished'" class="cg-chip cg-chip--y"><i class="cg-live" />Ao vivo · {{ roundProgress }}</span>
             <span v-else class="cg-chip cg-chip--y">{{ STATUS_LABEL[t.status] }}</span>
             <span class="cg-chip cg-chip--ghost">{{ methodLabel }} · {{ t.settings.roundMinutes }} min</span>
+            <TournamentTags :tags="t.settings.tags" ghost />
           </div>
           <h1 class="cg-h1">{{ t.settings.name }}</h1>
           <p class="cg-h1 cg-outline-y" aria-hidden="true">{{ formatDateTitle(t.settings.date) }}</p>
