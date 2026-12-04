@@ -6,6 +6,7 @@
           <NuxtLink to="/eventos" class="cg-chip cg-chip--ghost"><UIcon name="ic:round-arrow-back" />Eventos</NuxtLink>
           <span v-if="live" class="cg-chip cg-chip--y"><i class="cg-live" />Ao vivo · {{ round?.label }}</span>
           <span v-else class="cg-chip cg-chip--y">{{ t.status === 'registration' ? 'Inscrições abertas' : STATUS_LABEL[t.status] }}</span>
+          <TournamentTags :tags="t.settings.tags" ghost />
         </div>
         <h1 class="cg-h1">{{ t.settings.name }}</h1>
         <p class="cg-h1 cg-outline-y" aria-hidden="true">{{ formatDateTitle(t.settings.date) }}</p>

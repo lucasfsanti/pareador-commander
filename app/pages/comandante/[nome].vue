@@ -3,16 +3,18 @@
     <section class="cg-hero">
       <div class="cg-hero__main">
         <div class="cg-hero__chips">
-          <NuxtLink to="/eventos?aba=comandantes" class="cg-chip cg-chip--ghost"><UIcon name="ic:round-arrow-back" />Comandantes</NuxtLink>
+          <NuxtLink :to="withTag('/eventos', { aba: 'comandantes' })" class="cg-chip cg-chip--ghost"><UIcon name="ic:round-arrow-back" />Comandantes</NuxtLink>
           <span v-if="stats.titles" class="cg-chip cg-chip--y"><UIcon name="ic:round-emoji-events" />{{ stats.titles }} {{ stats.titles === 1 ? 'título' : 'títulos' }}</span>
         </div>
         <h1 class="cg-h1">{{ commanderLabel(commander) }}</h1>
         <p class="cg-lede cg-hero__lede">
           <template v-if="splitCommanders(commander).length > 1">{{ commander }} · </template>
-          {{ stats.entries }} {{ stats.entries === 1 ? 'deck' : 'decks' }} de {{ stats.players }} {{ stats.players === 1 ? 'jogador' : 'jogadores' }}
+          {{ stats.entries }} {{ stats.entries === 1 ? 'deck' : 'decks' }} de {{ stats.players }} {{ stats.players === 1 ? 'jogador' : 'jogadores' }}<template v-if="tag"> em torneios do tipo {{ tag }}</template>
         </p>
       </div>
     </section>
+
+    <TagFilter v-model="tag" :tags="availableTags" />
 
     <div class="stats">
       <div class="cg-block cg-block--yellow stat"><b class="cg-num">{{ pct(stats.wins, stats.matches) }}</b><span>mesas vencidas ({{ stats.wins }}/{{ stats.matches }})</span></div>
@@ -47,7 +49,7 @@
           <tbody>
             <tr v-for="m in matchupPager.pageItems" :key="m.opponent">
               <td class="cmd">
-                <NuxtLink :to="commanderPath(m.opponent)" class="cmd__link">
+                <NuxtLink :to="withTag(commanderPath(m.opponent))" class="cmd__link">
                   <PlayerName :name="commanderLabel(m.opponent)" :commander="m.opponent" :sub="false" size="sm" />
                 </NuxtLink>
               </td>
@@ -130,7 +132,7 @@
             </thead>
             <tbody>
               <tr v-for="p in playerPager.pageItems" :key="p.player_id">
-                <td><NuxtLink :to="`/jogador/${p.player_id}`" class="link">{{ p.name }}</NuxtLink></td>
+                <td><NuxtLink :to="withTag(`/jogador/${p.player_id}`)" class="link">{{ p.name }}</NuxtLink></td>
                 <td class="num">{{ p.tournaments }}</td>
                 <td class="num hide-sm">{{ p.titles || '—' }}</td>
                 <td class="num">{{ p.wins }}-{{ p.draws }}-{{ p.losses }}</td>
@@ -149,9 +151,10 @@
           <NuxtLink :to="`/eventos/${g.tournament_id}`" class="lgroup">
             <span class="cg-num">{{ g.date ? formatDate(g.date) : '' }}</span>
             <b>{{ g.name }}</b>
+            <TournamentTags :tags="tagsOf(g.tournament_id)" class="lgroup__tags" />
           </NuxtLink>
           <div v-for="e in g.entries" :key="`${e.tournament_id}:${e.id}`" class="lrow">
-            <NuxtLink :to="`/jogador/${e.player_id}`" class="lrow__p">{{ e.name }}</NuxtLink>
+            <NuxtLink :to="withTag(`/jogador/${e.player_id}`)" class="lrow__p">{{ e.name }}</NuxtLink>
             <span class="cg-tag" :class="e.champion ? 'cg-tag--dark' : 'cg-tag--line'">{{ finish(e) }}</span>
             <span class="cg-muted cg-num lrow__ved" title="Vitórias-Empates-Derrotas no suíço">{{ e.wins }}-{{ e.draws }}-{{ e.losses }}</span>
             <UButton v-if="e.decklist" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" @click="() => { viewing = e }" />
@@ -189,6 +192,7 @@
 <script setup lang="ts">
 import { commanderPath, commanderSummary, compareByTournamentAndResult, listStats, playerRecords, type Matchup, type SeatRow } from '~/domain/commanderStats'
 import { commanderLabel, splitCommanders } from '~/domain/commanders'
+import { collectTags, hasTag } from '~/domain/tags'
 
 interface EntryRow {
   tournament_id: string
@@ -218,7 +222,7 @@ const { data, pending, error: fetchError } = useAsyncData(
   async () => {
     if (!sb) return null
     const c = commander.value
-    const [entries, seats, matchups] = await Promise.all([
+    const [entries, seats, matchups, tags] = await Promise.all([
       fetchAllPages<EntryRow>((from, to) => sb.from('tournament_entries')
         .select('tournament_id, id, player_id, name, decklist, rank, points, wins, draws, losses, top_cut_seed, champion, dropped_after_round, tournaments(name, date, player_count, status)', { count: 'exact' })
         .eq('commander', c)
@@ -232,15 +236,34 @@ const { data, pending, error: fetchError } = useAsyncData(
         .range(from, to) as unknown as PromiseLike<{ data: SeatRow[] | null; error: { message: string } | null; count: number | null }>),
       // Retrospecto pronto no banco (só torneios encerrados).
       sb.rpc('commander_matchups', { c }),
+      fetchTournamentTags(sb),
     ])
     if (matchups.error) throw new Error(matchups.error.message)
-    return { entries, seats, matchups: (matchups.data ?? []) as Matchup[] }
+    return { entries, seats, matchups: (matchups.data ?? []) as Matchup[], tags }
   },
   { server: false, watch: [() => cloud.isOrganizer.value] },
 )
 const error = computed(() => fetchError.value?.message)
 
-const entries = computed(() => [...(data.value?.entries ?? [])].sort(compareByTournamentAndResult))
+// ---------- tipo de torneio ----------
+const { tag, withTag } = useTagFilter()
+const tagsOf = (tournamentId: string) => data.value?.tags.get(tournamentId) ?? []
+const availableTags = computed(() => collectTags((data.value?.entries ?? []).map(e => tagsOf(e.tournament_id))))
+/** Com um tipo escolhido, o retrospecto vem do banco só com os torneios daquele tipo. */
+const { data: taggedMatchups } = useAsyncData(
+  () => `comandante-${commander.value}-tipo-${tag.value ?? ''}`,
+  async () => {
+    if (!sb || !tag.value) return null
+    const { data: rows, error: e } = await sb.rpc('commander_matchups', { c: commander.value, tag: tag.value })
+    if (e) throw new Error(e.message)
+    return (rows ?? []) as Matchup[]
+  },
+  { server: false, watch: [tag] },
+)
+const matchups = computed(() => (tag.value ? taggedMatchups.value : data.value?.matchups) ?? [])
+
+// Inscrições (e, por elas, os assentos) só dos torneios do tipo escolhido.
+const entries = computed(() => (data.value?.entries ?? []).filter(e => hasTag(tagsOf(e.tournament_id), tag.value)).sort(compareByTournamentAndResult))
 
 // Estatísticas só com torneios encerrados (os em andamento aparecem nas listas, ainda sem a lista do deck).
 const finishedEntries = computed(() => entries.value.filter(e => e.tournaments.status === 'finished'))
@@ -256,7 +279,7 @@ const formatAverage = (n: number) => n.toLocaleString('pt-BR', { maximumFraction
 const usage = (decks: number) => `${decks} de ${lists.value.total} ${lists.value.total === 1 ? 'lista' : 'listas'}`
 
 // Paginação de cada bloco.
-const matchupPager = reactive(usePaged(() => data.value?.matchups ?? [], 15))
+const matchupPager = reactive(usePaged(matchups, 15))
 const cardList = reactive(useShowMore(() => lists.value.cards, 30))
 const playerPager = reactive(usePaged(players, 15))
 const entryPager = reactive(usePaged(entries, 10))
@@ -308,6 +331,7 @@ async function copyDecklist() {
 .lgroup { display: flex; align-items: baseline; gap: 10px; padding: 10px 24px; background: var(--nevoa); border-bottom: 2px solid var(--lilas); }
 .lgroup span { color: var(--tinta); font-size: 13px; }
 .lgroup b { font-weight: 600; }
+.lgroup__tags { margin-left: auto; }
 .lgroup:hover b { text-decoration: underline; }
 .lrow { display: grid; grid-template-columns: minmax(0, 1fr) auto 56px 74px; align-items: center; gap: 10px; padding: 8px 16px 8px 24px; border-bottom: 2px solid var(--lilas); }
 .lrow:last-child { border-bottom: 0; }

@@ -72,6 +72,9 @@ continuar um torneio em outro computador, abra-o pela página do evento → **Ab
       torneios excluídos do site não voltam pela sincronização e somem dos outros computadores
    7. [`supabase/migrations/20261207000000_tamanho_da_lista.sql`](../supabase/migrations/20261207000000_tamanho_da_lista.sql) —
       o banco recusa inscrições online com lista fora do tamanho (100 cartas, ou 101 com companion)
+   8. [`supabase/migrations/20261208000000_tipos_de_torneio.sql`](../supabase/migrations/20261208000000_tipos_de_torneio.sql) —
+      estatísticas de jogadores e comandantes e retrospecto por tipo de torneio (as tags ficam em
+      `settings.tags` do documento público do torneio; sem ela, filtrar por tipo nas estatísticas falha)
 
    (Ou, com a [CLI do Supabase](https://supabase.com/docs/guides/cli): `supabase link` e `supabase db push`.)
 3. Autenticação, em **Authentication**:

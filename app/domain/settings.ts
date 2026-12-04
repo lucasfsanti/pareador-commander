@@ -1,3 +1,4 @@
+import { normalizeTags } from './tags'
 import type { IncompletePods, PairingMethod, ScoringConfig, ScoringType, SeatingMethod, TopCutSize, TournamentSettings } from './types'
 
 export const DEFAULT_SETTINGS: TournamentSettings = {
@@ -10,6 +11,7 @@ export const DEFAULT_SETTINGS: TournamentSettings = {
   scoring: { type: 'wdl', win: 5, draw: 1, loss: 0, placement: [4, 3, 2, 1, 0], bye: 5 },
   topCut: 0,
   opponentWinFloor: 0.25,
+  tags: [],
 }
 
 export const PAIRING_METHOD_OPTIONS: { value: PairingMethod; label: string; description: string }[] = [
@@ -94,5 +96,6 @@ export function normalizeSettings(input: LegacySettings = {}): TournamentSetting
     pairing: { ...DEFAULT_SETTINGS.pairing, ...input.pairing },
     scoring: { ...scoring, placement },
     topCutMinutes: input.topCutMinutes ?? input.roundMinutes ?? DEFAULT_SETTINGS.topCutMinutes,
+    tags: normalizeTags(input.tags),
   }
 }
