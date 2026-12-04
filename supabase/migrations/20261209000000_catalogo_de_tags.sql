@@ -66,3 +66,12 @@ from (
 where char_length(tag) between 1 and 30
 group by public.tag_key(tag)
 on conflict (key) do nothing;
+
+-- Tags iniciais do catálogo.
+insert into public.tournament_tags (key, name)
+select public.tag_key(name), name
+from unnest(array[
+  'Bracket 1', 'Bracket 2', 'Bracket 3', 'Bracket 4', 'Bracket 5',
+  'Tribal', '500', 'cEDH', 'Liga Mensal', 'Playoffs'
+]) as t(name)
+on conflict (key) do nothing;
