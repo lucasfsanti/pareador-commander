@@ -40,6 +40,12 @@ Só organizadores gravam torneios; jogadores só mexem na própria inscrição e
 funções `register_for_tournament`, `withdraw_registration` e `update_profile`. A função `my_decklists`
 devolve ao jogador logado as próprias listas de torneios ainda não encerrados.
 
+O banco também confere o **tamanho da lista** das inscrições online (`decklist_error`, usada por
+`register_for_tournament` e por uma regra na tabela `registrations`): exatamente 100 cartas contando
+o(s) comandante(s), 101 com um companion, ou sem lista. É a mesma regra do site
+(`app/domain/decklist.ts`); mudou num lugar, mude no outro. Inscrições que já existiam não são
+conferidas de novo. Os torneios salvos pelo organizador não são recusados por isso.
+
 Inscrições feitas pela conta já chegam ligadas ao jogador. As digitadas pelo organizador (quem não
 tem conta, importação do EventLink) são ligadas ao cadastro pelo **e-mail**, senão pelo **id do EventLink**,
 senão pelo **nome** (sem diferenciar maiúsculas). Uma vez ligada, a inscrição mantém o jogador
@@ -64,6 +70,8 @@ continuar um torneio em outro computador, abra-o pela página do evento → **Ab
       retrospecto da página do comandante calculado no banco
    6. [`supabase/migrations/20261206000000_torneios_excluidos.sql`](../supabase/migrations/20261206000000_torneios_excluidos.sql) —
       torneios excluídos do site não voltam pela sincronização e somem dos outros computadores
+   7. [`supabase/migrations/20261207000000_tamanho_da_lista.sql`](../supabase/migrations/20261207000000_tamanho_da_lista.sql) —
+      o banco recusa inscrições online com lista fora do tamanho (100 cartas, ou 101 com companion)
 
    (Ou, com a [CLI do Supabase](https://supabase.com/docs/guides/cli): `supabase link` e `supabase db push`.)
 3. Autenticação, em **Authentication**:

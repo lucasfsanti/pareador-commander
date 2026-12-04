@@ -16,6 +16,9 @@
  * comandante(s) — partner e Background incluídos —, ou 101 com um companion.
  * Sideboard/maybeboard não conta. Sem lista nenhuma (0 cartas) também vale:
  * é o campo em branco, para informar só o comandante ou nada.
+ * O banco confere a mesma regra nas inscrições online
+ * (`decklist_error`, supabase/migrations/20261207000000_tamanho_da_lista.sql):
+ * mudou aqui, mude lá.
  */
 
 export type DeckSection = 'commander' | 'companion' | 'deck' | 'sideboard'
