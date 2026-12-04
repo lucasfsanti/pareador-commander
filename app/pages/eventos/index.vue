@@ -243,7 +243,9 @@ const error = computed(() => fetchError.value?.message ?? taggedError.value?.mes
 
 // ---------- tipo de torneio ----------
 const { tag, withTag } = useTagFilter()
-const availableTags = computed(() => collectTags((data.value?.tournaments ?? []).map(t => t.tags)))
+const catalog = useTagCatalog()
+/** Todo tipo já usado, mesmo que os torneios dele tenham sido excluídos. */
+const availableTags = computed(() => collectTags([catalog.tags.value, ...(data.value?.tournaments ?? []).map(t => t.tags)]))
 /** Com um tipo escolhido, as estatísticas vêm do banco só com os torneios daquele tipo. */
 const { data: tagged, pending: taggedPending, error: taggedError } = useAsyncData(
   () => `eventos-tipo-${tab.value === 'tournaments' ? '' : tag.value ?? ''}`,

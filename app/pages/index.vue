@@ -73,7 +73,9 @@ import { collectTags, hasTag } from '~/domain/tags'
 const { tournaments, importBackup } = useTournaments()
 const cloud = useCloudSync()
 const { tag } = useTagFilter()
-const availableTags = computed(() => collectTags(tournaments.value.map(t => t.settings.tags)))
+const catalog = useTagCatalog()
+/** Todo tipo já usado, mesmo sem torneio (excluído) — o filtro mostra a lista vazia. */
+const availableTags = computed(() => collectTags([catalog.tags.value, ...tournaments.value.map(t => t.settings.tags)]))
 const shown = computed(() => tournaments.value.filter(t => hasTag(t.settings.tags, tag.value)))
 const pager = reactive(usePaged(shown, 12))
 

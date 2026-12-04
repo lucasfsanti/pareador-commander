@@ -205,8 +205,10 @@ const entries = computed(() => {
   return rows.sort((a, b) => (b.tournaments.date ?? '').localeCompare(a.tournaments.date ?? ''))
 })
 
-/** Tipos dos torneios do jogador, para o filtro. */
+/** Para o filtro: todo tipo já usado (do jogador ou não, mesmo de torneios excluídos). */
+const catalog = useTagCatalog()
 const availableTags = computed(() => collectTags([
+  catalog.tags.value,
   ...(data.value?.entries ?? []).map(e => tagsOf(e.tournament_id)),
   ...(myLists.value ?? []).map(m => tagsOf(m.tournament_id)),
 ]))

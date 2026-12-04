@@ -51,8 +51,10 @@ export function hasTag(tags: readonly string[] | null | undefined, tag: string |
 export function collectTags(lists: Iterable<readonly string[] | null | undefined>): string[] {
   const byKey = new Map<string, string>()
   for (const list of lists) {
-    for (const tag of normalizeTags(list ?? [])) {
-      if (!byKey.has(tagKey(tag))) byKey.set(tagKey(tag), tag)
+    // Sem o limite de 8 de `normalizeTags`: esse é por torneio, não para o catálogo.
+    for (const raw of list ?? []) {
+      const tag = typeof raw === 'string' ? normalizeTag(raw) : ''
+      if (tag && !byKey.has(tagKey(tag))) byKey.set(tagKey(tag), tag)
     }
   }
   const order = (t: string) => {

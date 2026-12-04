@@ -75,6 +75,9 @@ continuar um torneio em outro computador, abra-o pela página do evento → **Ab
    8. [`supabase/migrations/20261208000000_tipos_de_torneio.sql`](../supabase/migrations/20261208000000_tipos_de_torneio.sql) —
       estatísticas de jogadores e comandantes e retrospecto por tipo de torneio (as tags ficam em
       `settings.tags` do documento público do torneio; sem ela, filtrar por tipo nas estatísticas falha)
+   9. [`supabase/migrations/20261209000000_catalogo_de_tipos.sql`](../supabase/migrations/20261209000000_catalogo_de_tipos.sql) —
+      catálogo dos tipos já usados (`tournament_tags`), que não perde um tipo quando os torneios dele
+      são excluídos: segue nas sugestões e nos filtros
 
    (Ou, com a [CLI do Supabase](https://supabase.com/docs/guides/cli): `supabase link` e `supabase db push`.)
 3. Autenticação, em **Authentication**:

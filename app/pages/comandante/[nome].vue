@@ -33,7 +33,7 @@
         adversários ao mesmo tempo: a mesa conta uma vez para cada um, e a vitória pode ter sido de um terceiro. No espelho, cada
         assento conta: uma mesa com dois iguais entra duas vezes.
       </p>
-      <p v-if="!matchupPager.total" class="cg-block__body cg-muted">Nenhuma mesa com resultado ainda.</p>
+      <p v-if="!matchupPager.total" class="cg-block__body cg-muted">{{ tag ? `Nenhuma mesa com resultado em torneios do tipo “${tag}”.` : 'Nenhuma mesa com resultado ainda.' }}</p>
       <div v-else class="scroll">
         <table class="cg-table">
           <thead>
@@ -71,7 +71,7 @@
         <h2 class="cg-h2">Cartas mais jogadas</h2>
         <span v-if="lists.total" class="cg-muted cg-num">{{ lists.total }} {{ lists.total === 1 ? 'lista' : 'listas' }}</span>
       </div>
-      <p v-if="!lists.total" class="cg-block__body cg-muted">Nenhuma lista de torneio encerrado ainda.</p>
+      <p v-if="!lists.total" class="cg-block__body cg-muted">{{ tag ? `Nenhuma lista de torneio do tipo “${tag}”.` : 'Nenhuma lista de torneio encerrado ainda.' }}</p>
       <template v-else>
         <div class="basics">
           <h3 class="cg-h3">Terrenos básicos</h3>
@@ -118,7 +118,7 @@
     <div class="duo">
       <section class="cg-block">
         <div class="cg-block__head"><h2 class="cg-h2">Jogadores · {{ players.length }}</h2></div>
-        <p v-if="!players.length" class="cg-block__body cg-muted">Nenhum torneio encerrado ainda.</p>
+        <p v-if="!players.length" class="cg-block__body cg-muted">{{ tag ? `Nenhum torneio do tipo “${tag}”.` : 'Nenhum torneio encerrado ainda.' }}</p>
         <div v-else class="scroll">
           <table class="cg-table cg-table--compact">
             <thead>
@@ -248,7 +248,9 @@ const error = computed(() => fetchError.value?.message)
 // ---------- tipo de torneio ----------
 const { tag, withTag } = useTagFilter()
 const tagsOf = (tournamentId: string) => data.value?.tags.get(tournamentId) ?? []
-const availableTags = computed(() => collectTags((data.value?.entries ?? []).map(e => tagsOf(e.tournament_id))))
+/** Para o filtro: todo tipo já usado (com o comandante ou não, mesmo de torneios excluídos). */
+const catalog = useTagCatalog()
+const availableTags = computed(() => collectTags([catalog.tags.value, ...(data.value?.entries ?? []).map(e => tagsOf(e.tournament_id))]))
 /** Com um tipo escolhido, o retrospecto vem do banco só com os torneios daquele tipo. */
 const { data: taggedMatchups } = useAsyncData(
   () => `comandante-${commander.value}-tipo-${tag.value ?? ''}`,

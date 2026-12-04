@@ -146,7 +146,7 @@
 
 <script setup lang="ts">
 import { suggestedSwissRounds } from '~/domain/pods'
-import { normalizeTag, normalizeTags, TAG_SUGGESTIONS, collectTags } from '~/domain/tags'
+import { normalizeTag, normalizeTags, collectTags } from '~/domain/tags'
 import {
   defaultPairDownGap, INCOMPLETE_POD_OPTIONS, matchingPreset, PAIRING_METHOD_OPTIONS, SCORING_PRESETS, SCORING_TYPE_OPTIONS,
   SEATING_OPTIONS, TOP_CUT_OPTIONS,
@@ -158,14 +158,14 @@ const settings = defineModel<TournamentSettings>({ required: true })
 const suggested = computed(() => suggestedSwissRounds(props.playerCount ?? 0))
 const radioUi = { fieldset: 'grid gap-2 sm:grid-cols-2 w-full', item: 'w-full' }
 
-// Tipo do torneio: sugestões, mais os tipos já usados nos torneios deste navegador.
-const { tournaments } = useTournaments()
+// Tipo do torneio: sugestões, mais todo tipo já usado (mesmo de torneios excluídos).
+const catalog = useTagCatalog()
 const tagSearch = ref('')
 const tags = computed({
   get: () => settings.value.tags ?? [],
   set: (value: string[]) => { settings.value.tags = normalizeTags(value) },
 })
-const tagItems = computed(() => collectTags([[...TAG_SUGGESTIONS], ...tournaments.value.map(t => t.settings.tags), tags.value]))
+const tagItems = computed(() => collectTags([catalog.suggestions.value, tags.value]))
 function addTag(item: string) {
   const tag = normalizeTag(item)
   if (tag) tags.value = [...tags.value, tag]

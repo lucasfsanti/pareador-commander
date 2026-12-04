@@ -23,7 +23,8 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
     até 8 por torneio. Filtram a lista de torneios (inicial e `/eventos`) e separam as estatísticas de
     jogadores e comandantes, as páginas de jogador e de comandante (resultados, listas, retrospecto) —
     o filtro fica no endereço (`?tipo=cEDH`) e acompanha os links. Maiúsculas e acentos não contam
-    ("cedh" vira "cEDH").
+    ("cedh" vira "cEDH"). Um tipo já usado não some quando seus torneios são excluídos: continua nas
+    sugestões e nos filtros (catálogo no navegador e, com o histórico online, no banco).
 - **Página de inscrição** (`/torneio/:id/inscricao`): nome, e-mail e **lista do deck no formato
   MTG Arena**, com validação na hora. Só são aceitas listas com **exatamente 100 cartas** contando
   o(s) comandante(s) (partner e Background incluídos), **101 com companion**, ou o campo em branco (só o
