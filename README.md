@@ -50,7 +50,8 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
   - **contas de jogador** (`/conta`): nome e e-mail vêm do cadastro, não da inscrição de cada torneio;
   - **inscrição pelo celular** na página pública do evento (`/eventos/:id`), com a lista validada na hora;
     o app do organizador recebe as inscrições sozinho. O jogador pode **reaproveitar uma lista que já
-    inscreveu**: cada lista aparece com o comandante e o nome e a data do último torneio em que foi inscrita
+    inscreveu**, escolhida num menu que mostra o comandante e o nome e a data do último torneio em que
+    ela foi inscrita; a lista escolhida aparece no campo da lista para conferir ou editar
     (a mesma lista exportada de novo, com outras coleções ou outra ordem, conta como uma só);
   - **acompanhamento ao vivo**: a mesma página mostra a mesa e o assento do jogador, a classificação e
     as rodadas; **listas só ficam públicas com o torneio encerrado** (antes disso, só o próprio jogador vê

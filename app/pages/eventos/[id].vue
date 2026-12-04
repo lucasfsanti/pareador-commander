@@ -59,35 +59,26 @@
           Inscrevendo como <strong>{{ cloud.profile.value?.name ?? '…' }}</strong>
           ({{ cloud.session.value.user.email }}) · <NuxtLink to="/conta" class="underline">alterar nome</NuxtLink>
         </p>
-        <div v-if="savedDeckList.total" class="saved">
-          <p class="saved__title">
-            <UIcon name="ic:round-history" />Usar uma lista que você já inscreveu
-          </p>
-          <button
-            v-for="d in savedDeckList.visible"
-            :key="d.key"
-            type="button"
-            class="saved__row"
-            :class="{ 'saved__row--on': d.key === formDeckKey }"
-            :aria-pressed="d.key === formDeckKey"
-            @click="useSavedDeck(d)"
+        <UFormField v-if="myDecks.length" label="Usar uma lista que você já inscreveu" help="A lista escolhida aparece no campo abaixo; confira ou edite antes de se inscrever.">
+          <USelectMenu
+            v-model="selectedDeckKey"
+            :items="savedDeckItems"
+            value-key="value"
+            :filter-fields="['label', 'description']"
+            :search-input="{ placeholder: 'Buscar por comandante ou torneio' }"
+            icon="ic:round-history"
+            size="lg"
+            class="w-full"
           >
-            <PlayerName :name="commanderLabel(d.commander) || 'Sem comandante'" :commander="d.commander" :sub="savedDeckSub(d)" size="sm">
-              <template #end>
-                <UIcon v-if="d.key === formDeckKey" name="ic:round-check-circle" class="saved__check" />
-              </template>
-            </PlayerName>
-          </button>
-          <UButton
-            v-if="savedDeckList.remaining"
-            size="sm"
-            variant="outline"
-            icon="ic:round-expand-more"
-            :label="`Mostrar mais (${Math.min(savedDeckList.step, savedDeckList.remaining)})`"
-            class="saved__more"
-            @click="savedDeckList.more()"
-          />
-        </div>
+            <template #default="{ ui }">
+              <span v-if="selectedDeck" class="saved__pick">
+                <b>{{ commanderLabel(selectedDeck.commander) || 'Sem comandante' }}</b>
+                <span class="cg-muted">{{ savedDeckSub(selectedDeck) }}</span>
+              </span>
+              <span v-else :class="ui.placeholder()">Escolha uma lista anterior</span>
+            </template>
+          </USelectMenu>
+        </UFormField>
         <UFormField label="Lista do deck (formato MTG Arena)" help="No Moxfield/Archidekt: Export → MTG Arena. Inclua a seção “Commander”. A lista só fica pública quando o torneio terminar.">
           <UTextarea v-model="form.decklist" :rows="10" class="w-full font-mono text-xs" :placeholder="DECK_PLACEHOLDER" />
         </UFormField>
@@ -327,8 +318,22 @@ const { data: myDeckUses } = useAsyncData(
 )
 /** Listas já usadas em outros torneios, da usada mais recentemente para a mais antiga. */
 const myDecks = computed(() => savedDecks(myDeckUses.value ?? [], id.value))
-const savedDeckList = reactive(useShowMore(myDecks, 3))
 const formDeckKey = computed(() => (form.decklist.trim() ? deckKey(form.decklist) : ''))
+/** Opções do menu: comandante; embaixo, o último torneio em que a lista foi inscrita. */
+const savedDeckItems = computed(() => myDecks.value.map(d => ({
+  value: d.key,
+  label: commanderLabel(d.commander) || 'Sem comandante',
+  description: savedDeckSub(d),
+})))
+/** A lista anterior que está no campo "Lista do deck" (some se o jogador editar a lista). */
+const selectedDeck = computed(() => myDecks.value.find(d => d.key === formDeckKey.value))
+const selectedDeckKey = computed({
+  get: () => selectedDeck.value?.key,
+  set: (key) => {
+    const d = myDecks.value.find(x => x.key === key)
+    if (d) useSavedDeck(d)
+  },
+})
 
 /** Último torneio em que a lista foi inscrita: "Liga cEDH Novembro · 08/11/2026". */
 function savedDeckSub(d: SavedDeck): string {
@@ -530,14 +535,8 @@ async function deleteHere() {
 
 .register { max-width: 860px; }
 .register__cta { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
-.saved { display: flex; flex-direction: column; gap: 8px; }
-.saved__title { display: flex; align-items: center; gap: 6px; margin: 0; font: 600 14px/1.3 var(--f-sans); }
-.saved__row { display: flex; width: 100%; padding: 0; border: 2px solid var(--lilas); border-radius: 14px; overflow: hidden; background: var(--branco); text-align: left; cursor: pointer; }
-.saved__row > :deep(.pn) { flex: 1; }
-.saved__row:hover, .saved__row:focus-visible { border-color: var(--dark); }
-.saved__row--on { border-color: var(--dark); box-shadow: 0 0 0 3px var(--amarelo); }
-.saved__check { width: 22px; height: 22px; color: var(--verde); }
-.saved__more { align-self: flex-start; }
+.saved__pick { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; text-align: left; }
+.saved__pick b { font-weight: 600; }
 .preview { display: flex; margin: 4px -24px 0; border-top: 2px solid var(--lilas); }
 
 .round-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
