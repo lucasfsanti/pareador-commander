@@ -19,8 +19,8 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
   - **Pontuação:** vitória/empate/derrota (modelos cEDH 5/1/0 e clássico 3/1/0) ou
     **por colocação** (ex.: 4/3/2/1); pontos do bye configuráveis.
   - **Top cut:** sem top cut, Top 4, Top 10 ou Top 16.
-  - **Tags:** livres, com sugestões (cEDH, Casual, Evento, Tribal, 500, Bracket 1 a 5),
-    até 8 por torneio. Filtram a lista de torneios (inicial e `/eventos`) e separam as estatísticas de
+  - **Tags:** livres, até 8 por torneio; as tags padrão (Bracket 1 a 5, Tribal, 500, cEDH, Liga Mensal,
+    Playoffs) ficam no banco, não no app, e são carregadas ao abrir o formulário. Filtram a lista de torneios (inicial e `/eventos`) e separam as estatísticas de
     jogadores e comandantes, as páginas de jogador e de comandante (resultados, listas, retrospecto) —
     o filtro fica no endereço (`?tag=cEDH`) e acompanha os links. Maiúsculas e acentos não contam
     ("cedh" vira "cEDH"). Uma tag já usada não some quando seus torneios são excluídos: continua nas

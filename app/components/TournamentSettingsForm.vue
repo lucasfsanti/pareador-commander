@@ -13,7 +13,7 @@
       </div>
       <UFormField
         label="Tags"
-        help="Separam as estatísticas de jogadores e comandantes e filtram o histórico. Escolha nas sugestões ou digite uma tag nova e tecle Enter."
+        help="Separam as estatísticas de jogadores e comandantes e filtram o histórico. Escolha uma tag da lista ou digite uma nova e tecle Enter."
       >
         <UInputMenu
           v-model="tags"
@@ -25,7 +25,7 @@
           ignore-filter
           open-on-click
           icon="ic:round-sell"
-          placeholder="cEDH, Casual, Bracket 3…"
+          placeholder="Escolha ou crie tags…"
           class="w-full"
           :ui="{ content: 'tag-picker' }"
           @create="addTag"
@@ -165,11 +165,11 @@ const settings = defineModel<TournamentSettings>({ required: true })
 const suggested = computed(() => suggestedSwissRounds(props.playerCount ?? 0))
 const radioUi = { fieldset: 'grid gap-2 sm:grid-cols-2 w-full', item: 'w-full' }
 
-// Tags do torneio: sugestões, mais toda tag já usada (mesmo de torneios excluídos),
-// 25 por vez: rolar até o fim da lista carrega mais.
+// Tags do torneio: as do catálogo no banco (padrão e já usadas, mesmo de torneios
+// excluídos), 25 por vez: a primeira página ao abrir o formulário, as outras ao rolar.
 const tagSearch = ref('')
 const tagMenuOpen = ref(false)
-const picker = useTagPicker(tagSearch, tagMenuOpen)
+const picker = useTagPicker(tagSearch)
 const tags = computed({
   get: () => settings.value.tags ?? [],
   set: (value: string[]) => { settings.value.tags = normalizeTags(value) },

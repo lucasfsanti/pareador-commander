@@ -1,17 +1,18 @@
 import { computed, onScopeDispose, ref, watch, type Ref } from 'vue'
-import { collectTags, pickTags, TAG_PAGE_SIZE, TAG_SUGGESTIONS, tagKey } from '~/domain/tags'
+import { collectTags, pickTags, TAG_PAGE_SIZE, tagKey } from '~/domain/tags'
 import { useTournaments } from './useTournaments'
 
 /**
- * Catálogo de tags: toda tag já usada num torneio, mesmo que os torneios
- * dela tenham sido excluídos. Alimenta as sugestões do
- * formulário e as opções dos filtros.
+ * Catálogo de tags: as tags padrão (cadastradas no banco) e toda tag já
+ * usada num torneio, mesmo que os torneios dela tenham sido excluídos.
+ * Alimenta o seletor do formulário e as opções dos filtros; o app não tem
+ * lista própria de sugestões.
  *
  * Junta duas fontes, e nenhuma delas esquece uma tag:
  * - a do navegador (`localStorage`): as tags dos torneios deste computador,
  *   guardadas assim que aparecem num torneio — vale sem internet e antes de
  *   o torneio ser enviado;
- * - a do banco (`tournament_tags`): as tags de todos os torneios enviados,
+ * - a do banco (`tournament_tags`): as tags padrão e as de todos os torneios enviados,
  *   de qualquer computador (lida uma vez por visita; sem o banco configurado,
  *   ou antes da migração, fica só a do navegador).
  */
@@ -60,25 +61,23 @@ export function useTagCatalog() {
     }, () => { cloudRequested = false })
   }
 
-  /** Tags já usadas (no navegador ou no banco), sem repetidas, as sugestões primeiro. */
-  const tags = computed(() => collectTags([localTags.value, cloudTags.value]))
-  /** Para o formulário: as sugestões e todas as tags já usadas. */
-  const suggestions = computed(() => collectTags([[...TAG_SUGGESTIONS], tags.value]))
+  /** Tags do catálogo (banco e navegador), sem repetidas; vale a grafia do banco. */
+  const tags = computed(() => collectTags([cloudTags.value, localTags.value]))
 
-  return { tags, suggestions }
+  return { tags }
 }
 
 /** Escapa `%`, `_` e `\\` para usar o texto dentro de um padrão `like`. */
 const likeEscape = (text: string) => text.replace(/[\\%_]/g, c => `\\${c}`)
 
 /**
- * Seletor de tags com carregamento sob demanda: mostra 25 por vez e, ao
- * rolar até o fim (`more()`), mais 25. Do banco, busca só o necessário, em
- * páginas de 25 em ordem de chave e já filtradas pela busca; as tags do
- * navegador entram na mesma ordem. Só começa a buscar quando `active` (o menu
- * aberto); mudar a busca recomeça do início.
+ * Seletor de tags com carregamento sob demanda: a primeira página (25) vem
+ * do banco assim que a página do formulário abre; ao rolar até o fim
+ * (`more()`), mais 25. Do banco, busca só o necessário, em páginas de 25 em
+ * ordem de chave e já filtradas pela busca; as tags do navegador entram na
+ * mesma ordem. Mudar a busca recomeça do início.
  */
-export function useTagPicker(search: Ref<string>, active: Ref<boolean>) {
+export function useTagPicker(search: Ref<string>) {
   const sb = useSupabase()
   const limit = ref(TAG_PAGE_SIZE)
   const cloud = ref<string[]>([])
@@ -121,8 +120,8 @@ export function useTagPicker(search: Ref<string>, active: Ref<boolean>) {
   const typing = ref(false)
 
   // Busca páginas do banco até ter o bastante para a página pedida.
-  watch([active, () => view.value.needsCloud, loading, typing], () => {
-    if (active.value && view.value.needsCloud && !loading.value && !typing.value) void fetchPage()
+  watch([() => view.value.needsCloud, loading, typing], () => {
+    if (view.value.needsCloud && !loading.value && !typing.value) void fetchPage()
   }, { immediate: true })
 
   let timer: ReturnType<typeof setTimeout> | undefined
