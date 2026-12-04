@@ -2,7 +2,7 @@
   <div class="deck">
     <p v-if="deck.commanders.length" class="deck__ok">
       <UIcon name="ic:round-shield" />
-      <span><strong>{{ deck.commanders.join(' + ') }}</strong> · {{ deck.mainCount }} cartas<template v-if="deck.name"> · “{{ deck.name }}”</template></span>
+      <span><strong>{{ deck.commanders.join(' + ') }}</strong> · {{ deck.mainCount + deck.companionCount }} cartas<template v-if="deck.companionCount"> com companion</template><template v-if="deck.name"> · “{{ deck.name }}”</template></span>
     </p>
     <p v-for="e in deck.errors" :key="e" class="deck__err">✕ {{ e }}</p>
     <p v-for="w in deck.warnings" :key="w" class="deck__warn">⚠ {{ w }}</p>

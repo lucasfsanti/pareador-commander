@@ -24,13 +24,13 @@ describe('parseArenaDecklist', () => {
     expect(deck.commanders).toEqual(['Tymna the Weaver', 'Esika, God of the Tree'])
   })
 
-  it('avisa sobre cópias repetidas e tamanho errado, mas libera básicos e Relentless Rats', () => {
+  it('avisa sobre cópias repetidas, mas libera básicos e Relentless Rats; tamanho errado é erro', () => {
     const deck = parseArenaDecklist('Commander\n1 Najeela, the Blade-Blossom\nDeck\n2 Sol Ring\n20 Relentless Rats\n8 Seven Dwarves\n10 Mountain')
     expect(deck.warnings.some(w => w.includes('Sol Ring'))).toBe(true)
     expect(deck.warnings.some(w => w.includes('Seven Dwarves') && w.includes('máximo 7'))).toBe(true)
     expect(deck.warnings.some(w => w.includes('Relentless Rats'))).toBe(false)
     expect(deck.warnings.some(w => w.includes('Mountain'))).toBe(false)
-    expect(deck.warnings.some(w => w.includes('41 cartas'))).toBe(true)
+    expect(deck.errors).toEqual(['A lista tem 41 cartas contando o(s) comandante(s); precisa ter exatamente 100 (101 com companion).'])
   })
 
   it('identifica o comandante isolado no fim quando não há seções', () => {
@@ -41,6 +41,36 @@ describe('parseArenaDecklist', () => {
   it('aponta linhas inválidas', () => {
     const deck = parseArenaDecklist('Commander\nKinnan sem quantidade')
     expect(deck.errors[0]).toMatch(/Linha 2/)
+  })
+})
+
+describe('tamanho da lista', () => {
+  const deckOf = (main: number, extra = '') =>
+    `Commander\n1 Tymna the Weaver\n1 Thrasios, Triton Hero\n${extra}\nDeck\n${main - 2} Island\n`
+
+  it('aceita exatamente 100 cartas contando os dois comandantes', () => {
+    expect(parseArenaDecklist(deckOf(100)).errors).toEqual([])
+  })
+
+  it('recusa 99 e 101 sem companion', () => {
+    expect(parseArenaDecklist(deckOf(99)).errors[0]).toMatch(/99 cartas.*exatamente 100/)
+    expect(parseArenaDecklist(deckOf(101)).errors[0]).toMatch(/101 cartas.*exatamente 100/)
+  })
+
+  it('com companion, aceita 101 (100 + companion) e recusa o resto', () => {
+    const ok = parseArenaDecklist(deckOf(100, 'Companion\n1 Jegantha, the Wellspring'))
+    expect(ok.errors).toEqual([])
+    expect(ok.companionCount).toBe(1)
+    expect(parseArenaDecklist(deckOf(99, 'Companion\n1 Jegantha, the Wellspring')).errors[0]).toMatch(/100 cartas.*exatamente 101/)
+    expect(parseArenaDecklist(deckOf(100, 'Companion\n1 Jegantha, the Wellspring\n1 Lurrus of the Dream-Den')).errors[0]).toMatch(/só pode haver um companion/)
+  })
+
+  it('sideboard não conta', () => {
+    expect(parseArenaDecklist(`${deckOf(100)}\nSideboard\n5 Mountain`).errors).toEqual([])
+  })
+
+  it('texto sem nenhuma carta é recusado (para não ter lista, o campo fica em branco)', () => {
+    expect(parseArenaDecklist('Commander\nDeck\n').errors[0]).toMatch(/deixe o campo em branco/)
   })
 })
 

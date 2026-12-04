@@ -59,7 +59,27 @@
           Inscrevendo como <strong>{{ cloud.profile.value?.name ?? '…' }}</strong>
           ({{ cloud.session.value.user.email }}) · <NuxtLink to="/conta" class="underline">alterar nome</NuxtLink>
         </p>
-        <UFormField label="Lista do deck (formato MTG Arena)" help="No Moxfield/Archidekt: Export → MTG Arena. Na LigaMagic: abra o deck, clique em Exportar → Magic Arena (MTGA) e copie o texto. Inclua a seção “Commander”. A lista só fica pública quando o torneio terminar.">
+        <UFormField v-if="myDecks.length" label="Usar uma lista que você já inscreveu" help="A lista escolhida aparece no campo abaixo; confira ou edite antes de se inscrever.">
+          <USelectMenu
+            v-model="selectedDeckKey"
+            :items="savedDeckItems"
+            value-key="value"
+            :filter-fields="['label', 'description']"
+            :search-input="{ placeholder: 'Buscar por comandante ou torneio' }"
+            icon="ic:round-history"
+            size="lg"
+            class="w-full"
+          >
+            <template #default="{ ui }">
+              <span v-if="selectedDeck" class="saved__pick">
+                <b>{{ commanderLabel(selectedDeck.commander) || 'Sem comandante' }}</b>
+                <span class="cg-muted">{{ savedDeckSub(selectedDeck) }}</span>
+              </span>
+              <span v-else :class="ui.placeholder()">Escolha uma lista anterior</span>
+            </template>
+          </USelectMenu>
+        </UFormField>
+        <UFormField label="Lista do deck (formato MTG Arena)" help="No Moxfield/Archidekt: Export → MTG Arena. Na LigaMagic: abra o deck, clique em Exportar → Magic Arena (MTGA) e copie o texto. Inclua a seção “Commander”. Exatamente 100 cartas contando o(s) comandante(s), ou 101 com companion. Em branco: sem lista. A lista só fica pública quando o torneio terminar.">
           <UTextarea v-model="form.decklist" :rows="10" class="w-full font-mono text-xs" :placeholder="DECK_PLACEHOLDER" />
         </UFormField>
         <DeckCheck v-if="deck" :deck="deck" />
@@ -179,6 +199,7 @@ import type { PublicPlayer, PublicTournament } from '~/domain/cloud'
 import { listsArePublic } from '~/domain/cloud'
 import { canonicalCommander } from '~/composables/useScryfallCommanders'
 import { commanderLabel, splitCommanders } from '~/domain/commanders'
+import { deckKey, savedDecks, type DeckUse, type SavedDeck } from '~/domain/deckHistory'
 import { parseArenaDecklist } from '~/domain/decklist'
 import { decklistsText } from '~/domain/exporters'
 import { computeStandings } from '~/domain/standings'
@@ -274,6 +295,62 @@ async function loadMyRegistration() {
   form.commander = row?.decklist ? '' : row?.commander ?? ''
 }
 watch(myPlayerId, loadMyRegistration, { immediate: true })
+
+// ---------- listas anteriores ----------
+/** Inscrições do jogador logado com lista: do histórico (torneios encerrados) e as privadas (em andamento). */
+const { data: myDeckUses } = useAsyncData(
+  () => `minhas-listas-anteriores-${myPlayerId.value ?? ''}`,
+  async (): Promise<DeckUse[]> => {
+    if (!sb || !myPlayerId.value) return []
+    const [past, current] = await Promise.all([
+      sb.from('tournament_entries').select('tournament_id, commander, decklist, tournaments(name, date)')
+        .eq('player_id', myPlayerId.value).not('decklist', 'is', null),
+      sb.rpc('my_decklists'),
+    ])
+    const uses: DeckUse[] = []
+    for (const e of (past.data ?? []) as unknown as { tournament_id: string; commander: string | null; decklist: string | null; tournaments: { name: string; date: string | null } | null }[])
+      uses.push({ tournamentId: e.tournament_id, tournamentName: e.tournaments?.name ?? '', date: e.tournaments?.date ?? null, commander: e.commander, decklist: e.decklist })
+    for (const m of (current.data ?? []) as { tournament_id: string; name: string; date: string | null; commander: string | null; decklist: string | null }[])
+      uses.push({ tournamentId: m.tournament_id, tournamentName: m.name, date: m.date, commander: m.commander, decklist: m.decklist })
+    return uses
+  },
+  { server: false, watch: [myPlayerId] },
+)
+/** Listas já usadas em outros torneios, da usada mais recentemente para a mais antiga. */
+const myDecks = computed(() => savedDecks(myDeckUses.value ?? [], id.value))
+const formDeckKey = computed(() => (form.decklist.trim() ? deckKey(form.decklist) : ''))
+/** Opções do menu: comandante; embaixo, o último torneio em que a lista foi inscrita. */
+const savedDeckItems = computed(() => myDecks.value.map(d => ({
+  value: d.key,
+  label: commanderLabel(d.commander) || 'Sem comandante',
+  description: savedDeckSub(d),
+})))
+/** A lista anterior que está no campo "Lista do deck" (some se o jogador editar a lista). */
+const selectedDeck = computed(() => myDecks.value.find(d => d.key === formDeckKey.value))
+const selectedDeckKey = computed({
+  get: () => selectedDeck.value?.key,
+  set: (key) => {
+    const d = myDecks.value.find(x => x.key === key)
+    if (d) useSavedDeck(d)
+  },
+})
+
+/** Último torneio em que a lista foi inscrita: "Liga cEDH Novembro · 08/11/2026". */
+function savedDeckSub(d: SavedDeck): string {
+  const { name, date } = d.lastTournament
+  return [name || 'Torneio sem nome', date ? formatDate(date) : ''].filter(Boolean).join(' · ')
+}
+
+function useSavedDeck(d: SavedDeck) {
+  if (d.key === formDeckKey.value) return
+  // Só pergunta se a lista do formulário foi digitada agora (não é a inscrição salva nem outra lista anterior).
+  const typed = !!formDeckKey.value
+    && formDeckKey.value !== (myRegistration.value?.decklist ? deckKey(myRegistration.value.decklist) : '')
+    && !myDecks.value.some(s => s.key === formDeckKey.value)
+  if (typed && !confirm('Trocar a lista que está no formulário por esta?')) return
+  form.decklist = d.decklist
+  form.commander = parseArenaDecklist(d.decklist).commanders.length ? '' : d.commander ?? ''
+}
 
 async function register() {
   if (!sb) return
@@ -458,6 +535,8 @@ async function deleteHere() {
 
 .register { max-width: 860px; }
 .register__cta { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+.saved__pick { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; text-align: left; }
+.saved__pick b { font-weight: 600; }
 .preview { display: flex; margin: 4px -24px 0; border-top: 2px solid var(--lilas); }
 
 .round-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }

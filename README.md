@@ -20,8 +20,10 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
     **por colocação** (ex.: 4/3/2/1); pontos do bye configuráveis.
   - **Top cut:** sem top cut, Top 4, Top 10 ou Top 16.
 - **Página de inscrição** (`/torneio/:id/inscricao`): nome, e-mail e **lista do deck no formato
-  MTG Arena**, com validação na hora (comandante(s), 100 cartas, singleton, básicos e exceções
-  como Relentless Rats/Seven Dwarves). Edição, busca, visualização e download das listas.
+  MTG Arena**, com validação na hora. Só são aceitas listas com **exatamente 100 cartas** contando
+  o(s) comandante(s) (partner e Background incluídos), **101 com companion**, ou o campo em branco (só o
+  comandante, ou nada). Comandante não identificado e cópias repetidas (singleton, com as exceções de
+  básicos e Relentless Rats/Seven Dwarves) são só avisos. Edição, busca, visualização e download das listas.
 - **Comandante só do Scryfall**: sem lista, o comandante é escolhido num seletor que busca no
   Scryfall enquanto se digita (até 2, para partner/Background). Na hora de salvar, os comandantes —
   escolhidos ou lidos da lista — são conferidos no Scryfall (`!"nome" is:commander`) e gravados com o
@@ -49,7 +51,10 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
 - **Eventos online** (opcional, [Supabase](docs/SUPABASE.md)):
   - **contas de jogador** (`/conta`): nome e e-mail vêm do cadastro, não da inscrição de cada torneio;
   - **inscrição pelo celular** na página pública do evento (`/eventos/:id`), com a lista validada na hora;
-    o app do organizador recebe as inscrições sozinho;
+    o app do organizador recebe as inscrições sozinho. O jogador pode **reaproveitar uma lista que já
+    inscreveu**, escolhida num menu que mostra o comandante e o nome e a data do último torneio em que
+    ela foi inscrita; a lista escolhida aparece no campo da lista para conferir ou editar
+    (a mesma lista exportada de novo, com outras coleções ou outra ordem, conta como uma só);
   - **acompanhamento ao vivo**: a mesma página mostra a mesa e o assento do jogador, a classificação e
     as rodadas; **listas só ficam públicas com o torneio encerrado** (antes disso, só o próprio jogador vê
     a dele, na página de jogador);
@@ -124,6 +129,7 @@ app/
     topcut.ts      chaves de Top 4 / 10 / 16
     tournament.ts  operações (inscrever, avançar rodada, lançar resultado, drop…)
     decklist.ts    leitura e validação de listas no formato MTG Arena
+    deckHistory.ts listas já usadas pelo jogador (agrupa a mesma lista; último torneio em que foi inscrita)
     exporters.ts   CSV de convidados do EventLink, listas em texto
     importers.ts   CSV/lista e JSON do EventLink
     eventlinkSnippet.ts  script de console para ler inscritos do EventLink
