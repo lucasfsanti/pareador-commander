@@ -20,8 +20,10 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
     **por colocação** (ex.: 4/3/2/1); pontos do bye configuráveis.
   - **Top cut:** sem top cut, Top 4, Top 10 ou Top 16.
 - **Página de inscrição** (`/torneio/:id/inscricao`): nome, e-mail e **lista do deck no formato
-  MTG Arena**, com validação na hora (comandante(s), 100 cartas, singleton, básicos e exceções
-  como Relentless Rats/Seven Dwarves). Edição, busca, visualização e download das listas.
+  MTG Arena**, com validação na hora. Só são aceitas listas com **exatamente 100 cartas** contando
+  o(s) comandante(s) (partner e Background incluídos), **101 com companion**, ou o campo em branco (só o
+  comandante, ou nada). Comandante não identificado e cópias repetidas (singleton, com as exceções de
+  básicos e Relentless Rats/Seven Dwarves) são só avisos. Edição, busca, visualização e download das listas.
 - **Comandante só do Scryfall**: sem lista, o comandante é escolhido num seletor que busca no
   Scryfall enquanto se digita (até 2, para partner/Background). Na hora de salvar, os comandantes —
   escolhidos ou lidos da lista — são conferidos no Scryfall (`!"nome" is:commander`) e gravados com o

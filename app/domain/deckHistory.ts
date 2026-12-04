@@ -35,7 +35,7 @@ export interface SavedDeck {
 /** Identidade da lista: cartas e quantidades do comandante e do deck principal, sem coleção nem ordem. */
 export function deckKey(decklist: string): string {
   const deck = parseArenaDecklist(decklist)
-  if (!deck.cards.length || deck.errors.length) return `texto:${decklist.trim().replace(/\s+/g, ' ').toLowerCase()}`
+  if (!deck.cards.length) return `texto:${decklist.trim().replace(/\s+/g, ' ').toLowerCase()}`
   const counts = new Map<string, number>()
   for (const c of deck.cards) {
     if (c.section !== 'commander' && c.section !== 'deck') continue
