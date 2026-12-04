@@ -44,6 +44,9 @@ create trigger refuse_deleted_tournament
   before insert on public.tournaments
   for each row execute function public.refuse_deleted_tournament();
 
+-- Função de trigger: não precisa ser chamável pela API.
+revoke execute on function public.refuse_deleted_tournament() from public, anon, authenticated;
+
 create or replace function public.delete_tournament(tid text)
 returns void
 language plpgsql
