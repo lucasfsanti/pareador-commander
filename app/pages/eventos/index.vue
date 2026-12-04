@@ -49,9 +49,9 @@
                 </span>
                 <span class="card__right">
                   <span class="cg-muted cg-num">{{ t.date ? formatDate(t.date) : '' }}</span>
-                  <UTooltip v-if="cloud.isOrganizer.value" text="Excluir do site">
+                  <UTooltip v-if="cloud.isOrganizer.value" text="Excluir">
                     <UButton
-                      size="xs" color="error" variant="ghost" icon="ic:round-delete-outline" aria-label="Excluir do site"
+                      size="xs" color="error" variant="ghost" icon="ic:round-delete-outline" aria-label="Excluir"
                       :loading="deletingId === t.id" @click.prevent.stop="removeTournament(t)"
                     />
                   </UTooltip>
@@ -232,27 +232,23 @@ const { data, pending, error: fetchError, refresh } = useAsyncData(
 const error = computed(() => fetchError.value?.message)
 
 const normalize = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-const toast = useToast()
 const deletingId = ref<string>()
 
-/** Organizador: apaga o torneio do site (e deste navegador, se estiver aqui). Útil para torneios de teste. */
+/** Organizador: exclui o torneio (útil para torneios de teste). */
 async function removeTournament(t: TournamentRow) {
-  if (!confirm(`Excluir “${t.name}” do site?\n\nSomem o histórico, a página pública, as inscrições e as listas dos jogadores, as mesas e os resultados deste torneio (e a cópia neste navegador, se houver). Esta ação não pode ser desfeita.`)) return
+  if (!confirm(`Excluir “${t.name}”?\n\nSomem os jogadores, as inscrições, as listas, as mesas e os resultados deste torneio. Esta ação não pode ser desfeita.`)) return
   deletingId.value = t.id
   try {
-    await cloud.deleteFromCloud(t.id)
-    toast.add({ title: 'Torneio excluído do site', description: t.name, color: 'success' })
+    await cloud.deleteTournament(t.id, { online: true })
     await refresh()
-  }
-  catch (e) {
-    toast.add({ title: 'Não foi possível excluir', description: (e as Error).message, color: 'error' })
   }
   finally {
     deletingId.value = undefined
   }
 }
 
-const allTournaments = computed(() => data.value?.tournaments ?? [])
+// Excluído aqui com a exclusão ainda pendente: já some da lista.
+const allTournaments = computed(() => (data.value?.tournaments ?? []).filter(t => !cloud.isDeleting(t.id)))
 const groupPagers = [
   // Próximos primeiro (data mais próxima no topo).
   { title: 'Inscrições abertas', pager: reactive(usePaged(() => allTournaments.value.filter(t => t.status === 'registration').reverse(), 12)) },

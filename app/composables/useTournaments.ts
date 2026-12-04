@@ -47,7 +47,7 @@ export function useTournaments() {
     return tournaments.value[0]!
   }
 
-  /** Remove o torneio deste navegador (a cópia no histórico online, se houver, continua lá). */
+  /** Remove o torneio do localStorage. Para excluir de vez (também online), use `useCloudSync().deleteTournament`. */
   function remove(id: string) {
     tournaments.value = tournaments.value.filter(t => t.id !== id)
     forgetSyncState(id)
@@ -61,6 +61,7 @@ export function useTournaments() {
       throw new Error('Arquivo não parece ser um backup do Commander.')
     }
     remove(data.id)
+    forgetPendingDelete(data.id)
     markPendingRestore(data.id)
     importManualFocus(data.artFocus)
     tournaments.value.unshift(migrate(data))

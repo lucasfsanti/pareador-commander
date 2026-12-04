@@ -11,9 +11,10 @@
  * - inscrições que os jogadores fazem pela página pública do evento são
  *   baixadas periodicamente e aplicadas ao torneio local (`applyRegistrations`).
  *
- * - torneios excluídos do site (em qualquer computador) são apagados deste
- *   navegador, em vez de serem enviados de novo; um backup restaurado aqui
- *   traz o torneio de volta.
+ * - excluir um torneio é uma ação só: some daqui na hora e a exclusão vai
+ *   para o histórico online como os envios (sem internet, fica pendente e
+ *   vai depois); excluído em outro computador, some daqui sem aviso. Um
+ *   backup restaurado traz o torneio de volta.
  *
  * Também guarda a sessão e o cadastro (perfil) de quem está logado — organizador ou jogador.
  *
@@ -43,6 +44,8 @@ const isOrganizer = ref(false)
 const syncing = ref(false)
 const lastError = ref<string>()
 const pendingIds = ref<string[]>([])
+/** Exclusões feitas aqui que ainda não chegaram ao histórico online. */
+const pendingDeleteIds = ref<string[]>([])
 const online = ref(typeof navigator === 'undefined' ? true : navigator.onLine)
 const enabled = ref(false)
 
@@ -88,7 +91,22 @@ function dirtyIds(): string[] {
 }
 
 function updatePending() {
-  pendingIds.value = dirtyIds()
+  pendingDeleteIds.value = readPendingDeletes()
+  pendingIds.value = [...dirtyIds(), ...pendingDeleteIds.value]
+}
+
+/** Já foi enviado ao histórico online alguma vez. */
+function isInCloud(id: string): boolean {
+  return !!readSyncState()[id]
+}
+
+/** Envia as exclusões pendentes. `delete_tournament` é idempotente: repetir não tem problema. */
+async function pushDeletes() {
+  for (const id of readPendingDeletes()) {
+    const { error } = await client().rpc('delete_tournament', { tid: id })
+    if (error) throw error
+    forgetPendingDelete(id)
+  }
 }
 
 function schedule(delay = 2500) {
@@ -111,6 +129,8 @@ async function flush() {
   }
   syncing.value = true
   try {
+    // Exclusão que falhou não segura o envio dos outros torneios.
+    const deleteError = await pushDeletes().then(() => undefined, (e: unknown) => e)
     for (const id of dirtyIds()) {
       const current = store().tournaments.value.find(t => t.id === id)
       if (!current) continue
@@ -129,6 +149,7 @@ async function flush() {
       writeSyncState(id, { hash, at: String(data) })
       if (restoring) forgetPendingRestore(id)
     }
+    if (deleteError) throw deleteError
     lastError.value = undefined
   }
   catch (e) {
@@ -159,15 +180,12 @@ async function saveNow(id: string): Promise<boolean> {
   return !pendingIds.value.includes(id)
 }
 
-/** Apaga deste navegador um torneio que foi excluído do site. */
+/** Tira daqui, sem aviso, um torneio excluído em outro computador. */
 function dropDeleted(id: string) {
-  const t = store().tournaments.value.find(x => x.id === id)
-  if (!t) return
   store().remove(id)
-  notify?.('Torneio excluído do site', `“${t.settings.name}” foi apagado também deste navegador.`, 'ic:round-delete-outline')
 }
 
-/** Apaga deste navegador os torneios excluídos do site (em qualquer computador). */
+/** Tira daqui os torneios excluídos em outro computador. */
 async function pruneDeleted() {
   const restoring = readPendingRestores()
   const ids = store().tournaments.value.map(t => t.id).filter(id => !restoring.includes(id))
@@ -327,9 +345,9 @@ export function startCloudSync() {
     void refreshRole()
   })
   window.addEventListener('offline', () => { online.value = false })
-  // Outra aba (ex.: telão) enviou ou baixou um torneio.
+  // Outra aba (ex.: telão) enviou, baixou ou excluiu um torneio.
   window.addEventListener('storage', (event) => {
-    if (event.key === SYNC_STORAGE_KEY) updatePending()
+    if (event.key === SYNC_STORAGE_KEY || event.key === DELETE_STORAGE_KEY) updatePending()
   })
   // Nova tentativa periódica do que ficou pendente (erro de rede, servidor fora do ar...)
   // e limpeza dos torneios excluídos do site em outro computador.
@@ -407,16 +425,31 @@ export function useCloudSync() {
     return download(id)
   }
 
-  /** Exclui o torneio do histórico online e deste navegador. */
-  async function deleteFromCloud(id: string) {
-    const { error } = await client().rpc('delete_tournament', { tid: id })
-    if (error) throw new Error(error.message)
+  /**
+   * Exclui o torneio: some daqui na hora e, se ele está no histórico online
+   * (ou `online`: a exclusão parte da página pública), some de lá também. Se
+   * isso não der agora (sem internet, sem organizador logado, erro), a
+   * exclusão fica pendente, vai sozinha depois e só então o usuário é avisado.
+   */
+  async function deleteTournament(id: string, options: { online?: boolean } = {}) {
+    const toast = useToast()
+    const online = enabled.value && (options.online || isInCloud(id))
     store().remove(id)
-  }
-
-  /** Já foi enviado ao histórico online alguma vez. */
-  function isInCloud(id: string): boolean {
-    return !!readSyncState()[id]
+    if (!online) return
+    markPendingDelete(id)
+    updatePending()
+    clearTimeout(flushTimer)
+    while (syncing.value) await new Promise(resolve => setTimeout(resolve, 100))
+    await flush()
+    updatePending()
+    if (!pendingDeleteIds.value.includes(id)) return
+    toast.add({
+      title: 'Não foi possível salvar a exclusão agora',
+      description: `${lastError.value ? `${lastError.value}. ` : ''}Ela será sincronizada automaticamente assim que possível.`,
+      color: 'warning',
+      icon: 'ic:round-cloud-off',
+      duration: 10000,
+    })
   }
 
   return {
@@ -428,6 +461,8 @@ export function useCloudSync() {
     status,
     pendingCount: computed(() => pendingIds.value.length),
     isPending: (id: string) => pendingIds.value.includes(id),
+    /** Excluído aqui, mas a exclusão ainda não chegou ao histórico online (some das listas mesmo assim). */
+    isDeleting: (id: string) => pendingDeleteIds.value.includes(id),
     lastError: readonly(lastError),
     syncNow: flush,
     saveNow,
@@ -439,7 +474,7 @@ export function useCloudSync() {
     removeRegistration,
     publicUrl,
     openFromCloud,
-    deleteFromCloud,
+    deleteTournament,
     isInCloud,
   }
 }

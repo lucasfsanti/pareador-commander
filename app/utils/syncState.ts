@@ -60,3 +60,33 @@ export function forgetPendingRestore(id: string) {
   const ids = readPendingRestores()
   if (ids.includes(id)) localStorage.setItem(RESTORE_KEY, JSON.stringify(ids.filter(x => x !== id)))
 }
+
+/**
+ * Torneios excluídos aqui cuja exclusão ainda não chegou ao histórico online
+ * (sem internet, sem organizador logado ou erro). A sincronização tenta de
+ * novo a cada envio, como as mudanças pendentes.
+ */
+const DELETE_KEY = 'pareador-commander:delete:v1'
+
+export function readPendingDeletes(): string[] {
+  if (typeof localStorage === 'undefined') return []
+  try {
+    return JSON.parse(localStorage.getItem(DELETE_KEY) ?? '[]') as string[]
+  }
+  catch {
+    return []
+  }
+}
+
+export function markPendingDelete(id: string) {
+  const ids = readPendingDeletes()
+  if (!ids.includes(id)) localStorage.setItem(DELETE_KEY, JSON.stringify([...ids, id]))
+}
+
+export const DELETE_STORAGE_KEY = DELETE_KEY
+
+export function forgetPendingDelete(id: string) {
+  if (typeof localStorage === 'undefined') return
+  const ids = readPendingDeletes()
+  if (ids.includes(id)) localStorage.setItem(DELETE_KEY, JSON.stringify(ids.filter(x => x !== id)))
+}
