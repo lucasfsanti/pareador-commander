@@ -8,14 +8,14 @@
         </div>
         <h1 class="cg-h1">{{ data.stats.name }}</h1>
         <p class="cg-lede cg-hero__lede">
-          {{ stats.tournaments }} {{ stats.tournaments === 1 ? 'torneio encerrado' : 'torneios encerrados' }}<template v-if="tag"> com a tag {{ tag }}</template>
+          {{ stats.tournaments }} {{ stats.tournaments === 1 ? 'torneio encerrado' : 'torneios encerrados' }}<template v-if="tagFilter.active.value"> {{ tagFilter.phrase.value }}</template>
           <template v-if="stats.last_played"> · último em {{ formatDate(stats.last_played) }}</template>
           <template v-if="isMe"> · <NuxtLink to="/conta" class="underline">este é você</NuxtLink></template>
         </p>
       </div>
     </section>
 
-    <TagFilter v-model="tag" :tags="availableTags" />
+    <TagFilter v-model:selected="tagFilter.selected.value" v-model:match-all="tagFilter.matchAll.value" :tags="availableTags" />
 
     <div class="stats">
       <div class="cg-block cg-block--yellow stat"><b class="cg-num">{{ stats.wins }}-{{ stats.draws }}-{{ stats.losses }}</b><span>vitórias-empates-derrotas</span></div>
@@ -25,8 +25,8 @@
     </div>
 
     <section class="cg-block">
-      <div class="cg-block__head"><h2 class="cg-h2">Torneios<template v-if="tag"> · {{ tag }}</template></h2></div>
-      <p v-if="!entries.length" class="cg-block__body cg-muted">{{ tag ? `Nenhum torneio com a tag “${tag}”.` : 'Nenhum torneio ainda.' }}</p>
+      <div class="cg-block__head"><h2 class="cg-h2">Torneios<template v-if="tagFilter.active.value"> · {{ tagFilter.label.value }}</template></h2></div>
+      <p v-if="!entries.length" class="cg-block__body cg-muted">{{ tagFilter.active.value ? `Nenhum torneio ${tagFilter.phrase.value}.` : 'Nenhum torneio ainda.' }}</p>
       <div v-for="e in entryPager.pageItems" :key="`${e.tournament_id}:${e.id}`" class="erow">
         <NuxtLink :to="`/eventos/${e.tournament_id}`" class="erow__t">
           <span class="cg-muted cg-num">{{ e.tournaments.date ? formatDate(e.tournaments.date) : '' }}</span>
@@ -86,7 +86,7 @@
 <script setup lang="ts">
 import { commanderPath } from '~/domain/commanderStats'
 import { commanderLabel } from '~/domain/commanders'
-import { collectTags, hasTag } from '~/domain/tags'
+import { collectTags } from '~/domain/tags'
 
 interface PlayerStats {
   id: string
@@ -160,20 +160,21 @@ const { data, pending, error: fetchError } = useAsyncData(
 const isMe = computed(() => cloud.profile.value?.id === id.value)
 
 // ---------- tags ----------
-const { tag, withTag } = useTagFilter()
+const tagFilter = useTagFilter()
+const { withTag } = tagFilter
 const tagsOf = (tournamentId: string) => data.value?.tags.get(tournamentId) ?? []
-/** Com uma tag escolhida, os números do topo vêm do banco só com os torneios dela. */
+/** Com tags escolhidas, os números do topo vêm do banco só com os torneios que passam no filtro. */
 const { data: taggedStats } = useAsyncData(
-  () => `jogador-${id.value}-tag-${tag.value ?? ''}`,
+  () => `jogador-${id.value}-tag-${tagFilter.cacheKey.value}`,
   async () => {
-    if (!sb || !tag.value) return null
-    const { data: row, error: e } = await sb.rpc('player_stats_for', { tag: tag.value }).eq('id', id.value).maybeSingle()
+    if (!sb || !tagFilter.active.value) return null
+    const { data: row, error: e } = await sb.rpc('player_stats_for', tagFilter.rpcArgs.value).eq('id', id.value).maybeSingle()
     if (e) throw new Error(e.message)
     return row as PlayerStats | null
   },
-  { server: false, watch: [tag] },
+  { server: false, watch: [tagFilter.cacheKey] },
 )
-const stats = computed(() => (tag.value ? taggedStats.value ?? data.value!.empty : data.value!.stats))
+const stats = computed(() => (tagFilter.active.value ? taggedStats.value ?? data.value!.empty : data.value!.stats))
 const error = computed(() => fetchError.value?.message)
 
 // Na própria página, o jogador vê as listas que mandou mesmo antes do torneio terminar.
@@ -189,12 +190,12 @@ const { data: myLists } = useAsyncData(
 
 const entries = computed(() => {
   const own = myLists.value ?? []
-  const rows: EntryRow[] = (data.value?.entries ?? []).filter(e => hasTag(tagsOf(e.tournament_id), tag.value)).map((e) => {
+  const rows: EntryRow[] = (data.value?.entries ?? []).filter(e => tagFilter.matches(tagsOf(e.tournament_id))).map((e) => {
     const mine = own.find(m => m.tournament_id === e.tournament_id && m.entry_id === e.id)
     return mine && !e.decklist ? { ...e, decklist: mine.decklist, privateList: true } : e
   })
   for (const m of own) {
-    if (m.entry_id || rows.some(r => r.tournament_id === m.tournament_id) || !hasTag(tagsOf(m.tournament_id), tag.value)) continue
+    if (m.entry_id || rows.some(r => r.tournament_id === m.tournament_id) || !tagFilter.matches(tagsOf(m.tournament_id))) continue
     rows.push({
       tournament_id: m.tournament_id, id: `inscricao-${m.tournament_id}`, commander: m.commander, decklist: m.decklist,
       rank: null, points: 0, wins: 0, draws: 0, losses: 0, top_cut_seed: null, champion: false, dropped_after_round: null,

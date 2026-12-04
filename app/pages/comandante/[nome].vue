@@ -9,12 +9,12 @@
         <h1 class="cg-h1">{{ commanderLabel(commander) }}</h1>
         <p class="cg-lede cg-hero__lede">
           <template v-if="splitCommanders(commander).length > 1">{{ commander }} · </template>
-          {{ stats.entries }} {{ stats.entries === 1 ? 'deck' : 'decks' }} de {{ stats.players }} {{ stats.players === 1 ? 'jogador' : 'jogadores' }}<template v-if="tag"> em torneios com a tag {{ tag }}</template>
+          {{ stats.entries }} {{ stats.entries === 1 ? 'deck' : 'decks' }} de {{ stats.players }} {{ stats.players === 1 ? 'jogador' : 'jogadores' }}<template v-if="tagFilter.active.value"> em torneios {{ tagFilter.phrase.value }}</template>
         </p>
       </div>
     </section>
 
-    <TagFilter v-model="tag" :tags="availableTags" />
+    <TagFilter v-model:selected="tagFilter.selected.value" v-model:match-all="tagFilter.matchAll.value" :tags="availableTags" />
 
     <div class="stats">
       <div class="cg-block cg-block--yellow stat"><b class="cg-num">{{ pct(stats.wins, stats.matches) }}</b><span>mesas vencidas ({{ stats.wins }}/{{ stats.matches }})</span></div>
@@ -33,7 +33,7 @@
         adversários ao mesmo tempo: a mesa conta uma vez para cada um, e a vitória pode ter sido de um terceiro. No espelho, cada
         assento conta: uma mesa com dois iguais entra duas vezes.
       </p>
-      <p v-if="!matchupPager.total" class="cg-block__body cg-muted">{{ tag ? `Nenhuma mesa com resultado em torneios com a tag “${tag}”.` : 'Nenhuma mesa com resultado ainda.' }}</p>
+      <p v-if="!matchupPager.total" class="cg-block__body cg-muted">{{ tagFilter.active.value ? `Nenhuma mesa com resultado em torneios ${tagFilter.phrase.value}.` : 'Nenhuma mesa com resultado ainda.' }}</p>
       <div v-else class="scroll">
         <table class="cg-table">
           <thead>
@@ -71,7 +71,7 @@
         <h2 class="cg-h2">Cartas mais jogadas</h2>
         <span v-if="lists.total" class="cg-muted cg-num">{{ lists.total }} {{ lists.total === 1 ? 'lista' : 'listas' }}</span>
       </div>
-      <p v-if="!lists.total" class="cg-block__body cg-muted">{{ tag ? `Nenhuma lista de torneio com a tag “${tag}”.` : 'Nenhuma lista de torneio encerrado ainda.' }}</p>
+      <p v-if="!lists.total" class="cg-block__body cg-muted">{{ tagFilter.active.value ? `Nenhuma lista de torneio ${tagFilter.phrase.value}.` : 'Nenhuma lista de torneio encerrado ainda.' }}</p>
       <template v-else>
         <div class="basics">
           <h3 class="cg-h3">Terrenos básicos</h3>
@@ -118,7 +118,7 @@
     <div class="duo">
       <section class="cg-block">
         <div class="cg-block__head"><h2 class="cg-h2">Jogadores · {{ players.length }}</h2></div>
-        <p v-if="!players.length" class="cg-block__body cg-muted">{{ tag ? `Nenhum torneio com a tag “${tag}”.` : 'Nenhum torneio encerrado ainda.' }}</p>
+        <p v-if="!players.length" class="cg-block__body cg-muted">{{ tagFilter.active.value ? `Nenhum torneio ${tagFilter.phrase.value}.` : 'Nenhum torneio encerrado ainda.' }}</p>
         <div v-else class="scroll">
           <table class="cg-table cg-table--compact">
             <thead>
@@ -192,7 +192,7 @@
 <script setup lang="ts">
 import { commanderPath, commanderSummary, compareByTournamentAndResult, listStats, playerRecords, type Matchup, type SeatRow } from '~/domain/commanderStats'
 import { commanderLabel, splitCommanders } from '~/domain/commanders'
-import { collectTags, hasTag } from '~/domain/tags'
+import { collectTags } from '~/domain/tags'
 
 interface EntryRow {
   tournament_id: string
@@ -246,26 +246,27 @@ const { data, pending, error: fetchError } = useAsyncData(
 const error = computed(() => fetchError.value?.message)
 
 // ---------- tags ----------
-const { tag, withTag } = useTagFilter()
+const tagFilter = useTagFilter()
+const { withTag } = tagFilter
 const tagsOf = (tournamentId: string) => data.value?.tags.get(tournamentId) ?? []
 /** Para o filtro: toda tag já usada (com o comandante ou não, mesmo de torneios excluídos). */
 const catalog = useTagCatalog()
 const availableTags = computed(() => collectTags([catalog.tags.value, ...(data.value?.entries ?? []).map(e => tagsOf(e.tournament_id))]))
-/** Com uma tag escolhida, o retrospecto vem do banco só com os torneios dela. */
+/** Com tags escolhidas, o retrospecto vem do banco só com os torneios que passam no filtro. */
 const { data: taggedMatchups } = useAsyncData(
-  () => `comandante-${commander.value}-tag-${tag.value ?? ''}`,
+  () => `comandante-${commander.value}-tag-${tagFilter.cacheKey.value}`,
   async () => {
-    if (!sb || !tag.value) return null
-    const { data: rows, error: e } = await sb.rpc('commander_matchups', { c: commander.value, tag: tag.value })
+    if (!sb || !tagFilter.active.value) return null
+    const { data: rows, error: e } = await sb.rpc('commander_matchups', { c: commander.value, ...tagFilter.rpcArgs.value })
     if (e) throw new Error(e.message)
     return (rows ?? []) as Matchup[]
   },
-  { server: false, watch: [tag] },
+  { server: false, watch: [tagFilter.cacheKey] },
 )
-const matchups = computed(() => (tag.value ? taggedMatchups.value : data.value?.matchups) ?? [])
+const matchups = computed(() => (tagFilter.active.value ? taggedMatchups.value : data.value?.matchups) ?? [])
 
-// Inscrições (e, por elas, os assentos) só dos torneios com a tag escolhida.
-const entries = computed(() => (data.value?.entries ?? []).filter(e => hasTag(tagsOf(e.tournament_id), tag.value)).sort(compareByTournamentAndResult))
+// Inscrições (e, por elas, os assentos) só dos torneios que passam no filtro de tags.
+const entries = computed(() => (data.value?.entries ?? []).filter(e => tagFilter.matches(tagsOf(e.tournament_id))).sort(compareByTournamentAndResult))
 
 // Estatísticas só com torneios encerrados (os em andamento aparecem nas listas, ainda sem a lista do deck).
 const finishedEntries = computed(() => entries.value.filter(e => e.tournaments.status === 'finished'))

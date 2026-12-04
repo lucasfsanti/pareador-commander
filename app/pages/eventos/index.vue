@@ -25,7 +25,7 @@
         </button>
       </nav>
 
-      <TagFilter v-model="tag" :tags="availableTags" />
+      <TagFilter v-model:selected="tagFilter.selected.value" v-model:match-all="tagFilter.matchAll.value" :tags="availableTags" />
 
       <div v-if="error" class="cg-block cg-block__body empty">
         <p class="cg-h3">Não foi possível carregar os eventos</p>
@@ -33,7 +33,7 @@
         <UButton label="Tentar de novo" @click="() => refresh()" />
       </div>
 
-      <div v-else-if="pending || (tag && tab !== 'tournaments' && taggedPending)" class="cg-block cg-block__body cg-muted">Carregando…</div>
+      <div v-else-if="pending || (tagFilter.active.value && tab !== 'tournaments' && taggedPending)" class="cg-block cg-block__body cg-muted">Carregando…</div>
 
       <!-- Torneios -->
       <template v-else-if="tab === 'tournaments'">
@@ -42,8 +42,8 @@
           <p class="cg-muted">Os torneios aparecem aqui quando o organizador abre as inscrições.</p>
         </div>
         <div v-else-if="!groups.length" class="cg-block cg-block__body empty">
-          <p class="cg-h3">Nenhum torneio com a tag “{{ tag }}”</p>
-          <UButton label="Ver todos" @click="() => { tag = undefined }" />
+          <p class="cg-h3">Nenhum torneio {{ tagFilter.phrase.value }}</p>
+          <UButton label="Ver todos" @click="tagFilter.clear" />
         </div>
         <section v-for="group in groups" :key="group.title" class="group">
           <h2 class="cg-h2 cg-on-casa">{{ group.title }}</h2>
@@ -82,7 +82,7 @@
       <!-- Jogadores -->
       <section v-else-if="tab === 'players'" class="cg-block">
         <div class="cg-block__head">
-          <h2 class="cg-h2">Jogadores<template v-if="tag"> · {{ tag }}</template> · {{ allPlayers.length }}</h2>
+          <h2 class="cg-h2">Jogadores<template v-if="tagFilter.active.value"> · {{ tagFilter.label.value }}</template> · {{ allPlayers.length }}</h2>
           <UInput v-model="search" icon="ic:round-search" placeholder="Buscar jogador" />
         </div>
         <div class="scroll">
@@ -118,7 +118,7 @@
       <!-- Comandantes -->
       <section v-else class="cg-block">
         <div class="cg-block__head">
-          <h2 class="cg-h2">Comandantes<template v-if="tag"> · {{ tag }}</template> · {{ allCommanders.length }}</h2>
+          <h2 class="cg-h2">Comandantes<template v-if="tagFilter.active.value"> · {{ tagFilter.label.value }}</template> · {{ allCommanders.length }}</h2>
           <UInput v-model="search" icon="ic:round-search" placeholder="Buscar comandante" />
         </div>
         <div class="scroll">
@@ -159,7 +159,7 @@
 <script setup lang="ts">
 import { commanderPath } from '~/domain/commanderStats'
 import { commanderLabel } from '~/domain/commanders'
-import { collectTags, hasTag } from '~/domain/tags'
+import { collectTags } from '~/domain/tags'
 import type { TournamentStatus } from '~/domain/types'
 
 interface TournamentRow {
@@ -242,28 +242,29 @@ const { data, pending, error: fetchError, refresh } = useAsyncData(
 const error = computed(() => fetchError.value?.message ?? taggedError.value?.message)
 
 // ---------- tags ----------
-const { tag, withTag } = useTagFilter()
+const tagFilter = useTagFilter()
+const { withTag } = tagFilter
 const catalog = useTagCatalog()
 /** Toda tag já usada, mesmo que os torneios dela tenham sido excluídos. */
 const availableTags = computed(() => collectTags([catalog.tags.value, ...(data.value?.tournaments ?? []).map(t => t.tags)]))
-/** Com uma tag escolhida, as estatísticas vêm do banco só com os torneios dela. */
+/** Com tags escolhidas, as estatísticas vêm do banco só com os torneios que passam no filtro. */
 const { data: tagged, pending: taggedPending, error: taggedError } = useAsyncData(
-  () => `eventos-tag-${tab.value === 'tournaments' ? '' : tag.value ?? ''}`,
+  () => `eventos-tag-${tab.value === 'tournaments' ? '' : tagFilter.cacheKey.value}`,
   async () => {
     // Na aba Torneios o filtro é só na lista (já carregada): nada a buscar.
-    if (!sb || !tag.value || tab.value === 'tournaments') return null
+    if (!sb || !tagFilter.active.value || tab.value === 'tournaments') return null
     const [players, commanders] = await Promise.all([
-      sb.rpc('player_stats_for', { tag: tag.value }).order('tournaments', { ascending: false }).order('name'),
-      sb.rpc('commander_stats_for', { tag: tag.value }).order('entries', { ascending: false }).order('commander'),
+      sb.rpc('player_stats_for', tagFilter.rpcArgs.value).order('tournaments', { ascending: false }).order('name'),
+      sb.rpc('commander_stats_for', tagFilter.rpcArgs.value).order('entries', { ascending: false }).order('commander'),
     ])
     const failed = players.error ?? commanders.error
     if (failed) throw new Error(failed.message)
     return { players: players.data as PlayerStats[], commanders: commanders.data as CommanderStats[] }
   },
-  { server: false, watch: [tag, tab] },
+  { server: false, watch: [tagFilter.cacheKey, tab] },
 )
-const allPlayers = computed(() => (tag.value ? tagged.value?.players : data.value?.players) ?? [])
-const allCommanders = computed(() => (tag.value ? tagged.value?.commanders : data.value?.commanders) ?? [])
+const allPlayers = computed(() => (tagFilter.active.value ? tagged.value?.players : data.value?.players) ?? [])
+const allCommanders = computed(() => (tagFilter.active.value ? tagged.value?.commanders : data.value?.commanders) ?? [])
 
 const normalize = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 const deletingId = ref<string>()
@@ -282,7 +283,7 @@ async function removeTournament(t: TournamentRow) {
 }
 
 // Excluído aqui com a exclusão ainda pendente: já some da lista.
-const allTournaments = computed(() => (data.value?.tournaments ?? []).filter(t => !cloud.isDeleting(t.id) && hasTag(t.tags, tag.value)))
+const allTournaments = computed(() => (data.value?.tournaments ?? []).filter(t => !cloud.isDeleting(t.id) && tagFilter.matches(t.tags)))
 const groupPagers = [
   // Próximos primeiro (data mais próxima no topo).
   { title: 'Inscrições abertas', pager: reactive(usePaged(() => allTournaments.value.filter(t => t.status === 'registration').reverse(), 12)) },
