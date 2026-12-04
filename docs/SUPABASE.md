@@ -121,17 +121,19 @@ Jogador: **Eventos** (menu) → evento → **Entrar ou criar conta** → colar a
 Durante o torneio, a mesma página mostra a mesa dele. **Minha conta** lista as inscrições e leva ao
 histórico pessoal, onde ele vê as próprias listas mesmo antes de o torneio terminar.
 
-- **Excluir torneios** (torneios de teste ou criados por engano), só organizadores:
-  - **Excluir do site**: na aba Regras do torneio, na página pública do evento ou na lixeira de cada
-    cartão em **Eventos**. Apaga do banco o torneio, a página pública, as inscrições online, **todas as
-    listas enviadas para ele** (na inscrição, no torneio e na cópia do organizador), as mesas e os
-    resultados — e a cópia neste navegador. As cópias locais em outros computadores de organizadores
-    também são apagadas na próxima sincronização deles (ao abrir o app logado, ao voltar a internet
-    ou a cada minuto com o app aberto), mesmo que tenham mudanças ainda não enviadas — o torneio não
-    volta ao site. Para trazê-lo de volta, restaure um backup dele (**Restaurar backup**, na tela
-    inicial) num navegador com organizador logado. Jogadores sem conta que só tinham esse torneio saem
-    do cadastro; contas de jogador continuam. Precisa de internet.
-  - **Excluir deste navegador** (aba Regras): apaga só a cópia local; a do site continua lá.
+- **Excluir torneios** (torneios de teste ou criados por engano): botão **Excluir** na aba Regras do
+  torneio, na página pública do evento (organizadores) ou na lixeira de cada cartão em **Eventos**
+  (organizadores). É uma ação só: o torneio some na hora deste navegador e do banco — página pública,
+  inscrições online, **todas as listas enviadas para ele** (na inscrição, no torneio e na cópia do
+  organizador), mesas e resultados. Jogadores sem conta que só tinham esse torneio saem do cadastro;
+  contas de jogador continuam.
+  - Sem internet, sem organizador logado ou com erro no banco, o torneio some daqui do mesmo jeito e a
+    exclusão fica pendente: vai sozinha na próxima sincronização, como os envios. Só nesse caso
+    aparece um aviso.
+  - As cópias locais em outros computadores de organizadores somem, sem aviso, na próxima sincronização
+    deles (ao abrir o app logado, ao voltar a internet ou a cada minuto com o app aberto), mesmo que
+    tenham mudanças ainda não enviadas — o torneio não volta. Para trazê-lo de volta, restaure um backup
+    dele (**Restaurar backup**, na tela inicial) num navegador com organizador logado.
 - Torneios criados antes de configurar o Supabase são enviados assim que um organizador entrar
   no navegador onde eles estão.
 
