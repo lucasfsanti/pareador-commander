@@ -33,6 +33,7 @@ O que fica guardado:
 | `tournament_docs` | documento completo do app (com e-mails e listas), para abrir em outro computador | só organizadores |
 | `tournament_entries` | jogador no torneio: comandante, classificação, top cut, campeão; a **lista** só com o torneio encerrado | público |
 | `matches` / `match_seats` | mesas de cada rodada, resultado, assento e resultado de cada jogador | público |
+| `deleted_tournaments` | ids dos torneios excluídos do site (o banco recusa salvá-los de novo) | só organizadores |
 | `player_stats` / `commander_stats` | views com o retrospecto de jogadores e comandantes (torneios encerrados) | público |
 
 Só organizadores gravam torneios; jogadores só mexem na própria inscrição e no próprio nome, pelas
@@ -61,6 +62,8 @@ continuar um torneio em outro computador, abra-o pela página do evento → **Ab
       novas automaticamente mostram “permission denied for table …”)
    5. [`supabase/migrations/20261205000000_retrospecto_comandante.sql`](../supabase/migrations/20261205000000_retrospecto_comandante.sql) —
       retrospecto da página do comandante calculado no banco
+   6. [`supabase/migrations/20261206000000_torneios_excluidos.sql`](../supabase/migrations/20261206000000_torneios_excluidos.sql) —
+      torneios excluídos do site não voltam pela sincronização e somem dos outros computadores
 
    (Ou, com a [CLI do Supabase](https://supabase.com/docs/guides/cli): `supabase link` e `supabase db push`.)
 3. Autenticação, em **Authentication**:
@@ -114,8 +117,11 @@ histórico pessoal, onde ele vê as próprias listas mesmo antes de o torneio te
   - **Excluir do site**: na aba Regras do torneio, na página pública do evento ou na lixeira de cada
     cartão em **Eventos**. Apaga do banco o torneio, a página pública, as inscrições online, **todas as
     listas enviadas para ele** (na inscrição, no torneio e na cópia do organizador), as mesas e os
-    resultados — e a cópia neste navegador. Cópias locais em outros computadores de organizadores
-    não são apagadas (use “Excluir deste navegador” neles). Jogadores sem conta que só tinham esse torneio saem
+    resultados — e a cópia neste navegador. As cópias locais em outros computadores de organizadores
+    também são apagadas na próxima sincronização deles (ao abrir o app logado, ao voltar a internet
+    ou a cada minuto com o app aberto), mesmo que tenham mudanças ainda não enviadas — o torneio não
+    volta ao site. Para trazê-lo de volta, restaure um backup dele (**Restaurar backup**, na tela
+    inicial) num navegador com organizador logado. Jogadores sem conta que só tinham esse torneio saem
     do cadastro; contas de jogador continuam. Precisa de internet.
   - **Excluir deste navegador** (aba Regras): apaga só a cópia local; a do site continua lá.
 - Torneios criados antes de configurar o Supabase são enviados assim que um organizador entrar
