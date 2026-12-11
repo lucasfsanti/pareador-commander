@@ -24,7 +24,7 @@
       </div>
     </div>
     <div ref="text" class="pn__txt">
-      <b class="pn__name"><slot name="before" /><span class="pn__nm">{{ displayName }}</span><slot name="tags" /></b>
+      <b class="pn__name"><span class="pn__nm">{{ displayName }}</span><slot name="tags" /></b>
       <span v-if="subText" class="pn__cmd">{{ subText }}</span>
     </div>
     <div v-if="$slots.end" class="pn__end">

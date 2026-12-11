@@ -13,11 +13,8 @@
       <li v-for="(id, seat) in pod.playerIds" :key="id" class="pod__row" :class="rowClass(id)">
         <span v-if="!pod.bye" class="pod__seat" title="Assento">{{ seat + 1 }}</span>
         <PlayerName :player="player(id)" :size="compact ? 'sm' : 'md'">
-          <template v-if="POINTS_AT === 'before' && pointsOf(id) !== undefined" #before>
-            <span class="pod__pts" :title="`${pointsOf(id)} pontos antes da rodada`">{{ pointsOf(id) }}<small>pts</small></span>
-          </template>
-          <template v-if="seedOf(id) || (POINTS_AT === 'after' && pointsOf(id) !== undefined)" #tags>
-            <span v-if="POINTS_AT === 'after' && pointsOf(id) !== undefined" class="pod__pts" :title="`${pointsOf(id)} pontos antes da rodada`">{{ pointsOf(id) }}<small>pts</small></span>
+          <template v-if="seedOf(id) || pointsOf(id) !== undefined" #tags>
+            <span v-if="pointsOf(id) !== undefined" class="pod__pts" :title="`${pointsOf(id)} pontos antes da rodada`">{{ pointsOf(id) }}<small>pts</small></span>
             <span v-if="seedOf(id)" class="cg-tag cg-tag--mana">seed {{ seedOf(id) }}</span>
           </template>
           <template v-if="placeLabel(id) || (editable && !pod.bye) || isWinner(id)" #end>
@@ -103,9 +100,6 @@ const rankingSelection = ref<string[]>([])
 const resultKind = computed(() => props.resultKind ?? 'wdl')
 const scoring = computed(() => props.tournament.settings.scoring)
 
-/** Onde ficam os pontos: antes do nome ou logo depois dele (prévia das duas opções). */
-const POINTS_AT = 'after' as 'before' | 'after'
-
 /** Pontos antes da rodada; somem na 1ª rodada (ninguém jogou ainda). */
 const pointsOf = (id: string) => {
   const r = props.records?.get(id)
@@ -190,11 +184,12 @@ function pickPlace(id: string) {
 .pod__place { box-shadow: 0 2px 0 var(--dark); }
 .pod__check { background: var(--branco); border-radius: 6px; padding: 4px; }
 .pod__foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; padding: 12px 18px; background: var(--nevoa); border-top: 2px solid var(--lilas); }
+/* Pontos logo depois do nome: tom suave, sem competir com o nome. */
 .pod__pts {
   flex: none; display: inline-flex; align-items: baseline; gap: 2px; padding: 3px 7px 2px; border-radius: 6px;
-  background: var(--dark); color: var(--amarelo); font: 400 17px/1 var(--f-display); font-variant-numeric: tabular-nums; letter-spacing: .02em;
+  background: rgba(228, 220, 242, .85); color: var(--magia); font: 400 17px/1 var(--f-display); font-variant-numeric: tabular-nums; letter-spacing: .02em;
 }
-.pod__pts small { font: 700 9px/1 var(--f-num); letter-spacing: .08em; text-transform: uppercase; color: var(--branco); }
+.pod__pts small { font: 700 9px/1 var(--f-num); letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-2); }
 .pod--compact .pod__head { padding: 10px 16px; }
 .pod--compact .pod__pts { font-size: 14px; padding: 2px 6px 1px; }
 .pod--compact .pod__seat { width: 38px; font-size: 18px; }

@@ -32,10 +32,7 @@
             <li v-for="(id, seat) in pod.playerIds" :key="id" class="tvpod__row" :class="{ 'tvpod__row--win': isWinner(pod, id) }">
               <span v-if="!pod.bye" class="tvpod__seat">{{ seat + 1 }}</span>
               <PlayerName :player="playerById(id)" size="tv">
-                <template v-if="POINTS_AT === 'before' && pointsOf(id) !== undefined" #before>
-                  <span class="tvpod__pts">{{ pointsOf(id) }}<small>pts</small></span>
-                </template>
-                <template v-if="POINTS_AT === 'after' && pointsOf(id) !== undefined" #tags>
+                <template v-if="pointsOf(id) !== undefined" #tags>
                   <span class="tvpod__pts">{{ pointsOf(id) }}<small>pts</small></span>
                 </template>
                 <template v-if="isWinner(pod, id)" #end>
@@ -103,9 +100,6 @@ const { isMuted, toggleMute } = useSound()
 const controls = useTimer(timerId.value)
 
 useHead({ title: () => `${t.value?.settings.name ?? 'Telão'} — ${round.value?.label ?? ''}` })
-
-/** Onde ficam os pontos: antes do nome ou logo depois dele (prévia das duas opções). */
-const POINTS_AT = 'after' as 'before' | 'after'
 
 /** Pontos antes da rodada atual (só o suíço); somem na 1ª rodada. */
 const records = computed(() => (t.value && round.value ? recordsBeforeRounds(t.value).get(round.value.number) : undefined) ?? new Map<string, Standing>())
@@ -180,9 +174,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 .tvpod--done .tvpod__row:not(.tvpod__row--win) { opacity: .5; }
 .tvpod__pts {
   flex: none; display: inline-flex; align-items: baseline; gap: 2px; padding: 2px 6px 1px; border-radius: 6px;
-  background: var(--dark); color: var(--amarelo); font: 400 clamp(13px, 1.1vw, 24px)/1 var(--f-display); font-variant-numeric: tabular-nums; letter-spacing: .02em;
+  background: rgba(228, 220, 242, .85); color: var(--magia); font: 400 clamp(13px, 1.1vw, 24px)/1 var(--f-display); font-variant-numeric: tabular-nums; letter-spacing: .02em;
 }
-.tvpod__pts small { font: 700 clamp(7px, .5vw, 11px)/1 var(--f-num); letter-spacing: .08em; text-transform: uppercase; color: var(--branco); }
+.tvpod__pts small { font: 700 clamp(7px, .5vw, 11px)/1 var(--f-num); letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-2); }
 .tvpod__trophy { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--amarelo); border: 2px solid var(--dark); color: var(--dark); }
 .tvpod__trophy :deep(svg), .tvpod__trophy :deep(span) { width: 18px; height: 18px; }
 
