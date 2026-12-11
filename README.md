@@ -72,6 +72,11 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
 - **Timer do Time Walk** na tela da rodada (sons, ajustes) e **telão** (`/torneio/:id/telao`)
   sincronizado com a janela do organizador. Com a janela do telão diminuída (até 860 px de
   largura ou 560 px de altura), ela mostra só o timer — útil num canto da tela do organizador.
+  Com o torneio encerrado, o telão troca o timer e as mesas pela **classificação final** (pontos, V-E-D,
+  OW%, artes dos comandantes, linha do top cut ou dos premiados), dividindo a altura da tela entre as linhas:
+  até 10 jogadores, uma coluna com o campeão em destaque ao lado; acima disso, duas colunas (1º–16º e
+  17º–32º com 32 jogadores). `?colunas=1` ou `?colunas=2` no endereço força um dos dois. A faixa amarela
+  anuncia o campeão.
 - **Eventos online** (opcional, [Supabase](docs/SUPABASE.md)):
   - **contas de jogador** (`/conta`): nome e e-mail vêm do cadastro, não da inscrição de cada torneio;
   - **inscrição pelo celular** na página pública do evento (`/eventos/:id`), com a lista validada na hora;

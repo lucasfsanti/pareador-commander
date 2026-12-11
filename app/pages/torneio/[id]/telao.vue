@@ -1,5 +1,5 @@
 <template>
-  <div v-if="t" class="tv">
+  <div v-if="t" class="tv" :class="{ 'tv--final': finished }">
     <header class="tv__top">
       <img :src="submarca" alt="Counter Game House" class="tv__logo">
       <h1 class="tv__title">{{ t.settings.name }}<template v-if="roundTitle"> · {{ roundTitle }}</template></h1>
@@ -10,7 +10,11 @@
       </div>
     </header>
 
-    <div class="tv__body">
+    <div v-if="finished" class="tv__body tv__body--final">
+      <TvFinalStandings :tournament="t" :force-columns="forcedColumns" />
+    </div>
+
+    <div v-else class="tv__body">
       <section class="tv__timer">
         <p class="cg-kicker tv__kicker">{{ round?.stage === 'top' ? 'Top cut' : methodLabel }} · {{ minutes }} minutos</p>
         <p class="tv__round">{{ round?.label ?? 'Inscrições abertas' }}</p>
@@ -60,8 +64,9 @@
       </section>
     </div>
 
-    <TickerBar :items="ticker" :label="round?.label" class="tv__ticker" />
-    <p class="no-print tv__help">
+    <TickerBar :items="ticker" :label="finished ? 'Encerrado' : round?.label" class="tv__ticker" />
+    <p v-if="finished" class="no-print tv__help">f: tela cheia</p>
+    <p v-else class="no-print tv__help">
       espaço: iniciar/pausar · ↑/↓: ±30s · f: tela cheia · m: som — o controle também pode ser feito na janela do organizador
     </p>
   </div>
@@ -81,6 +86,13 @@ const route = useRoute()
 const { useTournament } = useTournaments()
 const t = useTournament(() => String(route.params.id))
 const round = computed(() => (t.value ? currentRound(t.value) : undefined))
+/** Torneio encerrado: o telão mostra a classificação final no lugar do timer e das mesas. */
+const finished = computed(() => t.value?.status === 'finished')
+/** `?colunas=1` ou `?colunas=2` força o layout da classificação final; sem isso, decide pelo número de jogadores. */
+const forcedColumns = computed(() => {
+  const c = Number(route.query.colunas)
+  return c === 1 || c === 2 ? c : undefined
+})
 const columns = computed(() => {
   const n = (round.value?.pods.length ?? 0) + (round.value?.advancedIds?.length ? 1 : 0)
   return n <= 1 ? 1 : n <= 4 ? 2 : n <= 9 ? 3 : 4
@@ -91,6 +103,7 @@ const minutes = computed(() => (round.value?.stage === 'top' ? t.value!.settings
 const methodLabel = computed(() => PAIRING_METHOD_OPTIONS.find(o => o.value === t.value!.settings.pairing.method)?.label ?? '')
 const roundTitle = computed(() => {
   const r = round.value
+  if (finished.value) return 'Classificação final'
   if (!r) return ''
   return r.stage === 'swiss' ? `${r.label} de ${t.value!.settings.swissRounds}` : r.label
 })
@@ -99,7 +112,7 @@ const { timerId, palette } = useRoundTimer()
 const { isMuted, toggleMute } = useSound()
 const controls = useTimer(timerId.value)
 
-useHead({ title: () => `${t.value?.settings.name ?? 'Telão'} — ${round.value?.label ?? ''}` })
+useHead({ title: () => `${t.value?.settings.name ?? 'Telão'} — ${finished.value ? 'Classificação final' : round.value?.label ?? ''}` })
 
 /** Pontos antes da rodada atual (só o suíço); somem na 1ª rodada. */
 const records = computed(() => (t.value && round.value ? recordsBeforeRounds(t.value).get(round.value.number) : undefined) ?? new Map<string, Standing>())
@@ -120,6 +133,10 @@ function toggleFullscreen() {
 function onKey(event: KeyboardEvent) {
   if (event.ctrlKey || event.metaKey || event.altKey) return
   if ((event.target as HTMLElement | null)?.tagName === 'INPUT') return
+  if (finished.value) {
+    if (event.code === 'KeyF') toggleFullscreen()
+    return
+  }
   const timer = useTimerList().timers.value.find(x => x.timerId === timerId.value)
   if (!timer) return
   switch (event.code) {
@@ -149,6 +166,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 .tv__ctrl { display: flex; gap: 8px; opacity: .25; transition: opacity .2s; }
 .tv__ctrl:hover { opacity: 1; }
 
+/* Classificação final: a tela inteira, sem rolar (as linhas dividem a altura). */
+.tv--final { height: 100vh; min-height: 0; }
+.tv__body.tv__body--final { min-height: 0; display: block; overflow: auto; }
 .tv__body { flex: 1; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 36px; padding: 28px 36px; align-items: start; }
 @media (max-width: 1100px) { .tv__body { grid-template-columns: minmax(0, 1fr); } }
 .tv__kicker { color: var(--amarelo); }
@@ -194,6 +214,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
   .tv__round { margin: 0; font-size: min(9vw, 12vh); color: var(--amarelo); }
   .tv__clock :deep(.timer-display) { font-size: min(31vw, 56vh); text-align: center; margin: .5vh 0 2vh; }
   .tv__clock :deep(.flex) { justify-content: center; }
+  .tv--final { height: auto; min-height: 100vh; }
 }
 
 .tv__help { margin: 0; padding: 6px; text-align: center; font: 500 12px/1.2 var(--f-sans); color: var(--claro-2); opacity: .5; }

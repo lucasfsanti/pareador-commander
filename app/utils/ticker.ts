@@ -1,13 +1,17 @@
-import { outcomeFor } from '~/domain/standings'
-import { activePlayers, currentRound, playerName } from '~/domain/tournament'
-import type { Tournament } from '~/domain/types'
+import { outcomeFor } from '../domain/standings'
+import { activePlayers, currentRound, playerName } from '../domain/tournament'
+import type { Tournament } from '../domain/types'
 
 /** Avisos da faixa amarela (página do torneio e telão). */
 export function tickerItems(t: Tournament): string[] {
   const items: string[] = []
   const round = currentRound(t)
   const s = t.settings
-  if (round) {
+  const champion = t.status === 'finished' && t.championId ? playerName(t, t.championId) : ''
+  if (champion) {
+    items.push(`Campeão · ${champion}`, 'Torneio encerrado')
+  }
+  else if (round) {
     items.push(round.stage === 'swiss' ? `${round.label} de ${s.swissRounds}` : round.label)
     for (const pod of round.pods) {
       if (pod.bye || !pod.result) continue
