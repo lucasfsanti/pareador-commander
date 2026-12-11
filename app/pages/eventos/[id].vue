@@ -148,9 +148,7 @@
         <div v-if="rankDigits || listsPublic" class="prow__acts">
           <span v-if="rankDigits" class="cg-tag cg-tag--line prow__rank" :class="{ invisible: !r.rank }">{{ r.rank }}º</span>
           <template v-if="listsPublic">
-            <UButton v-if="r.player?.decklist" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" class="prow__list" @click="() => { viewing = r.player ?? null }" />
-            <!-- Só o link, sem a lista: o botão abre o deck no site. -->
-            <DeckLinkButton v-else-if="r.player?.deckUrl" :url="r.player.deckUrl" label="Deck" class="prow__list" />
+            <UButton v-if="r.player?.decklist || r.player?.deckUrl" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" class="prow__list" @click="() => { viewing = r.player ?? null }" />
             <UButton v-else size="xs" variant="outline" label="Sem lista" class="prow__list prow__list--off" disabled />
           </template>
         </div>
@@ -189,12 +187,12 @@
 
     <UModal :open="!!viewing" :title="viewing ? `${viewing.name} — ${commanderLabel(viewing.commander) || 'lista'}` : ''" @update:open="v => { if (!v) viewing = null }">
       <template #body>
-        <pre class="whitespace-pre-wrap text-xs font-mono">{{ viewing?.decklist }}</pre>
+        <DeckLink :url="viewing?.deckUrl" />
+        <pre v-if="viewing?.decklist" class="whitespace-pre-wrap text-xs font-mono">{{ viewing.decklist }}</pre>
       </template>
       <template #footer>
         <div class="flex w-full justify-end gap-2">
-          <DeckLinkButton :url="viewing?.deckUrl" size="md" />
-          <UButton variant="outline" icon="ic:round-content-copy" label="Copiar" @click="copyDecklist" />
+          <UButton v-if="viewing?.decklist" variant="outline" icon="ic:round-content-copy" label="Copiar" @click="copyDecklist" />
           <UButton label="Fechar" @click="() => { viewing = null }" />
         </div>
       </template>

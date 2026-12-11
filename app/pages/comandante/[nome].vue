@@ -157,8 +157,7 @@
             <NuxtLink :to="withTag(`/jogador/${e.player_id}`)" class="lrow__p">{{ e.name }}</NuxtLink>
             <span class="cg-tag" :class="e.champion ? 'cg-tag--dark' : 'cg-tag--line'">{{ finish(e) }}</span>
             <span class="cg-muted cg-num lrow__ved" title="Vitórias-Empates-Derrotas (com o top cut)">{{ e.wins }}-{{ e.draws }}-{{ e.losses }}</span>
-            <UButton v-if="e.decklist" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" @click="() => { viewing = e }" />
-            <DeckLinkButton v-else-if="e.deck_url" :url="e.deck_url" label="Deck" />
+            <UButton v-if="e.decklist || e.deck_url" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" @click="() => { viewing = e }" />
             <span v-else class="cg-tag cg-tag--line">sem lista</span>
           </div>
         </template>
@@ -169,12 +168,12 @@
 
     <UModal :open="!!viewing" :title="viewing ? `${viewing.name} — ${viewing.tournaments.name}` : ''" @update:open="v => { if (!v) viewing = null }">
       <template #body>
-        <pre class="whitespace-pre-wrap text-xs font-mono">{{ viewing?.decklist }}</pre>
+        <DeckLink :url="viewing?.deck_url" />
+        <pre v-if="viewing?.decklist" class="whitespace-pre-wrap text-xs font-mono">{{ viewing.decklist }}</pre>
       </template>
       <template #footer>
         <div class="flex w-full justify-end gap-2">
-          <DeckLinkButton :url="viewing?.deck_url" size="md" />
-          <UButton variant="outline" icon="ic:round-content-copy" label="Copiar" @click="copyDecklist" />
+          <UButton v-if="viewing?.decklist" variant="outline" icon="ic:round-content-copy" label="Copiar" @click="copyDecklist" />
           <UButton label="Fechar" @click="() => { viewing = null }" />
         </div>
       </template>

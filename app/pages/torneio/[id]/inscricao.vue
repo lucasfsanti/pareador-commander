@@ -111,8 +111,7 @@
             </template>
           </PlayerName>
           <div class="urow__acts">
-            <UButton v-if="p.decklist" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" @click="() => { viewing = p }" />
-            <DeckLinkButton :url="p.deckUrl" />
+            <UButton v-if="p.decklist || p.deckUrl" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" @click="() => { viewing = p }" />
             <UButton size="xs" variant="outline" icon="ic:round-edit" label="Editar" @click="edit(p)" />
             <UButton
               v-if="!hasPlayed(p.id)"
@@ -126,12 +125,12 @@
 
     <UModal :open="!!viewing" :title="viewing ? `${viewing.name} — ${viewing.commander ?? 'lista'}` : ''" @update:open="v => { if (!v) viewing = null }">
       <template #body>
-        <pre class="whitespace-pre-wrap text-xs font-mono">{{ viewing?.decklist }}</pre>
+        <DeckLink :url="viewing?.deckUrl" />
+        <pre v-if="viewing?.decklist" class="whitespace-pre-wrap text-xs font-mono">{{ viewing.decklist }}</pre>
       </template>
       <template #footer>
         <div class="flex w-full justify-end gap-2">
-          <DeckLinkButton :url="viewing?.deckUrl" size="md" />
-          <UButton variant="outline" icon="ic:round-content-copy" label="Copiar" @click="copyDeck" />
+          <UButton v-if="viewing?.decklist" variant="outline" icon="ic:round-content-copy" label="Copiar" @click="copyDeck" />
           <UButton label="Fechar" @click="() => { viewing = null }" />
         </div>
       </template>

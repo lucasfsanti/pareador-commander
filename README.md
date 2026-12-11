@@ -36,8 +36,7 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
   básicos e Relentless Rats/Seven Dwarves) são só avisos. Edição, busca, visualização e download das listas.
   O botão **Colar** do campo da lista põe ali o que está na área de transferência (se for um link, vai para o
   campo do link). Opcional, o **link do deck** no site onde ele está (Moxfield, Archidekt, LigaMagic…) aparece
-  como botão com o nome do site junto da lista, para ver o deck com as cartas; como a lista, só fica público com o
-  torneio encerrado.
+  na janela da lista, para ver o deck com as cartas; como a lista, só fica público com o torneio encerrado.
 - **Comandante só do Scryfall**: sem lista, o comandante é escolhido num seletor que busca no
   Scryfall enquanto se digita (até 2, para partner/Background). Na hora de salvar, os comandantes —
   escolhidos ou lidos da lista — são conferidos no Scryfall (`!"nome" is:commander`) e gravados com o

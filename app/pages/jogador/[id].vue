@@ -40,11 +40,10 @@
         <div class="erow__res">
           <span class="cg-tag" :class="e.champion ? 'cg-tag--dark' : 'cg-tag--line'">{{ finish(e) }}</span>
           <span v-if="!e.registrationOnly" class="cg-muted cg-num">{{ e.points }} pts · {{ e.wins }}-{{ e.draws }}-{{ e.losses }}</span>
-          <UTooltip v-if="e.decklist && e.privateList" text="Só você vê esta lista até o torneio terminar">
+          <UTooltip v-if="(e.decklist || e.deck_url) && e.privateList" text="Só você vê esta lista até o torneio terminar">
             <UButton size="xs" variant="outline" icon="ic:round-lock" label="Minha lista" @click="() => { viewing = e }" />
           </UTooltip>
-          <UButton v-else-if="e.decklist" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" @click="() => { viewing = e }" />
-          <DeckLinkButton :url="e.deck_url" />
+          <UButton v-else-if="e.decklist || e.deck_url" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" @click="() => { viewing = e }" />
         </div>
       </div>
       <ListPager v-model:page="entryPager.page" :total="entryPager.total" :page-size="entryPager.pageSize" />
@@ -64,12 +63,12 @@
     <UModal :open="!!viewing" :title="viewing ? `${viewing.tournaments.name} — ${commanderLabel(viewing.commander ?? undefined) || 'lista'}` : ''" @update:open="v => { if (!v) viewing = null }">
       <template #body>
         <p v-if="viewing?.privateList" class="cg-muted mb-3">Só você vê esta lista até o torneio terminar.</p>
-        <pre class="whitespace-pre-wrap text-xs font-mono">{{ viewing?.decklist }}</pre>
+        <DeckLink :url="viewing?.deck_url" />
+        <pre v-if="viewing?.decklist" class="whitespace-pre-wrap text-xs font-mono">{{ viewing.decklist }}</pre>
       </template>
       <template #footer>
         <div class="flex w-full justify-end gap-2">
-          <DeckLinkButton :url="viewing?.deck_url" size="md" />
-          <UButton variant="outline" icon="ic:round-content-copy" label="Copiar" @click="copyDecklist" />
+          <UButton v-if="viewing?.decklist" variant="outline" icon="ic:round-content-copy" label="Copiar" @click="copyDecklist" />
           <UButton label="Fechar" @click="() => { viewing = null }" />
         </div>
       </template>

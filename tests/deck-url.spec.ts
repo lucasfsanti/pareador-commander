@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkDeckUrl, DECK_URL_ERROR, deckSiteName, looksLikeDeckUrl, normalizeDeckUrl } from '../app/domain/deckUrl'
+import { checkDeckUrl, DECK_URL_ERROR, looksLikeDeckUrl, normalizeDeckUrl } from '../app/domain/deckUrl'
 import { decklistsText } from '../app/domain/exporters'
 import type { Player } from '../app/domain/types'
 
@@ -28,12 +28,6 @@ describe('link do deck', () => {
     expect(looksLikeDeckUrl('1 Sol Ring')).toBe(false)
   })
 
-  it('nome do site para o botão', () => {
-    expect(deckSiteName('https://www.moxfield.com/decks/abc')).toBe('Moxfield')
-    expect(deckSiteName('https://archidekt.com/decks/1')).toBe('Archidekt')
-    expect(deckSiteName('https://www.ligamagic.com.br/?view=dks/deck&id=1')).toBe('LigaMagic')
-    expect(deckSiteName('https://meusite.com.br/deck')).toBe('meusite.com.br')
-  })
 
   it('vai junto no arquivo das listas', () => {
     const p = (name: string, extra: Partial<Player>): Player => ({ id: name, name, source: 'manual', seed: 0, ...extra })

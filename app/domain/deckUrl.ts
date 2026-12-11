@@ -15,23 +15,6 @@ export const DECK_URL_MAX = 500
 
 export const DECK_URL_ERROR = 'Link inválido: cole o endereço do deck no site (ex.: https://moxfield.com/decks/…).'
 
-/** Sites conhecidos, pelo domínio (sem "www."), com o nome como aparece no botão. */
-const SITES: Record<string, string> = {
-  'moxfield.com': 'Moxfield',
-  'archidekt.com': 'Archidekt',
-  'ligamagic.com.br': 'LigaMagic',
-  'mtggoldfish.com': 'MTGGoldfish',
-  'tappedout.net': 'TappedOut',
-  'deckstats.net': 'Deckstats',
-  'aetherhub.com': 'AetherHub',
-  'edhrec.com': 'EDHREC',
-  'scryfall.com': 'Scryfall',
-  'manabox.app': 'ManaBox',
-  'decklist.gg': 'Decklist.gg',
-  'untap.in': 'Untap',
-  'cubecobra.com': 'Cube Cobra',
-}
-
 export type DeckUrlCheck = { ok: true; url: string | undefined } | { ok: false; error: string }
 
 /**
@@ -66,17 +49,4 @@ export function normalizeDeckUrl(text?: string | null): string | undefined {
 export function looksLikeDeckUrl(text: string): boolean {
   const raw = text.trim()
   return /^(https?:\/\/|www\.)\S+$/i.test(raw) && checkDeckUrl(raw).ok
-}
-
-/** Nome do site para o botão: "Moxfield", "LigaMagic"… ou o domínio, para os demais. */
-export function deckSiteName(url: string): string {
-  let host: string
-  try {
-    host = new URL(url).hostname.toLowerCase().replace(/^www\./, '')
-  }
-  catch {
-    return 'Link do deck'
-  }
-  const known = Object.keys(SITES).find(domain => host === domain || host.endsWith(`.${domain}`))
-  return known ? SITES[known]! : host
 }
