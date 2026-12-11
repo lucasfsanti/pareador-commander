@@ -96,6 +96,9 @@ navegador sozinhas (continuam no site e são baixadas de novo ao abrir).
        link do deck (Moxfield, Archidekt, LigaMagic…) na inscrição online e no histórico. **Rode antes de publicar
        o site com o campo do link**: o site novo lê e grava a coluna `deck_url` (sem ela, a inscrição online e a
        sincronização das inscrições falham)
+   14. [`supabase/migrations/20261214000000_importacao_de_decks.sql`](../supabase/migrations/20261214000000_importacao_de_decks.sql) —
+       cache das listas importadas pelo link e limite de pedidos ao Moxfield, usados pelas Edge Functions
+       (veja [Importar a lista pelo link](#importar-a-lista-pelo-link))
 
    (Ou, com a [CLI do Supabase](https://supabase.com/docs/guides/cli): `supabase link` e `supabase db push`.)
 3. Autenticação, em **Authentication**:
@@ -125,6 +128,47 @@ navegador sozinhas (continuam no site e são baixadas de novo ao abrir).
 
 Sem essas variáveis o app funciona como antes, só no navegador, e as telas de histórico e login
 não aparecem.
+
+### Importar a lista pelo link
+
+Com o link de um deck do Moxfield ou do Archidekt no campo **Link do deck**, o botão **Importar lista**
+preenche a lista. Os dois sites não deixam o navegador buscar o deck de outro site (CORS), então a
+busca é feita por uma Edge Function do Supabase para cada plataforma, e cada uma só aceita links de
+deck da própria plataforma:
+
+| Função | Busca em | Limite |
+| --- | --- | --- |
+| `importar-archidekt` | `archidekt.com/api/decks/:id/` | nenhum |
+| `importar-moxfield` | `api2.moxfield.com/v3/decks/all/:id`, com o user-agent fornecido pelo Moxfield | 1 pedido a cada 1,5 s, contando todas as instâncias |
+
+A parte comum fica em `supabase/functions/_shared/importar-deck.ts` (reconhecer o link, cache, limite,
+resposta), que o site também usa para reconhecer o link. Cada plataforma tem o seu arquivo
+(`archidekt.ts`, `moxfield.ts`) com a busca e a conversão para o formato MTG Arena.
+
+- **Cache:** a lista convertida fica guardada por plataforma e id do deck (`deck_import_cache`). Pedidos
+  do mesmo deck nos 5 minutos seguintes recebem a lista guardada, sem buscar de novo nem gastar a vez
+  no limite; o campo mostra "buscada há X min" e o botão **Buscar de novo**, que busca na hora. Erros
+  não são guardados, e linhas com mais de 1 dia são apagadas a cada gravação. Só as funções leem o
+  cache: as listas são secretas até o fim do torneio.
+- **Limite do Moxfield:** o Moxfield aceita no máximo 1 pedido por segundo e bane o IP e revoga o
+  user-agent de quem passar disso. Cada busca reserva a próxima vez livre no banco
+  (`reserve_deck_import_slot`) e espera; se a espera passar de 10 s, a função pede para tentar de novo
+  em alguns segundos. Se o banco não responder, a função não busca.
+- **Condições do Moxfield:** a API não é documentada nem tem suporte, a importação tem de ser gratuita
+  para todos, e o user-agent é secreto (não pode ir para o código, que é público, nem para os logs).
+
+Para publicar (com a [CLI do Supabase](https://supabase.com/docs/guides/cli), depois da migração 14):
+
+```bash
+supabase functions deploy importar-archidekt --no-verify-jwt
+supabase functions deploy importar-moxfield --no-verify-jwt
+supabase secrets set MOXFIELD_USER_AGENT='o user-agent enviado pelo Moxfield'
+```
+
+O site chama as funções com a chave pública, por isso `--no-verify-jwt`. As funções usam a chave
+`service_role` que o próprio Supabase lhes entrega (`SUPABASE_SERVICE_ROLE_KEY`) para o cache e o
+limite. Sem o segredo `MOXFIELD_USER_AGENT`, `importar-moxfield` responde que a importação do Moxfield
+ainda não está ativa e o campo mostra como exportar a lista.
 
 ## Uso
 

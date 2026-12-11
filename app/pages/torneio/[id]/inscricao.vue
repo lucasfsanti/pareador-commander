@@ -55,7 +55,14 @@
           <UFormField label="E-mail (Wizards Account)" help="Use o e-mail da conta Wizards para o jogador ser reconhecido no EventLink.">
             <UInput v-model="form.email" size="lg" type="email" class="w-full" placeholder="jogador@email.com" autocomplete="off" :disabled="editingLinked" />
           </UFormField>
-          <UFormField label="Lista do deck (formato MTG Arena)" help="No Moxfield/Archidekt: Export → MTG Arena. Na LigaMagic: abra o deck, clique em Exportar → Magic Arena (MTGA) e copie o texto. Inclua a seção “Commander”. Exatamente 100 cartas contando o(s) comandante(s), ou 101 com companion. Em branco: sem lista.">
+          <DeckUrlField
+            ref="deckUrlField"
+            v-model="form.deckUrl"
+            help="Opcional: o endereço do deck no site onde ele está cadastrado (Moxfield, Archidekt, LigaMagic…), para quem quiser ver o deck com as cartas. Do Moxfield e do Archidekt, “Importar lista” preenche a lista abaixo."
+            @imported="form.decklist = $event"
+          />
+
+          <UFormField label="Lista do deck (formato MTG Arena)" help="Importe pelo link acima (Moxfield, Archidekt) ou cole a lista exportada: no Moxfield/Archidekt, Export → MTG Arena; na LigaMagic, abra o deck, clique em Exportar → Magic Arena (MTGA) e copie o texto. Inclua a seção “Commander”. Exatamente 100 cartas contando o(s) comandante(s), ou 101 com companion. Em branco: sem lista.">
             <template #hint>
               <PasteButton @paste="pasteDecklist" />
             </template>
@@ -64,7 +71,6 @@
 
           <DeckCheck v-if="deck" :deck="deck" />
 
-          <DeckUrlField v-model="form.deckUrl" help="Opcional: o endereço do deck no site onde ele está cadastrado (Moxfield, Archidekt, LigaMagic…), para quem quiser ver o deck com as cartas." />
 
           <UFormField v-if="!deck?.commanders.length" label="Comandante" help="Opcional quando a lista não identifica o comandante. Busque e escolha na lista do Scryfall; para partner ou Background, escolha os dois.">
             <CommanderPicker v-model="form.commander" />
@@ -144,6 +150,7 @@ import { canonicalCommander } from '~/composables/useScryfallCommanders'
 import { commanderLabel, splitCommanders } from '~/domain/commanders'
 import { parseArenaDecklist } from '~/domain/decklist'
 import { checkDeckUrl, looksLikeDeckUrl, normalizeDeckUrl } from '~/domain/deckUrl'
+import { importableLink, parseDeckLink } from '~~/supabase/functions/_shared/importar-deck'
 import { decklistsText } from '~/domain/exporters'
 import { activePlayers, addPlayer, findDuplicate, removePlayer } from '~/domain/tournament'
 import type { Player } from '~/domain/types'
@@ -220,10 +227,21 @@ onMounted(() => {
   if (player) edit(player)
 })
 
-/** Botão "Colar" da lista: põe no campo o que está na área de transferência (um link vai para o campo do link). */
+const deckUrlField = ref<{ importDeck: (url?: string) => Promise<void> } | null>(null)
+
+/**
+ * Botão "Colar" da lista: põe no campo o que está na área de transferência. Um
+ * link vai para o campo do link e, se for de um deck do Moxfield ou do
+ * Archidekt, a lista é importada.
+ */
 function pasteDecklist(text: string) {
   if (looksLikeDeckUrl(text)) {
-    form.deckUrl = normalizeDeckUrl(text) ?? ''
+    const url = normalizeDeckUrl(text) ?? ''
+    form.deckUrl = url
+    if (useSupabase() && importableLink(parseDeckLink(url))) {
+      deckUrlField.value?.importDeck(url)
+      return
+    }
     toast.add({ title: 'Link do deck colado', description: 'O texto copiado era um link: ele foi para o campo “Link do deck”.', color: 'info' })
     return
   }
