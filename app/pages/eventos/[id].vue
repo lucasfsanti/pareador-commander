@@ -145,7 +145,7 @@
           <span v-if="rankDigits" class="cg-tag cg-tag--line prow__rank" :class="{ invisible: !r.rank }">{{ r.rank }}º</span>
           <template v-if="listsPublic">
             <UButton v-if="r.player?.decklist" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" class="prow__list" @click="() => { viewing = r.player ?? null }" />
-            <UButton v-else size="xs" variant="outline" icon="ic:round-visibility-off" label="Sem lista" class="prow__list" disabled />
+            <UButton v-else size="xs" variant="outline" label="Sem lista" class="prow__list prow__list--off" disabled />
           </template>
         </div>
       </div>
@@ -570,8 +570,9 @@ a.prow__name:hover :deep(.pn__nm) { text-decoration: underline; }
 .prow__acts { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 8px 16px; }
 /* Mesma largura em todas as linhas (1º e 10º), para a arte não ficar desnivelada. */
 .prow__rank { justify-content: center; min-width: calc(var(--rank-ch, 2) * 1ch + 20px); }
-/* "Lista" e "Sem lista" com a mesma largura, pelo mesmo motivo. */
-.prow__acts :deep(.prow__list) { justify-content: center; min-width: 7rem; }
+/* "Sem lista" (sem ícone) ocupa a mesma largura do botão "Lista", pelo mesmo motivo. */
+.prow__acts :deep(.prow__list) { justify-content: center; width: 5rem; }
+.prow__acts :deep(.prow__list--off) { padding-inline: 4px; white-space: nowrap; }
 
 @media (max-width: 720px) {
   .mine__table { font-size: 44px; }
