@@ -170,6 +170,6 @@ app/
                  público: eventos (lista e página do evento), jogador, conta
 layers/time-walk/  Counter-Time-Walk (submódulo)
 supabase/          migrações do banco (tabelas, regras de acesso, contas, inscrições, save_tournament)
-docs/              estudo do EventLink, configuração do Supabase
+docs/              estudos (EventLink, versão para 2 jogadores), configuração do Supabase
 tests/             vitest
 ```
