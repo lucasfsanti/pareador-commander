@@ -184,14 +184,11 @@ function pickPlace(id: string) {
 .pod__place { box-shadow: 0 2px 0 var(--dark); }
 .pod__check { background: var(--branco); border-radius: 6px; padding: 4px; }
 .pod__foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; padding: 12px 18px; background: var(--nevoa); border-top: 2px solid var(--lilas); }
-/* Pontos logo depois do nome: tom suave, sem competir com o nome. */
-.pod__pts {
-  flex: none; display: inline-flex; align-items: baseline; gap: 2px; padding: 3px 7px 2px; border-radius: 6px;
-  background: rgba(228, 220, 242, .85); color: var(--magia); font: 400 17px/1 var(--f-display); font-variant-numeric: tabular-nums; letter-spacing: .02em;
-}
+/* Pontos logo depois do nome: só texto, em roxo, sem competir com o nome. */
+.pod__pts { flex: none; display: inline-flex; align-items: baseline; gap: 2px; color: var(--magia); font: 400 18px/1 var(--f-display); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .pod__pts small { font: 700 9px/1 var(--f-num); letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-2); }
 .pod--compact .pod__head { padding: 10px 16px; }
-.pod--compact .pod__pts { font-size: 14px; padding: 2px 6px 1px; }
+.pod--compact .pod__pts { font-size: 15px; }
 .pod--compact .pod__seat { width: 38px; font-size: 18px; }
 
 .trophy {

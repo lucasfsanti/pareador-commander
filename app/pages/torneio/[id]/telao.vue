@@ -172,10 +172,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 .tvpod__seat { width: 42px; flex: none; display: grid; place-items: center; background: var(--nevoa); border-right: 2px solid var(--lilas); color: var(--magia); font: 400 clamp(16px, 1.3vw, 24px)/1 var(--f-display); }
 .tvpod__row--win .tvpod__seat { background: var(--amarelo); color: var(--dark); }
 .tvpod--done .tvpod__row:not(.tvpod__row--win) { opacity: .5; }
-.tvpod__pts {
-  flex: none; display: inline-flex; align-items: baseline; gap: 2px; padding: 2px 6px 1px; border-radius: 6px;
-  background: rgba(228, 220, 242, .85); color: var(--magia); font: 400 clamp(13px, 1.1vw, 24px)/1 var(--f-display); font-variant-numeric: tabular-nums; letter-spacing: .02em;
-}
+.tvpod__pts { flex: none; display: inline-flex; align-items: baseline; gap: 2px; color: var(--magia); font: 400 clamp(14px, 1.2vw, 26px)/1 var(--f-display); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .tvpod__pts small { font: 700 clamp(7px, .5vw, 11px)/1 var(--f-num); letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-2); }
 .tvpod__trophy { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--amarelo); border: 2px solid var(--dark); color: var(--dark); }
 .tvpod__trophy :deep(svg), .tvpod__trophy :deep(span) { width: 18px; height: 18px; }
