@@ -8,7 +8,7 @@
  * Mudou uma carta, é outra lista.
  *
  * Para o jogador reconhecer a lista: o comandante e o último torneio em que
- * ela foi inscrita (nome e data).
+ * ela foi inscrita (nome e data). O link do deck, se houver, vem junto.
  */
 import { cardKey } from './commanders'
 import { parseArenaDecklist } from './decklist'
@@ -21,12 +21,16 @@ export interface DeckUse {
   /** Comandante gravado na inscrição (nome oficial do Scryfall). */
   commander: string | null
   decklist: string | null
+  /** Link do deck num site de listas, quando foi cadastrado. */
+  deckUrl?: string | null
 }
 
 export interface SavedDeck {
   key: string
   /** Texto da lista no uso mais recente (é o que vai para o formulário). */
   decklist: string
+  /** Link do deck no uso mais recente que tem link (vai junto para o formulário). */
+  deckUrl?: string
   commander?: string
   /** Último torneio em que a lista foi inscrita. */
   lastTournament: { id: string; name: string; date: string | null }
@@ -70,9 +74,11 @@ export function savedDecks(uses: DeckUse[], exceptTournamentId?: string): SavedD
     const last = [...sorted].reverse().find(u => u.date) ?? sorted.at(-1)!
     const commander = [...sorted].reverse().find(u => u.commander?.trim())?.commander?.trim()
       ?? (parseArenaDecklist(last.decklist!).commanders.join(' + ') || undefined)
+    const deckUrl = [...sorted].reverse().find(u => u.deckUrl?.trim())?.deckUrl?.trim()
     return {
       key,
       decklist: last.decklist!,
+      ...(deckUrl ? { deckUrl } : {}),
       commander,
       lastTournament: { id: last.tournamentId, name: last.tournamentName, date: last.date },
     }

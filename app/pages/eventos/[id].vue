@@ -83,9 +83,13 @@
           </USelectMenu>
         </UFormField>
         <UFormField label="Lista do deck (formato MTG Arena)" help="No Moxfield/Archidekt: Export → MTG Arena. Na LigaMagic: abra o deck, clique em Exportar → Magic Arena (MTGA) e copie o texto. Inclua a seção “Commander”. Exatamente 100 cartas contando o(s) comandante(s), ou 101 com companion. Em branco: sem lista. A lista só fica pública quando o torneio terminar.">
+          <template #hint>
+            <PasteButton @paste="pasteDecklist" />
+          </template>
           <UTextarea v-model="form.decklist" :rows="10" class="w-full font-mono text-xs" :placeholder="DECK_PLACEHOLDER" />
         </UFormField>
         <DeckCheck v-if="deck" :deck="deck" />
+        <DeckUrlField v-model="form.deckUrl" help="Opcional: o endereço do seu deck no site onde ele está cadastrado (Moxfield, Archidekt, LigaMagic…), para os outros jogadores verem o deck com as cartas. Como a lista, só fica público quando o torneio terminar." />
         <UFormField v-if="!deck?.commanders.length" label="Comandante" help="Quando a lista não identifica o comandante. Busque e escolha na lista do Scryfall; para partner ou Background, escolha os dois.">
           <CommanderPicker v-model="form.commander" />
         </UFormField>
@@ -100,7 +104,7 @@
             :icon="myRegistration ? 'ic:round-save' : 'ic:round-how-to-reg'"
             :label="myRegistration ? 'Atualizar inscrição' : 'Inscrever-me'"
             :loading="saving"
-            :disabled="!!deck?.errors.length || !cloud.profile.value"
+            :disabled="!!deck?.errors.length || !deckUrlCheck.ok || !cloud.profile.value"
           />
         </div>
       </form>
@@ -145,6 +149,8 @@
           <span v-if="rankDigits" class="cg-tag cg-tag--line prow__rank" :class="{ invisible: !r.rank }">{{ r.rank }}º</span>
           <template v-if="listsPublic">
             <UButton v-if="r.player?.decklist" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" class="prow__list" @click="() => { viewing = r.player ?? null }" />
+            <!-- Só o link, sem a lista: o botão abre o deck no site. -->
+            <DeckLinkButton v-else-if="r.player?.deckUrl" :url="r.player.deckUrl" label="Deck" class="prow__list" />
             <UButton v-else size="xs" variant="outline" label="Sem lista" class="prow__list prow__list--off" disabled />
           </template>
         </div>
@@ -187,6 +193,7 @@
       </template>
       <template #footer>
         <div class="flex w-full justify-end gap-2">
+          <DeckLinkButton :url="viewing?.deckUrl" size="md" />
           <UButton variant="outline" icon="ic:round-content-copy" label="Copiar" @click="copyDecklist" />
           <UButton label="Fechar" @click="() => { viewing = null }" />
         </div>
@@ -210,6 +217,7 @@ import { canonicalCommander } from '~/composables/useScryfallCommanders'
 import { commanderLabel, splitCommanders } from '~/domain/commanders'
 import { deckKey, savedDecks, type DeckUse, type SavedDeck } from '~/domain/deckHistory'
 import { parseArenaDecklist } from '~/domain/decklist'
+import { checkDeckUrl, looksLikeDeckUrl, normalizeDeckUrl } from '~/domain/deckUrl'
 import { decklistsText } from '~/domain/exporters'
 import { finalCutLine, finalistIds, finalStandings, recordsBeforeRounds } from '~/domain/standings'
 import { effectiveTopCut } from '~/domain/topcut'
@@ -220,7 +228,7 @@ const DECK_PLACEHOLDER = 'Commander\n1 Kinnan, Bonder Prodigy (IKO) 192\n\nDeck\
 const REFRESH_SECONDS = 15
 
 interface Registered { player_id: string; name: string; commander: string | null }
-interface MyRegistration { commander: string | null; decklist: string | null }
+interface MyRegistration { commander: string | null; decklist: string | null; deck_url: string | null }
 
 const route = useRoute()
 const toast = useToast()
@@ -290,18 +298,30 @@ const sortedPods = computed(() => {
 
 // ---------- inscrição ----------
 const myRegistration = ref<MyRegistration | null>(null)
-const form = reactive({ decklist: '', commander: '' })
+const form = reactive({ decklist: '', deckUrl: '', commander: '' })
 const saving = ref(false)
 const deck = computed(() => (form.decklist.trim() ? parseArenaDecklist(form.decklist) : null))
+const deckUrlCheck = computed(() => checkDeckUrl(form.deckUrl))
+
+/** Botão "Colar" da lista: põe no campo o que está na área de transferência (um link vai para o campo do link). */
+function pasteDecklist(text: string) {
+  if (looksLikeDeckUrl(text)) {
+    form.deckUrl = normalizeDeckUrl(text) ?? ''
+    toast.add({ title: 'Link do deck colado', description: 'O texto copiado era um link: ele foi para o campo “Link do deck”.', color: 'info' })
+    return
+  }
+  form.decklist = text
+}
 const formCommander = computed(() => (deck.value?.commanders.length ? deck.value.commanders.join(' + ') : form.commander.trim() || undefined))
 
 async function loadMyRegistration() {
   myRegistration.value = null
   if (!sb || !myPlayerId.value) return
-  const { data: row } = await sb.from('registrations').select('commander, decklist')
+  const { data: row } = await sb.from('registrations').select('commander, decklist, deck_url')
     .eq('tournament_id', id.value).eq('player_id', myPlayerId.value).maybeSingle()
   myRegistration.value = row as MyRegistration | null
   form.decklist = row?.decklist ?? ''
+  form.deckUrl = row?.deck_url ?? ''
   form.commander = row?.decklist ? '' : row?.commander ?? ''
 }
 watch(myPlayerId, loadMyRegistration, { immediate: true })
@@ -313,15 +333,15 @@ const { data: myDeckUses } = useAsyncData(
   async (): Promise<DeckUse[]> => {
     if (!sb || !myPlayerId.value) return []
     const [past, current] = await Promise.all([
-      sb.from('tournament_entries').select('tournament_id, commander, decklist, tournaments(name, date)')
+      sb.from('tournament_entries').select('tournament_id, commander, decklist, deck_url, tournaments(name, date)')
         .eq('player_id', myPlayerId.value).not('decklist', 'is', null),
       sb.rpc('my_decklists'),
     ])
     const uses: DeckUse[] = []
-    for (const e of (past.data ?? []) as unknown as { tournament_id: string; commander: string | null; decklist: string | null; tournaments: { name: string; date: string | null } | null }[])
-      uses.push({ tournamentId: e.tournament_id, tournamentName: e.tournaments?.name ?? '', date: e.tournaments?.date ?? null, commander: e.commander, decklist: e.decklist })
-    for (const m of (current.data ?? []) as { tournament_id: string; name: string; date: string | null; commander: string | null; decklist: string | null }[])
-      uses.push({ tournamentId: m.tournament_id, tournamentName: m.name, date: m.date, commander: m.commander, decklist: m.decklist })
+    for (const e of (past.data ?? []) as unknown as { tournament_id: string; commander: string | null; decklist: string | null; deck_url: string | null; tournaments: { name: string; date: string | null } | null }[])
+      uses.push({ tournamentId: e.tournament_id, tournamentName: e.tournaments?.name ?? '', date: e.tournaments?.date ?? null, commander: e.commander, decklist: e.decklist, deckUrl: e.deck_url })
+    for (const m of (current.data ?? []) as { tournament_id: string; name: string; date: string | null; commander: string | null; decklist: string | null; deck_url: string | null }[])
+      uses.push({ tournamentId: m.tournament_id, tournamentName: m.name, date: m.date, commander: m.commander, decklist: m.decklist, deckUrl: m.deck_url })
     return uses
   },
   { server: false, watch: [myPlayerId] },
@@ -359,6 +379,7 @@ function useSavedDeck(d: SavedDeck) {
     && !myDecks.value.some(s => s.key === formDeckKey.value)
   if (typed && !confirm('Trocar a lista que está no formulário por esta?')) return
   form.decklist = d.decklist
+  form.deckUrl = d.deckUrl ?? ''
   form.commander = parseArenaDecklist(d.decklist).commanders.length ? '' : d.commander ?? ''
 }
 
@@ -372,6 +393,7 @@ async function register() {
       tid: id.value,
       commander: commander ?? null,
       decklist: form.decklist.trim() || null,
+      deck_url: (deckUrlCheck.value.ok && deckUrlCheck.value.url) || null,
     })
     if (e) throw new Error(e.message)
     toast.add({ title: myRegistration.value ? 'Inscrição atualizada' : 'Inscrição feita!', description: t.value?.settings.name, color: 'success' })
@@ -445,7 +467,7 @@ const rankDigits = computed(() => {
   return max ? String(max).length : 0
 })
 const playerCount = computed(() => roster.value.length)
-const withDeck = computed(() => t.value?.players.filter(p => p.decklist).length ?? 0)
+const withDeck = computed(() => t.value?.players.filter(p => p.decklist || p.deckUrl).length ?? 0)
 
 const pastRounds = computed(() => {
   if (!t.value) return []

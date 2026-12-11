@@ -50,6 +50,16 @@ describe('savedDecks', () => {
     expect(decks[0]!.lastTournament.id).toBe('t1')
   })
 
+  it('leva o link do deck do uso mais recente que tem link', () => {
+    const decks = savedDecks([
+      { ...use('t1', '2026-09-01', KINNAN), deckUrl: 'https://moxfield.com/decks/antigo' },
+      { ...use('t2', '2026-10-01', KINNAN_REEXPORT), deckUrl: 'https://moxfield.com/decks/novo' },
+      use('t3', '2026-11-01', KINNAN),
+      use('t4', '2026-08-01', TYMNA),
+    ])
+    expect(decks.map(d => d.deckUrl)).toEqual(['https://moxfield.com/decks/novo', undefined])
+  })
+
   it('sem comandante gravado, usa o da lista', () => {
     expect(savedDecks([use('t1', '2026-09-01', TYMNA)])[0]!.commander).toBe('Tymna the Weaver + Thrasios, Triton Hero')
   })

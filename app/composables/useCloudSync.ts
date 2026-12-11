@@ -248,7 +248,7 @@ async function pullRegistrations() {
   if (!open.length) return
   const { data, error } = await client()
     .from('registrations')
-    .select('tournament_id, player_id, commander, decklist, updated_at, players(name, player_contacts(email))')
+    .select('tournament_id, player_id, commander, decklist, deck_url, updated_at, players(name, player_contacts(email))')
     .in('tournament_id', open.map(t => t.id))
   if (error) return
   type Row = {
@@ -256,6 +256,7 @@ async function pullRegistrations() {
     player_id: string
     commander: string | null
     decklist: string | null
+    deck_url: string | null
     updated_at: string
     players: { name: string; player_contacts: { email: string | null } | { email: string | null }[] | null } | null
   }
@@ -270,6 +271,7 @@ async function pullRegistrations() {
         email,
         commander: r.commander ?? undefined,
         decklist: r.decklist ?? undefined,
+        deckUrl: r.deck_url ?? undefined,
         updatedAt: r.updated_at,
       }
     })

@@ -44,6 +44,7 @@
             <UButton size="xs" variant="outline" icon="ic:round-lock" label="Minha lista" @click="() => { viewing = e }" />
           </UTooltip>
           <UButton v-else-if="e.decklist" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" @click="() => { viewing = e }" />
+          <DeckLinkButton :url="e.deck_url" />
         </div>
       </div>
       <ListPager v-model:page="entryPager.page" :total="entryPager.total" :page-size="entryPager.pageSize" />
@@ -67,6 +68,7 @@
       </template>
       <template #footer>
         <div class="flex w-full justify-end gap-2">
+          <DeckLinkButton :url="viewing?.deck_url" size="md" />
           <UButton variant="outline" icon="ic:round-content-copy" label="Copiar" @click="copyDecklist" />
           <UButton label="Fechar" @click="() => { viewing = null }" />
         </div>
@@ -105,6 +107,7 @@ interface EntryRow {
   id: string
   commander: string | null
   decklist: string | null
+  deck_url: string | null
   rank: number | null
   points: number
   wins: number
@@ -127,7 +130,8 @@ interface MyDecklist {
   status: string
   player_count: number
   commander: string | null
-  decklist: string
+  decklist: string | null
+  deck_url: string | null
 }
 
 const route = useRoute()
@@ -144,7 +148,7 @@ const { data, pending, error: fetchError } = useAsyncData(
       sb.from('players').select('id, name').eq('id', id.value).maybeSingle(),
       sb.from('player_stats').select('*').eq('id', id.value).maybeSingle(),
       sb.from('tournament_entries')
-        .select('tournament_id, id, commander, decklist, rank, points, wins, draws, losses, top_cut_seed, champion, dropped_after_round, tournaments(name, date, player_count, status)')
+        .select('tournament_id, id, commander, decklist, deck_url, rank, points, wins, draws, losses, top_cut_seed, champion, dropped_after_round, tournaments(name, date, player_count, status)')
         .eq('player_id', id.value),
       fetchTournamentTags(sb),
     ])
@@ -192,12 +196,12 @@ const entries = computed(() => {
   const own = myLists.value ?? []
   const rows: EntryRow[] = (data.value?.entries ?? []).filter(e => tagFilter.matches(tagsOf(e.tournament_id))).map((e) => {
     const mine = own.find(m => m.tournament_id === e.tournament_id && m.entry_id === e.id)
-    return mine && !e.decklist ? { ...e, decklist: mine.decklist, privateList: true } : e
+    return mine && !e.decklist && !e.deck_url ? { ...e, decklist: mine.decklist, deck_url: mine.deck_url, privateList: true } : e
   })
   for (const m of own) {
     if (m.entry_id || rows.some(r => r.tournament_id === m.tournament_id) || !tagFilter.matches(tagsOf(m.tournament_id))) continue
     rows.push({
-      tournament_id: m.tournament_id, id: `inscricao-${m.tournament_id}`, commander: m.commander, decklist: m.decklist,
+      tournament_id: m.tournament_id, id: `inscricao-${m.tournament_id}`, commander: m.commander, decklist: m.decklist, deck_url: m.deck_url,
       rank: null, points: 0, wins: 0, draws: 0, losses: 0, top_cut_seed: null, champion: false, dropped_after_round: null,
       tournaments: { name: m.name, date: m.date, player_count: m.player_count, status: m.status },
       privateList: true, registrationOnly: true,

@@ -21,6 +21,7 @@ export interface NewPlayer {
   email?: string
   commander?: string
   decklist?: string
+  deckUrl?: string
   externalId?: string
   source?: PlayerSource
   playerId?: string
@@ -53,6 +54,7 @@ export function addPlayer(t: Tournament, p: NewPlayer, rng: Rng = Math.random): 
     email: p.email?.trim() || undefined,
     commander: p.commander?.trim() || undefined,
     decklist: p.decklist?.trim() || undefined,
+    deckUrl: p.deckUrl?.trim() || undefined,
     externalId: p.externalId,
     source: p.source ?? 'manual',
     playerId: p.playerId,

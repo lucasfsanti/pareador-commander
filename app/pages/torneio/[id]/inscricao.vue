@@ -56,10 +56,15 @@
             <UInput v-model="form.email" size="lg" type="email" class="w-full" placeholder="jogador@email.com" autocomplete="off" :disabled="editingLinked" />
           </UFormField>
           <UFormField label="Lista do deck (formato MTG Arena)" help="No Moxfield/Archidekt: Export → MTG Arena. Na LigaMagic: abra o deck, clique em Exportar → Magic Arena (MTGA) e copie o texto. Inclua a seção “Commander”. Exatamente 100 cartas contando o(s) comandante(s), ou 101 com companion. Em branco: sem lista.">
+            <template #hint>
+              <PasteButton @paste="pasteDecklist" />
+            </template>
             <UTextarea v-model="form.decklist" :rows="10" class="w-full font-mono text-xs" :placeholder="DECK_PLACEHOLDER" />
           </UFormField>
 
           <DeckCheck v-if="deck" :deck="deck" />
+
+          <DeckUrlField v-model="form.deckUrl" help="Opcional: o endereço do deck no site onde ele está cadastrado (Moxfield, Archidekt, LigaMagic…), para quem quiser ver o deck com as cartas." />
 
           <UFormField v-if="!deck?.commanders.length" label="Comandante" help="Opcional quando a lista não identifica o comandante. Busque e escolha na lista do Scryfall; para partner ou Background, escolha os dois.">
             <CommanderPicker v-model="form.commander" />
@@ -78,7 +83,7 @@
               size="lg"
               :icon="editingId ? 'ic:round-save' : 'ic:round-person-add'"
               :label="editingId ? 'Salvar alterações' : 'Inscrever'"
-              :disabled="!form.name.trim() || !!deck?.errors.length || (!editingId && !canRegister)"
+              :disabled="!form.name.trim() || !!deck?.errors.length || !deckUrlCheck.ok || (!editingId && !canRegister)"
             />
           </div>
         </form>
@@ -107,6 +112,7 @@
           </PlayerName>
           <div class="urow__acts">
             <UButton v-if="p.decklist" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" @click="() => { viewing = p }" />
+            <DeckLinkButton :url="p.deckUrl" />
             <UButton size="xs" variant="outline" icon="ic:round-edit" label="Editar" @click="edit(p)" />
             <UButton
               v-if="!hasPlayed(p.id)"
@@ -124,6 +130,7 @@
       </template>
       <template #footer>
         <div class="flex w-full justify-end gap-2">
+          <DeckLinkButton :url="viewing?.deckUrl" size="md" />
           <UButton variant="outline" icon="ic:round-content-copy" label="Copiar" @click="copyDeck" />
           <UButton label="Fechar" @click="() => { viewing = null }" />
         </div>
@@ -143,6 +150,7 @@
 import { canonicalCommander } from '~/composables/useScryfallCommanders'
 import { commanderLabel, splitCommanders } from '~/domain/commanders'
 import { parseArenaDecklist } from '~/domain/decklist'
+import { checkDeckUrl, looksLikeDeckUrl, normalizeDeckUrl } from '~/domain/deckUrl'
 import { decklistsText } from '~/domain/exporters'
 import { activePlayers, addPlayer, findDuplicate, removePlayer } from '~/domain/tournament'
 import type { Player } from '~/domain/types'
@@ -155,13 +163,14 @@ const { useTournament } = useTournaments()
 const t = useTournament(() => String(route.params.id))
 const cloud = useCloudSync()
 
-const form = reactive({ name: '', email: '', decklist: '', commander: '' })
+const form = reactive({ name: '', email: '', decklist: '', deckUrl: '', commander: '' })
 const editingId = ref<string | null>(null)
 const viewing = ref<Player | null>(null)
 const search = ref('')
 const nameInput = ref<{ inputRef?: HTMLInputElement } | null>(null)
 
 const deck = computed(() => (form.decklist.trim() ? parseArenaDecklist(form.decklist) : null))
+const deckUrlCheck = computed(() => checkDeckUrl(form.deckUrl))
 const canRegister = computed(() => t.value?.status === 'registration' || t.value?.status === 'swiss')
 const activePlayersList = computed(() => (t.value ? activePlayers(t.value) : []))
 const withDeck = computed(() => t.value?.players.filter(p => p.decklist).length ?? 0)
@@ -216,6 +225,16 @@ onMounted(() => {
   if (player) edit(player)
 })
 
+/** Botão "Colar" da lista: põe no campo o que está na área de transferência (um link vai para o campo do link). */
+function pasteDecklist(text: string) {
+  if (looksLikeDeckUrl(text)) {
+    form.deckUrl = normalizeDeckUrl(text) ?? ''
+    toast.add({ title: 'Link do deck colado', description: 'O texto copiado era um link: ele foi para o campo “Link do deck”.', color: 'info' })
+    return
+  }
+  form.decklist = text
+}
+
 function commanderFromForm(): string | undefined {
   return deck.value?.commanders.length ? deck.value.commanders.join(' + ') : form.commander.trim() || undefined
 }
@@ -230,6 +249,7 @@ async function save() {
       name: form.name.trim(),
       email: form.email.trim() || undefined,
       decklist: form.decklist.trim() || undefined,
+      deckUrl: deckUrlCheck.value.ok ? deckUrlCheck.value.url : undefined,
       // Só nomes que o Scryfall reconhece como comandante, gravados com o nome oficial.
       commander: await canonicalCommander(deck.value?.commanders.length ? deck.value.commanders : splitCommanders(form.commander)),
     }
@@ -260,6 +280,7 @@ function resetForm() {
   form.name = ''
   form.email = ''
   form.decklist = ''
+  form.deckUrl = ''
   form.commander = ''
   nextTick(() => nameInput.value?.inputRef?.focus())
 }
@@ -269,6 +290,7 @@ function edit(p: Player) {
   form.name = p.name
   form.email = p.email ?? ''
   form.decklist = p.decklist ?? ''
+  form.deckUrl = p.deckUrl ?? ''
   form.commander = p.decklist ? '' : p.commander ?? ''
 }
 

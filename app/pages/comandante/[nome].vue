@@ -158,6 +158,7 @@
             <span class="cg-tag" :class="e.champion ? 'cg-tag--dark' : 'cg-tag--line'">{{ finish(e) }}</span>
             <span class="cg-muted cg-num lrow__ved" title="Vitórias-Empates-Derrotas (com o top cut)">{{ e.wins }}-{{ e.draws }}-{{ e.losses }}</span>
             <UButton v-if="e.decklist" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" @click="() => { viewing = e }" />
+            <DeckLinkButton v-else-if="e.deck_url" :url="e.deck_url" label="Deck" />
             <span v-else class="cg-tag cg-tag--line">sem lista</span>
           </div>
         </template>
@@ -172,6 +173,7 @@
       </template>
       <template #footer>
         <div class="flex w-full justify-end gap-2">
+          <DeckLinkButton :url="viewing?.deck_url" size="md" />
           <UButton variant="outline" icon="ic:round-content-copy" label="Copiar" @click="copyDecklist" />
           <UButton label="Fechar" @click="() => { viewing = null }" />
         </div>
@@ -200,6 +202,7 @@ interface EntryRow {
   player_id: string
   name: string
   decklist: string | null
+  deck_url: string | null
   rank: number | null
   points: number
   wins: number
@@ -224,7 +227,7 @@ const { data, pending, error: fetchError } = useAsyncData(
     const c = commander.value
     const [entries, seats, matchups, tags] = await Promise.all([
       fetchAllPages<EntryRow>((from, to) => sb.from('tournament_entries')
-        .select('tournament_id, id, player_id, name, decklist, rank, points, wins, draws, losses, top_cut_seed, champion, dropped_after_round, tournaments(name, date, player_count, status)', { count: 'exact' })
+        .select('tournament_id, id, player_id, name, decklist, deck_url, rank, points, wins, draws, losses, top_cut_seed, champion, dropped_after_round, tournaments(name, date, player_count, status)', { count: 'exact' })
         .eq('commander', c)
         .order('tournament_id').order('id')
         .range(from, to) as unknown as PromiseLike<{ data: EntryRow[] | null; error: { message: string } | null; count: number | null }>),

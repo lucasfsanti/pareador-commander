@@ -6,7 +6,7 @@
 import { finalStandings, outcomeFor, placementOf } from './standings'
 import type { Player, PodResult, RoundStage, Tournament, TournamentStatus } from './types'
 
-/** Jogador como aparece para o público: sem e-mail nem id externo (EventLink); a lista só depois do fim do torneio. */
+/** Jogador como aparece para o público: sem e-mail nem id externo (EventLink); a lista e o link do deck só depois do fim do torneio. */
 export type PublicPlayer = Omit<Player, 'email' | 'externalId'>
 export type PublicTournament = Omit<Tournament, 'players'> & { players: PublicPlayer[] }
 
@@ -23,6 +23,8 @@ export interface CloudEntry {
   commander: string | null
   /** Só vai para o banco com o torneio encerrado: antes disso as listas são secretas. */
   decklist: string | null
+  /** Link do deck num site de listas: secreto como a lista, só vai com o torneio encerrado. */
+  deck_url: string | null
   dropped_after_round: number | null
   rank: number
   points: number
@@ -86,7 +88,11 @@ export function publicTournament(t: Tournament): PublicTournament {
   const lists = listsArePublic(t)
   return {
     ...t,
-    players: t.players.map(({ email: _email, externalId: _externalId, decklist, ...rest }) => (lists && decklist ? { ...rest, decklist } : rest)),
+    players: t.players.map(({ email: _email, externalId: _externalId, decklist, deckUrl, ...rest }) => ({
+      ...rest,
+      ...(lists && decklist ? { decklist } : {}),
+      ...(lists && deckUrl ? { deckUrl } : {}),
+    })),
   }
 }
 
@@ -109,6 +115,7 @@ export function toCloudPayload(t: Tournament): CloudPayload {
       external_id: p.externalId ?? null,
       commander: p.commander ?? null,
       decklist: lists ? p.decklist ?? null : null,
+      deck_url: lists ? p.deckUrl ?? null : null,
       dropped_after_round: p.droppedAfterRound ?? null,
       rank: s.rank,
       points: s.points,
