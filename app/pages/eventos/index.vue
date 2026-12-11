@@ -325,8 +325,8 @@ async function importFile(event: Event) {
   }
 }
 const groupPagers = [
-  // Próximos primeiro (data mais próxima no topo).
-  { title: 'Inscrições abertas', pager: reactive(usePaged(() => allTournaments.value.filter(t => t.status === 'registration').reverse(), 12)) },
+  // Todas as seções em ordem de data decrescente (a de `mergeEventRows`).
+  { title: 'Inscrições abertas', pager: reactive(usePaged(() => allTournaments.value.filter(t => t.status === 'registration'), 12)) },
   { title: 'Acontecendo agora', pager: reactive(usePaged(() => allTournaments.value.filter(t => t.status === 'swiss' || t.status === 'top'), 12)) },
   { title: 'Encerrados', pager: reactive(usePaged(() => allTournaments.value.filter(t => t.status === 'finished'), 12)) },
 ]
