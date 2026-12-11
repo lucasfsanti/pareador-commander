@@ -261,6 +261,14 @@ export function useCommanderArt(names: MaybeRefOrGetter<string[]>) {
   return arts
 }
 
+/**
+ * Arte de um comandante como está agora no cache (sem pedir ao Scryfall). Reativa dentro de `computed`.
+ * Use junto com `useCommanderArt` quando precisar que as cartas que faltam sejam buscadas.
+ */
+export function commanderArtFor(name: string): CommanderArt {
+  return artFor(name)
+}
+
 /** Ajuste manual do foco de uma carta (vale para todas as telas e torneios). */
 export function setManualFocus(name: string, focus: { fx: number; fy: number } | undefined) {
   const key = cardKey(name)

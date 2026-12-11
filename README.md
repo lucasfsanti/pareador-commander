@@ -47,6 +47,10 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
 - **Top cut:** Top 10 = seeds 1–2 direto na final + semis 3·6·7·10 / 4·5·8·9; Top 16 = 4 semis
   + final. Empate no top cut: avança o melhor seed.
 - **Drop** de jogadores, desfazer pareamento, reabrir torneio.
+- **Compartilhar resultado** (torneio encerrado, na página do organizador e na pública): gera uma imagem
+  PNG da classificação final, com o campeão, os finalistas, a linha do top cut e as artes dos comandantes,
+  desenhada no canvas na identidade da Liga (uma coluna até 20 jogadores, duas acima disso). No celular abre a
+  folha de compartilhamento (WhatsApp) com uma legenda e o link; no computador, copia ou baixa a imagem.
 - **Arte do comandante atrás do nome** do jogador (mesas, classificação, telão, inscrição):
   arte do Scryfall (*art crop*) com degradê de transparência — 0% no início, 18% onde o nome
   termina e 100% na borda direita —, borda de baixo nas cores da identidade do comandante e

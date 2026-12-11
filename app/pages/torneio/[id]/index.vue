@@ -22,6 +22,7 @@
           <UButton :to="`/torneio/${t.id}/inscricao`" size="lg" variant="outline" icon="ic:round-how-to-reg" label="Inscrição" />
           <UButton v-if="cloud.isInCloud(t.id)" size="lg" variant="outline" icon="ic:round-share" label="Link público" @click="sharePublic" />
           <UButton size="lg" variant="outline" icon="ic:round-tv" label="Telão" @click="openDisplay" />
+          <ShareResultImage v-if="t.status === 'finished'" :tournament="t" :url="cloud.isInCloud(t.id) ? cloud.publicUrl(t.id) : undefined" />
           <UTooltip v-if="t.status !== 'finished'" :text="step.kind === 'blocked' ? step.reason : ''" :disabled="step.kind !== 'blocked'">
             <UButton
               size="xl"

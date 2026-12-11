@@ -15,7 +15,8 @@
         </p>
       </div>
       <div class="cg-hero__acts">
-        <UButton size="lg" variant="outline" icon="ic:round-share" label="Compartilhar" @click="share" />
+        <ShareResultImage v-if="t.status === 'finished'" :tournament="t" :url="publicUrl" />
+        <UButton size="lg" variant="outline" icon="ic:round-share" :label="t.status === 'finished' ? 'Link' : 'Compartilhar'" @click="share" />
         <template v-if="cloud.isOrganizer.value">
           <UButton size="lg" variant="outline" icon="ic:round-edit" label="Abrir para editar" :loading="busy" @click="openHere" />
           <UButton size="lg" variant="outline" color="error" icon="ic:round-delete-forever" label="Excluir" :loading="busy" @click="deleteHere" />
@@ -471,6 +472,9 @@ async function copyDecklist() {
   if (viewing.value?.decklist) await navigator.clipboard.writeText(viewing.value.decklist)
   toast.add({ title: 'Lista copiada', color: 'success' })
 }
+
+/** Endereço da página (sem a aba nem outros parâmetros), para a imagem do resultado. */
+const publicUrl = computed(() => (import.meta.client ? cloud.publicUrl(id.value) : undefined))
 
 async function share() {
   const url = window.location.href
