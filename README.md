@@ -34,9 +34,13 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
   o(s) comandante(s) (partner e Background incluídos), **101 com companion**, ou o campo em branco (só o
   comandante, ou nada). Comandante não identificado e cópias repetidas (singleton, com as exceções de
   básicos e Relentless Rats/Seven Dwarves) são só avisos. Edição, busca, visualização e download das listas.
-  O botão **Colar** do campo da lista põe ali o que está na área de transferência (se for um link, vai para o
-  campo do link). Opcional, o **link do deck** no site onde ele está (Moxfield, Archidekt, LigaMagic…) aparece
+  Opcional, o **link do deck** no site onde ele está (Moxfield, Archidekt, LigaMagic…) aparece
   na janela da lista, para ver o deck com as cartas; como a lista, só fica público com o torneio encerrado.
+  Com o link de um deck do **Moxfield** ou do **Archidekt**, **Importar lista** preenche a lista, pelas Edge
+  Functions `importar-moxfield` e `importar-archidekt` do Supabase (`supabase/functions/`; veja
+  [docs/SUPABASE.md](docs/SUPABASE.md#importar-a-lista-pelo-link)). Com o link da LigaMagic, que recusa buscas
+  automáticas, o campo explica como exportar a lista. O botão **Colar** do campo da lista põe ali o que está
+  na área de transferência; se for um link, ele vai para o campo do link e a lista é importada.
 - **Comandante só do Scryfall**: sem lista, o comandante é escolhido num seletor que busca no
   Scryfall enquanto se digita (até 2, para partner/Background). Na hora de salvar, os comandantes —
   escolhidos ou lidos da lista — são conferidos no Scryfall (`!"nome" is:commander`) e gravados com o
@@ -184,6 +188,7 @@ app/
                  público: eventos (lista e página do evento), jogador, conta
 layers/time-walk/  Counter-Time-Walk (submódulo)
 supabase/          migrações do banco (tabelas, regras de acesso, contas, inscrições, save_tournament)
+  functions/       Edge Functions: importar-moxfield, importar-archidekt; _shared/importar-deck.ts (genérica)
 docs/              estudo do EventLink, configuração do Supabase
 tests/             vitest
 ```
