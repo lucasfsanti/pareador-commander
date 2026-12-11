@@ -36,4 +36,27 @@ describe('lista de eventos (site + este navegador)', () => {
     expect(r.tournament_entries).toEqual([{ name: 'Ana', commander: 'Kinnan, Bonder Prodigy' }])
     expect(r.player_count).toBe(1)
   })
+
+  it('mescla vários do site com vários deste navegador, em ordem de data decrescente', () => {
+    const online = [
+      row('s1', '2026-12-15', '2026-12-01T10:00:00Z'),
+      row('s2', '2026-12-08', '2026-11-20T10:00:00Z'),
+      row('s3', '2026-11-28', '2026-11-01T10:00:00Z'),
+      row('s4', '2026-12-08', '2026-11-25T10:00:00Z'),
+      row('s5', '2026-10-30', '2026-10-01T10:00:00Z'),
+      row('s6', null, '2026-09-01T10:00:00Z'),
+    ]
+    const offline = [
+      { name: 'o1', date: '2026-12-20', createdAt: '2026-12-02T10:00:00Z' },
+      { name: 'o2', date: '2026-12-08', createdAt: '2026-12-03T10:00:00Z' },
+      { name: 'o3', date: '2026-11-01', createdAt: '2026-10-20T10:00:00Z' },
+      { name: 'o4', date: '2026-12-01', createdAt: '2026-11-15T10:00:00Z' },
+      { name: 'o5', date: '', createdAt: '2026-12-04T10:00:00Z' },
+    ].map(({ name, date, createdAt }) => ({ ...createTournament({ name, date }), id: name, createdAt }))
+    const rows = mergeEventRows(online, offline, id => id.startsWith('o'))
+    expect(rows.map(r => r.id)).toEqual(['o1', 's1', 'o2', 's4', 's2', 'o4', 's3', 'o3', 's5', 'o5', 's6'])
+    // Datas sempre em ordem decrescente (sem data no fim).
+    const dates = rows.map(r => r.date).filter(Boolean) as string[]
+    expect(dates).toEqual([...dates].sort().reverse())
+  })
 })
