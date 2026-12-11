@@ -144,12 +144,8 @@
         <div v-if="rankDigits || listsPublic" class="prow__acts">
           <span v-if="rankDigits" class="cg-tag cg-tag--line prow__rank" :class="{ invisible: !r.rank }">{{ r.rank }}º</span>
           <template v-if="listsPublic">
-            <UButton v-if="r.player?.decklist" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" @click="() => { viewing = r.player ?? null }" />
-            <UTooltip v-else text="Jogador sem lista">
-              <span tabindex="0" class="prow__nolist" aria-label="Lista indisponível: jogador sem lista">
-                <UButton size="xs" variant="outline" icon="ic:round-visibility-off" label="Lista" disabled tabindex="-1" aria-hidden="true" />
-              </span>
-            </UTooltip>
+            <UButton v-if="r.player?.decklist" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" class="prow__list" @click="() => { viewing = r.player ?? null }" />
+            <UButton v-else size="xs" variant="outline" icon="ic:round-visibility-off" label="Sem lista" class="prow__list" disabled />
           </template>
         </div>
       </div>
@@ -574,8 +570,8 @@ a.prow__name:hover :deep(.pn__nm) { text-decoration: underline; }
 .prow__acts { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 8px 16px; }
 /* Mesma largura em todas as linhas (1º e 10º), para a arte não ficar desnivelada. */
 .prow__rank { justify-content: center; min-width: calc(var(--rank-ch, 2) * 1ch + 20px); }
-.prow__nolist { display: inline-flex; border-radius: 999px; cursor: not-allowed; }
-.prow__nolist:focus-visible { outline: 2px solid var(--dark); outline-offset: 2px; }
+/* "Lista" e "Sem lista" com a mesma largura, pelo mesmo motivo. */
+.prow__acts :deep(.prow__list) { justify-content: center; min-width: 7rem; }
 
 @media (max-width: 720px) {
   .mine__table { font-size: 44px; }
