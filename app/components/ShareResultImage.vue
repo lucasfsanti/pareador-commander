@@ -39,6 +39,7 @@ import { splitCommanders } from '~/domain/commanders'
 import { resultImageData, resultImageFileName } from '~/domain/resultImage'
 import { computeStandings, finishGroups } from '~/domain/standings'
 import type { Tournament } from '~/domain/types'
+import { readPrizeTop, writePrizeTop } from '~/utils/prizeTop'
 
 /**
  * Botão "Compartilhar resultado" de um torneio encerrado: gera uma imagem da
@@ -63,8 +64,6 @@ const previewUrl = ref('')
 const standings = computed(() => computeStandings(props.tournament))
 
 // ---------- premiados (torneio sem top cut) ----------
-/** Quantos premiam, por torneio, lembrado neste navegador. */
-const PRIZE_KEY = 'pareador-commander:premiados:v1'
 const cloud = useCloudSync()
 const hasTopCut = computed(() => finishGroups(props.tournament).size > 0)
 /** Só organizadores definem os premiados (sem o histórico online, o app é só do organizador). */
@@ -72,20 +71,11 @@ const canSetPrize = computed(() => !hasTopCut.value && (!cloud.enabled.value || 
 const maxPrize = computed(() => Math.max(0, props.tournament.players.length - 1))
 const prizeTop = ref(0)
 
-function readPrizes(): Record<string, number> {
-  try { return JSON.parse(localStorage.getItem(PRIZE_KEY) ?? '{}') as Record<string, number> }
-  catch { return {} }
-}
+// Quantos premiam, por torneio, lembrado neste navegador (o telão usa o mesmo número).
 onMounted(() => {
-  prizeTop.value = readPrizes()[props.tournament.id] ?? 0
+  prizeTop.value = readPrizeTop(props.tournament.id)
 })
-watch(prizeTop, (n) => {
-  const id = props.tournament.id
-  const all = Object.fromEntries(Object.entries(readPrizes()).filter(([k]) => k !== id))
-  if (n) all[id] = n
-  try { localStorage.setItem(PRIZE_KEY, JSON.stringify(all)) }
-  catch { /* sem espaço: vale só nesta visita */ }
-})
+watch(prizeTop, n => writePrizeTop(props.tournament.id, n))
 const data = computed(() => resultImageData(props.tournament, standings.value, props.url, { prizeTop: canSetPrize.value ? prizeTop.value : 0 }))
 
 // Busca no Scryfall as artes que ainda não estão no cache; a imagem é refeita quando elas chegam.
