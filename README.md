@@ -33,7 +33,11 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
   MTG Arena**, com validação na hora. Só são aceitas listas com **exatamente 100 cartas** contando
   o(s) comandante(s) (partner e Background incluídos), **101 com companion**, ou o campo em branco (só o
   comandante, ou nada). Comandante não identificado e cópias repetidas (singleton, com as exceções de
-  básicos e Relentless Rats/Seven Dwarves) são só avisos. Edição, busca, visualização e download das listas.
+  básicos, em inglês ou português, e cartas como Relentless Rats/Seven Dwarves) são só avisos. Além do
+  formato MTG Arena, a validação entende as outras exportações comuns: seções como `Commanders`,
+  `Mainboard`, `Maybeboard`, `Tokens`, `Commander (1)` ou `//Main`; marcas no fim da linha (`*F*`,
+  `*CMDR*`, as categorias `[…]` do Archidekt, em que `{noDeck}` não conta); e o formato MTGO, com o
+  comandante no Sideboard. Edição, busca, visualização e download das listas.
   Opcional, o **link do deck** no site onde ele está (Moxfield, Archidekt, LigaMagic…) aparece
   na janela da lista, para ver o deck com as cartas; como a lista, só fica público com o torneio encerrado.
   Com o link de um deck do **Moxfield** ou do **Archidekt**, **Importar lista** preenche a lista, pelas Edge

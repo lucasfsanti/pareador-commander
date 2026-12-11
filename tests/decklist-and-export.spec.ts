@@ -74,6 +74,77 @@ describe('tamanho da lista', () => {
   })
 })
 
+describe('outros formatos de exportação', () => {
+  const spells = (n: number, line = (i: number) => `1 Carta ${i}`) => Array.from({ length: n }, (_, i) => line(i + 1)).join('\n')
+
+  it('ignora marcas de foil e etched no nome (*F*, *E*)', () => {
+    const deck = parseArenaDecklist(`Commander\n1 Kinnan, Bonder Prodigy (IKO) 192 *F*\n\nDeck\n${spells(97)}\n2 Sol Ring (C21) 263 *E*`)
+    expect(deck.commanders).toEqual(['Kinnan, Bonder Prodigy'])
+    expect(deck.cards[0]).toMatchObject({ name: 'Kinnan, Bonder Prodigy', set: 'IKO', collectorNumber: '192' })
+    expect(deck.errors).toEqual([])
+    expect(deck.warnings).toEqual(['2 cópias de “Sol Ring” (singleton).'])
+  })
+
+  it('Archidekt com categorias: [Commander] é o comandante e {noDeck} não conta', () => {
+    const text = [
+      '1x Kinnan, Bonder Prodigy (iko) 192 [Commander{top}]',
+      spells(99, i => `1x Carta ${i} (c21) ${i} *F* [Ramp,Draw] ^Have,#37d67a^`),
+      '1x Talvez (c21) 1 [Maybeboard{noDeck}{noPrice}]',
+      '2x Reserva (c21) 2 [Sideboard{noDeck}{noPrice}]',
+    ].join('\n')
+    const deck = parseArenaDecklist(text)
+    expect(deck.commanders).toEqual(['Kinnan, Bonder Prodigy'])
+    expect(deck.mainCount).toBe(100)
+    expect(deck.cards[1]!.name).toBe('Carta 1')
+    expect(deck.errors).toEqual([])
+    expect(deck.warnings).toEqual([])
+  })
+
+  it('TappedOut: *CMDR* indica o comandante', () => {
+    const deck = parseArenaDecklist(`1x Kinnan, Bonder Prodigy *CMDR*\n${spells(99)}`)
+    expect(deck.commanders).toEqual(['Kinnan, Bonder Prodigy'])
+    expect(deck.errors).toEqual([])
+  })
+
+  it('reconhece outros nomes de seção, com ":" ou "(N)" no fim e "//" no começo', () => {
+    for (const text of [
+      `Commander (1)\n1 Kinnan\n\nMainboard (99):\n${spells(99)}\nMaybeboard (3)\n3 Talvez`,
+      `Commanders\n1 Kinnan\nMain\n${spells(99)}\nMaybe\n1 Talvez\nConsidering\n1 Outra\nTokens\n3 Treasure`,
+      `//Commander\n1 Kinnan\n//Main\n${spells(99)}\n// comentário`,
+    ]) {
+      const deck = parseArenaDecklist(text)
+      expect(deck.commanders).toEqual(['Kinnan'])
+      expect(deck.mainCount).toBe(100)
+      expect(deck.errors).toEqual([])
+    }
+  })
+
+  it('formato MTGO: sem seção Commander, o Sideboard de 1 ou 2 cartas que completa 100 é o comandante', () => {
+    const one = parseArenaDecklist(`${spells(99)}\n\nSIDEBOARD:\n1 Kinnan, Bonder Prodigy`)
+    expect(one.commanders).toEqual(['Kinnan, Bonder Prodigy'])
+    expect(one.errors).toEqual([])
+    const two = parseArenaDecklist(`${spells(98)}\n\nSideboard\n1 Tymna the Weaver\n1 Thrasios, Triton Hero`)
+    expect(two.commanders).toEqual(['Tymna the Weaver', 'Thrasios, Triton Hero'])
+    expect(two.errors).toEqual([])
+  })
+
+  it('formato MTGO: não vale com seção Commander, com mais de 2 cartas no Sideboard ou sem completar 100', () => {
+    expect(parseArenaDecklist(`Commander\n1 Kinnan\nDeck\n${spells(98)}\nSideboard\n1 Outra`).errors[0]).toMatch(/99 cartas/)
+    expect(parseArenaDecklist(`${spells(97)}\nSideboard\n1 A\n1 B\n1 C`).errors[0]).toMatch(/97 cartas/)
+    expect(parseArenaDecklist(`${spells(98)}\nSideboard\n1 A`).errors[0]).toMatch(/98 cartas/)
+  })
+
+  it('quantidade 0 é erro', () => {
+    expect(parseArenaDecklist(`Commander\n1 Kinnan\nDeck\n0 Sol Ring\n${spells(99)}`).errors).toEqual(['Linha 4 com quantidade 0: “0 Sol Ring”'])
+  })
+
+  it('libera Sphinx\'s Approach e os básicos em português', () => {
+    const deck = parseArenaDecklist(`Commander\n1 Kinnan\nDeck\n5 Sphinx's Approach\n10 Ilha\n10 Floresta Nevada\n${spells(74)}`)
+    expect(deck.errors).toEqual([])
+    expect(deck.warnings).toEqual([])
+  })
+})
+
 describe('eventLinkInviteCsv', () => {
   const players = [
     { id: '1', name: 'Ana Silva', email: 'ana@x.com', source: 'manual', seed: 0 },

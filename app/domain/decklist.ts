@@ -9,15 +9,23 @@
  *   1 Arcane Signet (ELD) 331
  *   1 Island (UND) 89
  *
- * Seções reconhecidas: About/Sobre, Commander, Companion, Deck, Sideboard.
- * O código da coleção e o número são opcionais.
+ * Seções reconhecidas (com ou sem ":" e "(N)" no fim, ou "//" no começo):
+ * About/Sobre, Commander(s)/Comandante(s), Companion(s)/Companheiro,
+ * Deck/Main/Mainboard, Sideboard, Maybeboard/Maybe/Considering, Tokens.
+ * O código da coleção e o número são opcionais. Marcas no fim da linha
+ * (`*F*`, `*E*`, `*CMDR*`, `[Categoria]` e `^etiqueta^` do Archidekt) não
+ * entram no nome: `*CMDR*` e a categoria Commander indicam o comandante, e
+ * `{noDeck}` (Maybeboard/Sideboard do Archidekt) tira a carta da contagem.
+ * Sem seção Commander, o comandante também é reconhecido sozinho no fim da
+ * lista ou, no formato MTGO, no Sideboard (1 ou 2 cartas que completam 100).
+ * Quantidade 0 é erro.
  *
  * Tamanho aceito (erro fora disso): exatamente 100 cartas contando o(s)
  * comandante(s) — partner e Background incluídos —, ou 101 com um companion.
  * Sideboard/maybeboard não conta. Sem lista nenhuma (0 cartas) também vale:
  * é o campo em branco, para informar só o comandante ou nada.
  * O banco confere a mesma regra nas inscrições online
- * (`decklist_error`, supabase/migrations/20261207000000_tamanho_da_lista.sql):
+ * (`decklist_error`, supabase/migrations/20261215000000_validacao_das_listas.sql):
  * mudou aqui, mude lá.
  */
 
@@ -43,31 +51,92 @@ export interface ParsedDeck {
   warnings: string[]
 }
 
-const SECTION_HEADERS: Record<string, DeckSection | 'about'> = {
-  about: 'about',
-  sobre: 'about',
-  commander: 'commander',
-  comandante: 'commander',
-  companion: 'companion',
-  companheiro: 'companion',
-  deck: 'deck',
-  sideboard: 'sideboard',
-  maybeboard: 'sideboard',
+type ParseSection = DeckSection | 'about' | 'side'
+
+/**
+ * Cabeçalhos de seção, em minúsculas e sem ":" e "(N)" no fim nem "//" no
+ * começo. `side` é o Sideboard de verdade (formato MTGO: pode trazer o
+ * comandante); as demais seções que não contam ficam em `sideboard`.
+ */
+const SECTION_HEADERS: Record<string, ParseSection> = {
+  'about': 'about',
+  'sobre': 'about',
+  'commander': 'commander',
+  'commanders': 'commander',
+  'comandante': 'commander',
+  'comandantes': 'commander',
+  'companion': 'companion',
+  'companions': 'companion',
+  'companheiro': 'companion',
+  'deck': 'deck',
+  'main': 'deck',
+  'mainboard': 'deck',
+  'main deck': 'deck',
+  'maindeck': 'deck',
+  'sideboard': 'side',
+  'side': 'side',
+  'maybeboard': 'sideboard',
+  'maybe': 'sideboard',
+  'considering': 'sideboard',
+  'tokens': 'sideboard',
+  'token': 'sideboard',
+}
+
+/** Seção do cabeçalho na linha, ou undefined se não for cabeçalho. */
+function sectionHeader(line: string): ParseSection | undefined {
+  const key = line.toLowerCase()
+    .replace(/^\/\/\s*/, '')
+    .replace(/\s*:$/, '')
+    .replace(/\s*\(\d+\)$/, '')
+    .trim()
+  return SECTION_HEADERS[key]
 }
 
 const CARD_LINE = /^(\d+)\s*x?\s+(.+?)(?:\s+\(([A-Za-z0-9_]{2,8})\)(?:\s+(\S+))?)?\s*$/
 
-/** Terrenos básicos e cartas que permitem qualquer número de cópias (com limite, quando houver). */
+/**
+ * Marcas que alguns sites põem no fim da linha e não fazem parte do nome:
+ * `*F*` (foil), `*E*` (etched), `*CMDR*` (comandante, TappedOut),
+ * `[Categoria]` e `^etiqueta^` (Archidekt).
+ */
+const TRAILING_MARK = /\s+(\*[A-Za-z]+\*|\[[^\]]*\]|\^[^^]*\^)$/
+
+/** Tira as marcas do fim da linha e diz o que elas indicam sobre a carta. */
+function stripMarks(line: string): { line: string; commander: boolean; outsideDeck: boolean } {
+  let rest = line
+  let commander = false
+  let outsideDeck = false
+  let match: RegExpMatchArray | null
+  while ((match = rest.match(TRAILING_MARK))) {
+    const mark = match[1]!
+    if (/^\*cmdr\*$/i.test(mark)) commander = true
+    if (mark.startsWith('[')) {
+      // Archidekt: "[Commander{top}]", "[Maybeboard{noDeck}{noPrice}]", "[Ramp,Draw]"
+      if (/\{nodeck\}/i.test(mark)) outsideDeck = true
+      const categories = mark.slice(1, -1).split(',').map(c => c.replace(/\{[^}]*\}/g, '').trim().toLowerCase())
+      if (categories.includes('commander')) commander = true
+    }
+    rest = rest.slice(0, match.index).trimEnd()
+  }
+  return { line: rest, commander, outsideDeck }
+}
+
+/** Terrenos básicos (em inglês e em português) e cartas que permitem qualquer número de cópias (com limite, quando houver). */
 const BASICS = new Set([
   'plains', 'island', 'swamp', 'mountain', 'forest', 'wastes',
   'snow-covered plains', 'snow-covered island', 'snow-covered swamp', 'snow-covered mountain', 'snow-covered forest', 'snow-covered wastes',
+  'planície', 'ilha', 'pântano', 'montanha', 'floresta', 'ermo',
+  'planície nevada', 'ilha nevada', 'pântano nevado', 'montanha nevada', 'floresta nevada', 'ermos nevados',
+  'planície da neve', 'ilha da neve', 'pântano da neve', 'montanha da neve', 'floresta da neve',
 ])
+/** "A deck can have any number of cards named…" (Scryfall: `fo:"a deck can have"`). */
 const ANY_NUMBER: Record<string, number> = {
   'relentless rats': Infinity,
   'shadowborn apostle': Infinity,
   'persistent petitioners': Infinity,
   'rat colony': Infinity,
   'dragon\'s approach': Infinity,
+  'sphinx\'s approach': Infinity,
   'slime against humanity': Infinity,
   'templar knight': Infinity,
   'hare apparent': Infinity,
@@ -91,41 +160,55 @@ function frontFace(name: string): string {
 
 export function parseArenaDecklist(text: string): ParsedDeck {
   const cards: DeckCard[] = []
+  /** Cartas da seção Sideboard (não do Maybeboard/Tokens): no formato MTGO, é onde fica o comandante. */
+  const side: DeckCard[] = []
   const errors: string[] = []
   const warnings: string[] = []
   let deckName: string | undefined
-  let section: DeckSection | 'about' | undefined
+  let section: ParseSection | undefined
   let sawHeader = false
 
   const lines = text.replace(/\r/g, '').split('\n')
   lines.forEach((raw, i) => {
-    const line = raw.trim()
-    if (!line || line.startsWith('//') || line.startsWith('#')) return
+    const trimmed = raw.trim()
+    if (!trimmed) return
 
-    const header = SECTION_HEADERS[line.toLowerCase().replace(/:$/, '')]
+    const header = sectionHeader(trimmed)
     if (header) {
       section = header
       sawHeader = true
       return
     }
+    if (trimmed.startsWith('//') || trimmed.startsWith('#')) return
     if (section === 'about') {
-      const match = line.match(/^name\s+(.+)$/i)
+      const match = trimmed.match(/^name\s+(.+)$/i)
       if (match) deckName = match[1]!.trim()
       return
     }
 
-    const match = line.match(CARD_LINE)
+    const marks = stripMarks(trimmed)
+    const match = marks.line.match(CARD_LINE)
     if (!match) {
-      errors.push(`Linha ${i + 1} não reconhecida: “${line}”`)
+      errors.push(`Linha ${i + 1} não reconhecida: “${trimmed}”`)
       return
     }
-    cards.push({
-      quantity: Number(match[1]),
+    const quantity = Number(match[1])
+    if (quantity === 0) {
+      errors.push(`Linha ${i + 1} com quantidade 0: “${trimmed}”`)
+      return
+    }
+    let cardSection: DeckSection = section === 'side' ? 'sideboard' : (section ?? 'deck')
+    if (marks.outsideDeck) cardSection = 'sideboard'
+    else if (marks.commander && cardSection === 'deck') cardSection = 'commander'
+    const card: DeckCard = {
+      quantity,
       name: match[2]!.trim(),
       set: match[3]?.toUpperCase(),
       collectorNumber: match[4],
-      section: (section ?? 'deck') as DeckSection,
-    })
+      section: cardSection,
+    }
+    cards.push(card)
+    if (section === 'side' && !marks.outsideDeck) side.push(card)
   })
 
   // Sem seção "Commander": algumas ferramentas colocam o comandante sozinho
@@ -135,10 +218,20 @@ export function parseArenaDecklist(text: string): ParsedDeck {
     const last = blocks.length > 1 ? blocks[blocks.length - 1]!.trim().split('\n') : []
     if (last.length >= 1 && last.length <= 2) {
       for (const l of last) {
-        const name = l.trim().match(CARD_LINE)?.[2]?.trim()
+        const name = stripMarks(l.trim()).line.match(CARD_LINE)?.[2]?.trim()
         const card = name ? cards.find(c => c.name === name && c.section === 'deck') : undefined
         if (card) card.section = 'commander'
       }
+    }
+  }
+
+  // Formato MTGO: o comandante vai no Sideboard. Sem seção "Commander", um
+  // Sideboard de 1 ou 2 cartas que completa exatamente 100 é o(s) comandante(s).
+  if (!cards.some(c => c.section === 'commander' || c.section === 'companion')) {
+    const sideCount = side.reduce((sum, c) => sum + c.quantity, 0)
+    const deckCount = cards.filter(c => c.section === 'deck').reduce((sum, c) => sum + c.quantity, 0)
+    if (sideCount >= 1 && sideCount <= 2 && deckCount + sideCount === 100) {
+      for (const c of side) c.section = 'commander'
     }
   }
 
