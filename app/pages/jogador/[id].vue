@@ -40,10 +40,11 @@
         <div class="erow__res">
           <span class="cg-tag" :class="e.champion ? 'cg-tag--dark' : 'cg-tag--line'">{{ finish(e) }}</span>
           <span v-if="!e.registrationOnly" class="cg-muted cg-num">{{ e.points }} pts · {{ e.wins }}-{{ e.draws }}-{{ e.losses }}</span>
-          <UTooltip v-if="e.decklist && e.privateList" text="Só você vê esta lista até o torneio terminar">
+          <UTooltip v-if="(e.decklist || e.deck_url) && e.privateList" text="Só você vê esta lista até o torneio terminar">
             <UButton size="xs" variant="outline" icon="ic:round-lock" label="Minha lista" @click="() => { viewing = e }" />
           </UTooltip>
-          <UButton v-else-if="e.decklist" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" @click="() => { viewing = e }" />
+          <!-- "Sem lista" só com o torneio encerrado: antes disso as listas dos outros são secretas. -->
+          <DeckListButton v-else-if="e.decklist || e.deck_url || e.tournaments.status === 'finished'" :available="!!(e.decklist || e.deck_url)" @open="viewing = e" />
         </div>
       </div>
       <ListPager v-model:page="entryPager.page" :total="entryPager.total" :page-size="entryPager.pageSize" />
@@ -60,18 +61,13 @@
       <ListPager v-model:page="commanderPager.page" :total="commanderPager.total" :page-size="commanderPager.pageSize" />
     </section>
 
-    <UModal :open="!!viewing" :title="viewing ? `${viewing.tournaments.name} — ${commanderLabel(viewing.commander ?? undefined) || 'lista'}` : ''" @update:open="v => { if (!v) viewing = null }">
-      <template #body>
-        <p v-if="viewing?.privateList" class="cg-muted mb-3">Só você vê esta lista até o torneio terminar.</p>
-        <pre class="whitespace-pre-wrap text-xs font-mono">{{ viewing?.decklist }}</pre>
-      </template>
-      <template #footer>
-        <div class="flex w-full justify-end gap-2">
-          <UButton variant="outline" icon="ic:round-content-copy" label="Copiar" @click="copyDecklist" />
-          <UButton label="Fechar" @click="() => { viewing = null }" />
-        </div>
-      </template>
-    </UModal>
+    <DeckListModal
+      :open="!!viewing"
+      :title="viewing ? `${viewing.tournaments.name} — ${commanderLabel(viewing.commander ?? undefined) || 'lista'}` : ''"
+      :decklist="viewing?.decklist"
+      :deck-url="viewing?.deck_url" :note="viewing?.privateList ? 'Só você vê esta lista até o torneio terminar.' : undefined"
+      @update:open="v => { if (!v) viewing = null }"
+    />
   </div>
 
   <div v-else class="cg-inner">
@@ -105,6 +101,7 @@ interface EntryRow {
   id: string
   commander: string | null
   decklist: string | null
+  deck_url: string | null
   rank: number | null
   points: number
   wins: number
@@ -127,11 +124,11 @@ interface MyDecklist {
   status: string
   player_count: number
   commander: string | null
-  decklist: string
+  decklist: string | null
+  deck_url: string | null
 }
 
 const route = useRoute()
-const toast = useToast()
 const sb = useSupabase()
 const cloud = useCloudSync()
 const id = computed(() => String(route.params.id))
@@ -144,7 +141,7 @@ const { data, pending, error: fetchError } = useAsyncData(
       sb.from('players').select('id, name').eq('id', id.value).maybeSingle(),
       sb.from('player_stats').select('*').eq('id', id.value).maybeSingle(),
       sb.from('tournament_entries')
-        .select('tournament_id, id, commander, decklist, rank, points, wins, draws, losses, top_cut_seed, champion, dropped_after_round, tournaments(name, date, player_count, status)')
+        .select('tournament_id, id, commander, decklist, deck_url, rank, points, wins, draws, losses, top_cut_seed, champion, dropped_after_round, tournaments(name, date, player_count, status)')
         .eq('player_id', id.value),
       fetchTournamentTags(sb),
     ])
@@ -192,12 +189,12 @@ const entries = computed(() => {
   const own = myLists.value ?? []
   const rows: EntryRow[] = (data.value?.entries ?? []).filter(e => tagFilter.matches(tagsOf(e.tournament_id))).map((e) => {
     const mine = own.find(m => m.tournament_id === e.tournament_id && m.entry_id === e.id)
-    return mine && !e.decklist ? { ...e, decklist: mine.decklist, privateList: true } : e
+    return mine && !e.decklist && !e.deck_url ? { ...e, decklist: mine.decklist, deck_url: mine.deck_url, privateList: true } : e
   })
   for (const m of own) {
     if (m.entry_id || rows.some(r => r.tournament_id === m.tournament_id) || !tagFilter.matches(tagsOf(m.tournament_id))) continue
     rows.push({
-      tournament_id: m.tournament_id, id: `inscricao-${m.tournament_id}`, commander: m.commander, decklist: m.decklist,
+      tournament_id: m.tournament_id, id: `inscricao-${m.tournament_id}`, commander: m.commander, decklist: m.decklist, deck_url: m.deck_url,
       rank: null, points: 0, wins: 0, draws: 0, losses: 0, top_cut_seed: null, champion: false, dropped_after_round: null,
       tournaments: { name: m.name, date: m.date, player_count: m.player_count, status: m.status },
       privateList: true, registrationOnly: true,
@@ -242,10 +239,6 @@ function finish(e: EntryRow): string {
 const pct = (wins: number, matches: number) => (matches ? `${Math.round((wins / matches) * 100)}%` : '—')
 
 const viewing = ref<EntryRow | null>(null)
-async function copyDecklist() {
-  if (viewing.value?.decklist) await navigator.clipboard.writeText(viewing.value.decklist)
-  toast.add({ title: 'Lista copiada', color: 'success' })
-}
 </script>
 
 <style scoped>

@@ -20,7 +20,8 @@ Com isso, o site ganha um lado público:
 - **Listas secretas até o fim.** Antes do torneio terminar, as listas não são gravadas em nenhuma
   tabela pública. Cada jogador vê só as próprias listas — na página de jogador dele, logado, e no
   formulário de inscrição —, e o organizador vê todas. Com o torneio encerrado, as listas ficam
-  públicas no evento e na página de cada jogador.
+  públicas no evento e na página de cada jogador. O **link do deck** (opcional, Moxfield, Archidekt, LigaMagic…) segue a mesma
+  regra.
 
 O que fica guardado:
 
@@ -28,10 +29,10 @@ O que fica guardado:
 | --- | --- | --- |
 | `players` | cadastro de jogadores (nome), ligado à conta quando o jogador tem uma | público |
 | `player_contacts` | e-mail e id do EventLink de cada jogador | só organizadores |
-| `registrations` | inscrição online: comandante e lista | o próprio jogador e organizadores |
+| `registrations` | inscrição online: comandante, lista e link do deck | o próprio jogador e organizadores |
 | `tournaments` | torneio + documento sem e-mails (e sem listas antes do fim), para as páginas públicas | público |
 | `tournament_docs` | documento completo do app (com e-mails e listas), para abrir em outro computador | só organizadores |
-| `tournament_entries` | jogador no torneio: comandante, classificação, top cut, campeão; a **lista** só com o torneio encerrado | público |
+| `tournament_entries` | jogador no torneio: comandante, classificação, top cut, campeão; a **lista** e o **link do deck** só com o torneio encerrado | público |
 | `matches` / `match_seats` | mesas de cada rodada, resultado, assento e resultado de cada jogador | público |
 | `deleted_tournaments` | ids dos torneios excluídos do site (o banco recusa salvá-los de novo) | só organizadores |
 | `player_stats` / `commander_stats` | views com o retrospecto de jogadores e comandantes (torneios encerrados) | público |
@@ -91,6 +92,10 @@ navegador sozinhas (continuam no site e são baixadas de novo ao abrir).
        remove as funções de filtro por uma tag só, substituídas pelas de várias tags
    12. [`supabase/migrations/20261212000000_classificacao_final.sql`](../supabase/migrations/20261212000000_classificacao_final.sql) —
        classificação final nos torneios encerrados: posição com o campeão em 1º e pontos/V-E-D somando o top cut
+   13. [`supabase/migrations/20261213000000_link_do_deck.sql`](../supabase/migrations/20261213000000_link_do_deck.sql) —
+       link do deck (Moxfield, Archidekt, LigaMagic…) na inscrição online e no histórico. **Rode antes de publicar
+       o site com o campo do link**: o site novo lê e grava a coluna `deck_url` (sem ela, a inscrição online e a
+       sincronização das inscrições falham)
 
    (Ou, com a [CLI do Supabase](https://supabase.com/docs/guides/cli): `supabase link` e `supabase db push`.)
 3. Autenticação, em **Authentication**:

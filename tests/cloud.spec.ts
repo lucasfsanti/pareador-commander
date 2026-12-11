@@ -54,6 +54,20 @@ describe('envio para o histórico (Supabase)', () => {
     expect(closed.entries[0]!.player_id).toBeNull()
   })
 
+  it('o link do deck segue a lista: secreto até o fim do torneio', () => {
+    const t = createTournament({ name: 'Liga', date: '2026-12-04' })
+    addPlayer(t, { name: 'Ana', deckUrl: 'https://moxfield.com/decks/abc' }, seededRng(1))
+    const open = toCloudPayload(t)
+    expect(JSON.stringify(open.tournament.data)).not.toContain('moxfield')
+    expect(open.entries[0]!.deck_url).toBeNull()
+    expect(open.doc.players[0]!.deckUrl).toBe('https://moxfield.com/decks/abc')
+
+    t.status = 'finished'
+    const closed = toCloudPayload(t)
+    expect(closed.tournament.data.players[0]!.deckUrl).toBe('https://moxfield.com/decks/abc')
+    expect(closed.entries[0]!.deck_url).toBe('https://moxfield.com/decks/abc')
+  })
+
   it('monta inscrições com classificação, top cut e campeão', () => {
     const t = finishedTournament()
     expect(t.status).toBe('finished')

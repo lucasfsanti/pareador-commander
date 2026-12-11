@@ -25,11 +25,15 @@ export function eventLinkInviteCsv(players: Player[], identifier: EventLinkIdent
   return lines.join('\r\n') + '\r\n'
 }
 
-/** Todas as listas em um único texto (para conferência ou impressão). */
+/** Todas as listas em um único texto (para conferência ou impressão), com o link do deck de quem mandou. */
 export function decklistsText(players: Player[]): string {
   return players
-    .filter(p => p.decklist)
-    .map(p => `==== ${p.name}${p.commander ? ` — ${p.commander}` : ''} ====\n${p.decklist}`)
+    .filter(p => p.decklist || p.deckUrl)
+    .map(p => [
+      `==== ${p.name}${p.commander ? ` — ${p.commander}` : ''} ====`,
+      ...(p.deckUrl ? [`Link: ${p.deckUrl}`] : []),
+      ...(p.decklist ? [p.decklist] : []),
+    ].join('\n'))
     .join('\n\n') + '\n'
 }
 

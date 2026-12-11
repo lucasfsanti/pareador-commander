@@ -137,10 +137,10 @@
           </PlayerName>
           <div class="prow__meta">
             <span class="prow__email">{{ p.email || 'sem e-mail' }}</span>
-            <span class="cg-tag" :class="p.decklist ? 'cg-tag--dark' : 'cg-tag--line'">{{ p.decklist ? 'com lista' : 'sem lista' }}</span>
             <span class="cg-tag cg-tag--line">{{ SOURCE_LABEL[p.source] }}</span>
           </div>
           <div class="prow__acts">
+            <DeckListButton :available="!!(p.decklist || p.deckUrl)" @open="viewing = p" />
             <UButton :to="`/torneio/${t.id}/inscricao?editar=${p.id}`" size="xs" variant="outline" icon="ic:round-edit" label="Editar" />
             <template v-if="t.rounds.length">
               <UButton
@@ -210,6 +210,14 @@
         </div>
       </section>
     </div>
+
+    <DeckListModal
+      :open="!!viewing"
+      :title="viewing ? `${viewing.name} — ${commanderLabel(viewing.commander) || 'lista'}` : ''"
+      :decklist="viewing?.decklist"
+      :deck-url="viewing?.deckUrl"
+      @update:open="v => { if (!v) viewing = null }"
+    />
   </div>
 
   <div v-else class="cg-inner">
@@ -235,6 +243,8 @@ definePageMeta({ middleware: 'organizador' })
 
 const route = useRoute()
 const toast = useToast()
+/** Jogador cuja lista está aberta na janela da lista. */
+const viewing = ref<Player | null>(null)
 const { useTournament } = useTournaments()
 const cloud = useCloudSync()
 const { canExportToLiga, exportToLiga } = useLigaExport()

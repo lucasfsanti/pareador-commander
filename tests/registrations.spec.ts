@@ -49,6 +49,14 @@ describe('inscrições online', () => {
     expect(t.players[0]!.commander).toBeUndefined()
   })
 
+  it('traz o link do deck da inscrição e o atualiza quando o jogador muda a inscrição', () => {
+    const t = createTournament()
+    applyRegistrations(t, [reg(1, { deckUrl: 'https://moxfield.com/decks/a' })])
+    expect(t.players[0]!.deckUrl).toBe('https://moxfield.com/decks/a')
+    applyRegistrations(t, [reg(1, { deckUrl: undefined, updatedAt: '2026-12-01T11:00:00Z' })])
+    expect(t.players[0]!.deckUrl).toBeUndefined()
+  })
+
   it('quem cancelou sai enquanto as inscrições estão abertas; depois, não', () => {
     const t = createTournament()
     addPlayer(t, { name: 'Manual' })

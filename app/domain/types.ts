@@ -10,6 +10,8 @@ export interface Player {
   commander?: string
   /** Lista do deck no formato do MTG Arena, como foi colada. */
   decklist?: string
+  /** Link do deck num site de listas (Moxfield, Archidekt, LigaMagic…). Veja `domain/deckUrl.ts`. */
+  deckUrl?: string
   /** Id do jogador na origem (ex.: personaId do EventLink), usado para evitar duplicatas. */
   externalId?: string
   source: PlayerSource

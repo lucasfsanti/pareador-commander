@@ -4,7 +4,7 @@
  * o app baixa as inscrições online e as aplica aqui ao torneio local.
  *
  * - nome e e-mail vêm sempre do cadastro do jogador no site;
- * - comandante e lista vêm da inscrição, e só são reaplicados quando o jogador
+ * - comandante, lista e link do deck vêm da inscrição, e só são reaplicados quando o jogador
  *   muda a inscrição (assim, uma correção do organizador não é desfeita a cada
  *   sincronização);
  * - quem cancelou a inscrição online sai do torneio, se ainda não jogou e as
@@ -20,6 +20,7 @@ export interface OnlineRegistration {
   email?: string
   commander?: string
   decklist?: string
+  deckUrl?: string
   updatedAt: string
 }
 
@@ -57,6 +58,7 @@ export function applyRegistrations(t: Tournament, regs: OnlineRegistration[], rn
       if (existing.registrationUpdatedAt !== reg.updatedAt) {
         set('commander', reg.commander?.trim() || undefined)
         set('decklist', reg.decklist?.trim() || undefined)
+        set('deckUrl', reg.deckUrl?.trim() || undefined)
         set('registrationUpdatedAt', reg.updatedAt)
       }
       if (changed) changes.updated.push(existing)
@@ -72,6 +74,7 @@ export function applyRegistrations(t: Tournament, regs: OnlineRegistration[], rn
       email: reg.email,
       commander: reg.commander,
       decklist: reg.decklist,
+      deckUrl: reg.deckUrl,
       source: 'online',
       playerId: reg.playerId,
       registrationUpdatedAt: reg.updatedAt,
