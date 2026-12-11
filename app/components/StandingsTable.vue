@@ -16,8 +16,8 @@
       <div class="cols" role="row">
         <span>Pos</span>
         <span>Jogador · comandante</span>
-        <span :title="placement ? '1º lugares - outras colocações' : 'Vitórias-Empates-Derrotas'">{{ placement ? '1º-outros' : 'V-E-D' }}</span>
         <span title="Aproveitamento médio dos oponentes no suíço">OW%</span>
+        <span :title="placement ? '1º lugares - outras colocações' : 'Vitórias-Empates-Derrotas'">{{ placement ? '1º-outros' : 'V-E-D' }}</span>
         <span>Pts</span>
       </div>
       <p v-if="!standings.length" class="cg-block__body cg-muted">Ninguém inscrito ainda.</p>
@@ -32,8 +32,8 @@
               <span v-if="row.dropped" class="cg-tag cg-tag--line">drop</span>
             </template>
           </PlayerName>
-          <span class="rec">{{ placement ? `${row.wins}-${row.losses}` : `${row.wins}-${row.draws}-${row.losses}` }}</span>
           <span class="ow">{{ pct(row.opponentWinRate) }}</span>
+          <span class="rec">{{ placement ? `${row.wins}-${row.losses}` : `${row.wins}-${row.draws}-${row.losses}` }}</span>
           <span class="pts">{{ row.points }}</span>
         </div>
         <div v-if="cutLine && row.rank === cutLine && row.rank < standings.length" class="cut" role="separator">
@@ -73,7 +73,7 @@ const pct = (v: number, digits = 1) => `${(v * 100).toFixed(digits).replace('.',
 <style scoped>
 .standings__sub { margin-top: 6px; }
 .standings__scroll { overflow-x: auto; }
-.cols, .srow { display: grid; grid-template-columns: 64px minmax(260px, 1fr) 96px 88px 64px; align-items: center; column-gap: 16px; padding: 0 24px; min-width: 680px; }
+.cols, .srow { display: grid; grid-template-columns: 64px minmax(260px, 1fr) 88px 96px 64px; align-items: center; column-gap: 16px; padding: 0 24px; min-width: 680px; }
 .cols { height: 46px; background: var(--dark); color: var(--claro-2); font: 600 12px/1 var(--f-sans); letter-spacing: .17em; text-transform: uppercase; }
 .cols span:last-child { text-align: right; }
 .srow { min-height: 76px; border-bottom: 2px solid var(--lilas); }

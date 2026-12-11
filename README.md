@@ -49,7 +49,7 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
 - **Classificação final** (torneio encerrado): pontos e V-E-D somam o top cut (semifinais e final; na pontuação
   por colocação, a vitória no top cut vale os pontos de 1º lugar). Ordem: campeão em 1º; depois quem jogou a
   final, depois quem jogou o top cut e por fim os demais; em cada grupo, pontos → OW% (só do suíço) →
-  vitórias/1º lugares → sorteio da inscrição. A tabela mostra V-E-D, OW% e pontos.
+  vitórias/1º lugares → sorteio da inscrição. A tabela mostra OW%, V-E-D e pontos.
   Vale para as páginas do torneio, a imagem compartilhada, o CSV (com a coluna `posicao_suico`) e o histórico
   online (páginas de jogador e de comandante).
 - **Drop** de jogadores, desfazer pareamento, reabrir torneio.
@@ -57,6 +57,8 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
   PNG da classificação final, com o campeão, os finalistas, a linha do top cut e as artes dos comandantes,
   desenhada no canvas na identidade da Liga (uma coluna até 20 jogadores, duas acima disso). No celular abre a
   folha de compartilhamento (WhatsApp) com uma legenda e o link; no computador, copia ou baixa a imagem.
+  Em torneio sem top cut, a janela da imagem tem o campo **Premiados**: quantos jogadores premiam, marcados
+  com a linha "Top N" (lembrado por torneio neste navegador).
 - **Arte do comandante atrás do nome** do jogador (mesas, classificação, telão, inscrição):
   arte do Scryfall (*art crop*) com degradê de transparência — 0% no início, 18% onde o nome
   termina e 100% na borda direita —, borda de baixo nas cores da identidade do comandante e

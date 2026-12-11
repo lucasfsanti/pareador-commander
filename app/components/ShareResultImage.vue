@@ -3,6 +3,14 @@
 
   <UModal v-model:open="open" title="Compartilhar resultado" description="Imagem da classificação final, pronta para o WhatsApp." :ui="{ content: 'sm:max-w-2xl' }">
     <template #body>
+      <UFormField
+        v-if="!hasTopCut"
+        label="Premiados"
+        help="Torneio sem top cut: quantos jogadores premiam. A imagem marca a linha “Top N” depois deles; 0 = sem linha."
+        class="prize"
+      >
+        <UInputNumber v-model="prizeTop" :min="0" :max="maxPrize" class="w-40" />
+      </UFormField>
       <div class="shot">
         <img v-if="previewUrl" :src="previewUrl" :alt="`Classificação final de ${tournament.settings.name}`" class="shot__img" :class="{ 'shot__img--busy': generating }">
         <div v-else class="shot__wait">
@@ -29,7 +37,7 @@
 <script setup lang="ts">
 import { splitCommanders } from '~/domain/commanders'
 import { resultImageData, resultImageFileName } from '~/domain/resultImage'
-import { computeStandings } from '~/domain/standings'
+import { computeStandings, finishGroups } from '~/domain/standings'
 import type { Tournament } from '~/domain/types'
 
 /**
@@ -53,7 +61,29 @@ const file = shallowRef<File | null>(null)
 const previewUrl = ref('')
 
 const standings = computed(() => computeStandings(props.tournament))
-const data = computed(() => resultImageData(props.tournament, standings.value, props.url))
+
+// ---------- premiados (torneio sem top cut) ----------
+/** Quantos premiam, por torneio, lembrado neste navegador. */
+const PRIZE_KEY = 'pareador-commander:premiados:v1'
+const hasTopCut = computed(() => finishGroups(props.tournament).size > 0)
+const maxPrize = computed(() => Math.max(0, props.tournament.players.length - 1))
+const prizeTop = ref(0)
+
+function readPrizes(): Record<string, number> {
+  try { return JSON.parse(localStorage.getItem(PRIZE_KEY) ?? '{}') as Record<string, number> }
+  catch { return {} }
+}
+onMounted(() => {
+  prizeTop.value = readPrizes()[props.tournament.id] ?? 0
+})
+watch(prizeTop, (n) => {
+  const id = props.tournament.id
+  const all = Object.fromEntries(Object.entries(readPrizes()).filter(([k]) => k !== id))
+  if (n) all[id] = n
+  try { localStorage.setItem(PRIZE_KEY, JSON.stringify(all)) }
+  catch { /* sem espaço: vale só nesta visita */ }
+})
+const data = computed(() => resultImageData(props.tournament, standings.value, props.url, { prizeTop: prizeTop.value }))
 
 // Busca no Scryfall as artes que ainda não estão no cache; a imagem é refeita quando elas chegam.
 const commanderNames = computed(() => [...new Set(props.tournament.players.flatMap(p => splitCommanders(p.commander)))])
@@ -156,6 +186,7 @@ async function copy() {
 </script>
 
 <style scoped>
+.prize { margin-bottom: 14px; }
 .shot { display: flex; justify-content: center; max-height: 62vh; overflow: auto; border-radius: 16px; background: var(--nevoa); }
 .shot__img { display: block; width: 100%; height: auto; transition: opacity .2s; }
 .shot__img--busy { opacity: .6; }

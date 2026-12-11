@@ -40,7 +40,7 @@ export interface ResultImageData {
   /** Cabeçalho da coluna do retrospecto. */
   recordLabel: string
   rows: ResultImageRow[]
-  /** Linha do top cut: depois de quantas posições (quem jogou o top cut vem antes). */
+  /** Linha do "top": quem jogou o top cut ou, sem top cut, quantos premiam (`prizeTop`). */
   cutLine?: number
   /** Explicação da ordem da tabela, no rodapé. */
   tiebreakers: string
@@ -62,6 +62,11 @@ export function splitIntoColumns<T>(rows: T[], columns: 1 | 2): T[][] {
   return [rows.slice(0, half), rows.slice(half)]
 }
 
+/** Linha do "top" só quando separa alguém: entre 1 e o penúltimo. */
+function cutLineFor(top: number, rows: number): number | undefined {
+  return top > 0 && top < rows ? top : undefined
+}
+
 const pct = (v: number) => `${(v * 100).toFixed(1).replace('.', ',')}%`
 
 /** Endereço sem "https://" nem barra no fim, para caber no rodapé. */
@@ -70,7 +75,12 @@ export function shortUrl(url: string): string {
 }
 
 /** `swiss` é a classificação do suíço (`computeStandings`); a imagem mostra a classificação final. */
-export function resultImageData(t: Tournament, swiss: Standing[], url?: string): ResultImageData {
+export interface ResultImageDataOptions {
+  /** Sem top cut: quantos jogadores premiam (linha "Top N" na imagem); 0 = sem linha. Ignorado com top cut. */
+  prizeTop?: number
+}
+
+export function resultImageData(t: Tournament, swiss: Standing[], url?: string, options: ResultImageDataOptions = {}): ResultImageData {
   const standings = finalStandings(t, swiss)
   const placement = t.settings.scoring.type === 'placement'
   const topRounds = t.rounds.filter(r => r.stage === 'top')
@@ -106,7 +116,7 @@ export function resultImageData(t: Tournament, swiss: Standing[], url?: string):
       champion: s.player.id === t.championId,
       finalist: finalIds.has(s.player.id) && s.player.id !== t.championId,
     })),
-    cutLine: topIds.size && topIds.size < standings.length ? topIds.size : undefined,
+    cutLine: cutLineFor(topIds.size || Math.floor(options.prizeTop ?? 0), standings.length),
     tiebreakers: topIds.size
       ? `Campeão em 1º, depois a final e o top cut · pontos e ${placement ? '1º-outros' : 'V-E-D'} somam o top cut`
       : `Ordem: pontos → OW% → ${placement ? '1º lugares' : 'vitórias'} → sorteio`,

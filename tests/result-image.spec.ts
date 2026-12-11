@@ -68,6 +68,19 @@ describe('resultImageData', () => {
     expect(data.url).toBeUndefined()
   })
 
+  it('sem top cut: a linha do "top" marca quantos premiam', () => {
+    const t = finished(8, { swissRounds: 2, topCut: 0 })
+    const swiss = computeStandings(t)
+    expect(resultImageData(t, swiss, undefined, { prizeTop: 3 }).cutLine).toBe(3)
+    expect(resultImageData(t, swiss, undefined, { prizeTop: 0 }).cutLine).toBeUndefined()
+    expect(resultImageData(t, swiss, undefined, { prizeTop: 8 }).cutLine).toBeUndefined()
+  })
+
+  it('com top cut, a linha é sempre a do top cut', () => {
+    const t = finished(12, { swissRounds: 3, topCut: 4 })
+    expect(resultImageData(t, computeStandings(t), undefined, { prizeTop: 8 }).cutLine).toBe(4)
+  })
+
   it('comandantes parceiros aparecem encurtados', () => {
     const t = finished(8, { swissRounds: 1, topCut: 0 })
     const data = resultImageData(t, computeStandings(t))

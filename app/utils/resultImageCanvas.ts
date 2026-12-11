@@ -329,7 +329,8 @@ function rowTags(row: ResultImageRow): Tag[] {
   return tags
 }
 
-function drawCut(ctx: Ctx, x: number, w: number, y: number, label: string) {
+/** Linha do top, com o adesivo terminando em `stickerRight` (antes das colunas de números). */
+function drawCut(ctx: Ctx, x: number, w: number, y: number, label: string, stickerRight: number) {
   ctx.fillStyle = COLOR.dark
   ctx.fillRect(x, y - 4, w, 8)
   ctx.fillStyle = COLOR.amarelo
@@ -339,7 +340,7 @@ function drawCut(ctx: Ctx, x: number, w: number, y: number, label: string) {
   const sw = ctx.measureText(label).width + 36
   const sh = 38
   ctx.save()
-  ctx.translate(x + w - 150 - sw / 2, y)
+  ctx.translate(stickerRight - sw / 2, y)
   ctx.rotate(-4 * Math.PI / 180)
   ctx.fillStyle = COLOR.dark
   roundRect(ctx, -sw / 2 + 3, -sh / 2 + 3, sw, sh, sh / 2)
@@ -370,12 +371,12 @@ function drawTable(
 
   const x0 = x + BORDER
   const iw = w - BORDER * 2
-  // Colunas, da direita para a esquerda: pontos, OW%, retrospecto.
+  // Colunas, da direita para a esquerda: pontos, retrospecto, OW%.
   const ptsRight = x0 + iw - 28
-  const owCenter = ptsRight - 64 - 24 - 56
-  const recCenter = owCenter - 56 - 24 - 56
+  const recCenter = ptsRight - 64 - 24 - 56
+  const owCenter = recCenter - 56 - 24 - 50
   const nameLeft = x0 + 96
-  const nameRight = recCenter - 48 - 14
+  const nameRight = owCenter - 50 - 14
 
   // Cabeçalho das colunas.
   let cy = y + BORDER
@@ -446,7 +447,7 @@ function drawTable(
       if (data.cutLine && row.rank === data.cutLine) cutAt = ry + ROW_H - 1
     }
   })
-  if (cutAt !== undefined && data.cutLine) drawCut(ctx, x0, iw, cutAt, `TOP ${data.cutLine}`)
+  if (cutAt !== undefined && data.cutLine) drawCut(ctx, x0, iw, cutAt, `TOP ${data.cutLine}`, nameRight - 12)
   ctx.restore()
   blockBorder(ctx, x, y, w, h)
   return h
