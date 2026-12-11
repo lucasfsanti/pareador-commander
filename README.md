@@ -42,9 +42,8 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
   do evento (e-mail da Wizards Account ou nome na 1ª coluna). Veja [docs/EVENTLINK.md](docs/EVENTLINK.md).
 - **Importar jogadores** por lista/CSV ou (experimental) a partir de um evento do EventLink.
 - **Resultados por mesa:** vencedor, empate entre sobreviventes, ou ordem de colocação.
-- **Pontos e V-E-D nas mesas:** cada jogador aparece com os pontos e o V-E-D (1º-outros na pontuação por
-  colocação) que tinha antes da rodada, só do suíço, na rodada atual, no histórico, na página pública e no telão.
-  Somem na 1ª rodada; no top cut valem os do suíço inteiro.
+- **Pontos nas mesas:** cada jogador aparece com os pontos que tinha antes da rodada (só do suíço), junto ao nome,
+  na rodada atual, no histórico, na página pública e no telão. Somem na 1ª rodada; no top cut valem os do suíço inteiro.
 - **Desempates:** pontos → OW% (média do aproveitamento dos oponentes, piso de 25%)
   → vitórias/1º lugares → sorteio. Byes contam pontos, mas não entram no OW%.
 - **Top cut:** Top 10 = seeds 1–2 direto na final + semis 3·6·7·10 / 4·5·8·9; Top 16 = 4 semis

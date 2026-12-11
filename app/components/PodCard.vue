@@ -13,18 +13,14 @@
       <li v-for="(id, seat) in pod.playerIds" :key="id" class="pod__row" :class="rowClass(id)">
         <span v-if="!pod.bye" class="pod__seat" title="Assento">{{ seat + 1 }}</span>
         <PlayerName :player="player(id)" :size="compact ? 'sm' : 'md'">
-          <template v-if="seedOf(id)" #tags>
-            <span class="cg-tag cg-tag--mana">seed {{ seedOf(id) }}</span>
+          <template v-if="POINTS_AT === 'before' && pointsOf(id) !== undefined" #before>
+            <span class="pod__pts" :title="`${pointsOf(id)} pontos antes da rodada`">{{ pointsOf(id) }}<small>pts</small></span>
           </template>
-          <template v-if="recordOf(id) || placeLabel(id) || (editable && !pod.bye) || isWinner(id)" #end>
-            <span
-              v-if="recordOf(id)"
-              class="pod__rec"
-              :title="`Antes da rodada: ${recordOf(id)!.points} pts · ${placement ? '1º-outros' : 'V-E-D'} ${recordText(id)}`"
-            >
-              <b class="pod__pts">{{ recordOf(id)!.points }}<small>pts</small></b>
-              <span class="pod__ved">{{ recordText(id) }}</span>
-            </span>
+          <template v-if="seedOf(id) || (POINTS_AT === 'after' && pointsOf(id) !== undefined)" #tags>
+            <span v-if="POINTS_AT === 'after' && pointsOf(id) !== undefined" class="pod__pts" :title="`${pointsOf(id)} pontos antes da rodada`">{{ pointsOf(id) }}<small>pts</small></span>
+            <span v-if="seedOf(id)" class="cg-tag cg-tag--mana">seed {{ seedOf(id) }}</span>
+          </template>
+          <template v-if="placeLabel(id) || (editable && !pod.bye) || isWinner(id)" #end>
             <UCheckbox
               v-if="editable && mode === 'draw'"
               class="pod__check"
@@ -107,17 +103,13 @@ const rankingSelection = ref<string[]>([])
 const resultKind = computed(() => props.resultKind ?? 'wdl')
 const scoring = computed(() => props.tournament.settings.scoring)
 
-const placement = computed(() => scoring.value.type === 'placement')
+/** Onde ficam os pontos: antes do nome ou logo depois dele (prévia das duas opções). */
+const POINTS_AT = 'after' as 'before' | 'after'
 
-/** Retrospecto antes da rodada; some na 1ª rodada (ninguém jogou ainda). */
-const recordOf = (id: string) => {
+/** Pontos antes da rodada; somem na 1ª rodada (ninguém jogou ainda). */
+const pointsOf = (id: string) => {
   const r = props.records?.get(id)
-  return r && r.matches > 0 ? r : undefined
-}
-const recordText = (id: string) => {
-  const r = recordOf(id)
-  if (!r) return ''
-  return placement.value ? `${r.wins}-${r.losses}` : `${r.wins}-${r.draws}-${r.losses}`
+  return r && r.matches > 0 ? r.points : undefined
 }
 
 const player = (id: string) => props.tournament.players.find(p => p.id === id)
@@ -198,16 +190,13 @@ function pickPlace(id: string) {
 .pod__place { box-shadow: 0 2px 0 var(--dark); }
 .pod__check { background: var(--branco); border-radius: 6px; padding: 4px; }
 .pod__foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; padding: 12px 18px; background: var(--nevoa); border-top: 2px solid var(--lilas); }
-.pod__rec {
-  display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 2px;
-  min-width: 52px; padding: 4px 8px; border-radius: 8px; background: rgba(255, 255, 255, .88); color: var(--dark);
+.pod__pts {
+  flex: none; display: inline-flex; align-items: baseline; gap: 2px; padding: 3px 7px 2px; border-radius: 6px;
+  background: var(--dark); color: var(--amarelo); font: 400 17px/1 var(--f-display); font-variant-numeric: tabular-nums; letter-spacing: .02em;
 }
-.pod__pts { font: 400 20px/1 var(--f-display); font-variant-numeric: tabular-nums; }
-.pod__pts small { margin-left: 2px; font: 700 9px/1 var(--f-num); letter-spacing: .08em; text-transform: uppercase; }
-.pod__ved { font: 600 11px/1 var(--f-num); font-variant-numeric: tabular-nums; color: var(--tinta-2); white-space: nowrap; }
+.pod__pts small { font: 700 9px/1 var(--f-num); letter-spacing: .08em; text-transform: uppercase; color: var(--branco); }
 .pod--compact .pod__head { padding: 10px 16px; }
-.pod--compact .pod__rec { min-width: 44px; padding: 3px 6px; }
-.pod--compact .pod__pts { font-size: 16px; }
+.pod--compact .pod__pts { font-size: 14px; padding: 2px 6px 1px; }
 .pod--compact .pod__seat { width: 38px; font-size: 18px; }
 
 .trophy {
