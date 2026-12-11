@@ -326,6 +326,7 @@ function rowTags(row: ResultImageRow): Tag[] {
   if (row.finalist) tags.push({ kind: 'dark', label: 'final' })
   if (row.byes) tags.push({ kind: 'dark', label: row.byes > 1 ? `${row.byes} byes` : 'bye' })
   if (row.dropped) tags.push({ kind: 'line', label: 'drop' })
+  if (row.swissRank) tags.push({ kind: 'line', label: `${row.swissRank}º suíço` })
   return tags
 }
 

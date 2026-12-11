@@ -233,7 +233,8 @@ function finish(e: EntryRow): string {
   if (e.registrationOnly) return e.tournaments.status === 'registration' ? 'Inscrito' : 'Inscrição pendente'
   if (e.champion) return 'Campeão'
   if (e.tournaments.status !== 'finished') return 'Em andamento'
-  if (e.top_cut_seed) return `Top cut · seed ${e.top_cut_seed}`
+  // Posição final: o top cut vem antes dos demais (o campeão em 1º, depois finalistas e top cut na ordem do suíço).
+  if (e.top_cut_seed) return e.rank ? `${e.rank}º de ${e.tournaments.player_count} · top cut` : `Top cut · seed ${e.top_cut_seed}`
   if (e.dropped_after_round) return `Drop R${e.dropped_after_round}`
   return e.rank ? `${e.rank}º de ${e.tournaments.player_count}` : '—'
 }

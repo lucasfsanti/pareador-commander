@@ -136,3 +136,45 @@ export function computeStandings(t: Tournament): Standing[] {
   rows.forEach((row, i) => { row.rank = i + 1 })
   return rows
 }
+
+/** Grupo do jogador no resultado final: 0 = campeão, 1 = jogou a final, 2 = jogou o top cut, 3 = ficou no suíço. */
+export type FinishGroup = 0 | 1 | 2 | 3
+
+/** Grupo de cada jogador no resultado do top cut (vazio se o torneio não teve top cut). */
+export function finishGroups(t: Tournament): Map<string, FinishGroup> {
+  const groups = new Map<string, FinishGroup>()
+  const top = t.rounds.filter(r => r.stage === 'top')
+  if (!top.length) return groups
+  for (const r of top) for (const id of [...r.pods.flatMap(p => p.playerIds), ...(r.advancedIds ?? [])]) groups.set(id, 2)
+  for (const p of top.find(r => r.label === 'Final')?.pods ?? []) for (const id of p.playerIds) groups.set(id, 1)
+  if (t.championId && groups.has(t.championId)) groups.set(t.championId, 0)
+  return groups
+}
+
+/**
+ * Classificação final do torneio encerrado: campeão em 1º; depois quem jogou a
+ * final, depois quem jogou o top cut e por fim os demais — cada grupo na ordem
+ * do suíço (o top cut só registra quem venceu cada mesa). Sem top cut, ou com o
+ * torneio em andamento, é a própria classificação do suíço. `swissRank` guarda a
+ * posição no suíço.
+ */
+export function finalStandings(t: Tournament, swiss: Standing[] = computeStandings(t)): Standing[] {
+  const groups = t.status === 'finished' ? finishGroups(t) : new Map<string, FinishGroup>()
+  const group = (s: Standing) => groups.get(s.player.id) ?? 3
+  return swiss
+    .map(s => ({ ...s, swissRank: s.rank }))
+    .sort((a, b) => group(a) - group(b) || a.swissRank - b.swissRank)
+    .map((s, i) => ({ ...s, rank: i + 1 }))
+}
+
+/** Quantos jogaram o top cut de um torneio encerrado (a linha do corte na classificação final), se houve top cut. */
+export function finalCutLine(t: Tournament): number | undefined {
+  if (t.status !== 'finished') return undefined
+  const n = finishGroups(t).size
+  return n && n < t.players.length ? n : undefined
+}
+
+/** Ids de quem jogou a final e não foi campeão. */
+export function finalistIds(t: Tournament): string[] {
+  return [...finishGroups(t)].filter(([, g]) => g === 1).map(([id]) => id)
+}

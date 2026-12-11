@@ -5,10 +5,14 @@
  */
 import { formatDateTitle, slugify } from '../utils/format'
 import { commanderLabel } from './commanders'
+import { finalStandings } from './standings'
 import type { Standing, Tournament } from './types'
 
 export interface ResultImageRow {
+  /** Posição final. */
   rank: number
+  /** Posição no suíço, quando é outra (o top cut mudou a ordem). */
+  swissRank?: number
   name: string
   /** Comandante(s) como gravado ("A + B"): de onde vêm as artes. */
   commander?: string
@@ -35,7 +39,7 @@ export interface ResultImageData {
   /** Cabeçalho da coluna do retrospecto. */
   recordLabel: string
   rows: ResultImageRow[]
-  /** Linha do top cut: depois de quantas posições do suíço (quem jogou o top cut). */
+  /** Linha do top cut: depois de quantas posições (quem jogou o top cut vem antes). */
   cutLine?: number
   /** Desempates, no rodapé. */
   tiebreakers: string
@@ -62,7 +66,9 @@ export function shortUrl(url: string): string {
   return url.replace(/^https?:\/\//, '').replace(/\/$/, '')
 }
 
-export function resultImageData(t: Tournament, standings: Standing[], url?: string): ResultImageData {
+/** `swiss` é a classificação do suíço (`computeStandings`); a imagem mostra a classificação final. */
+export function resultImageData(t: Tournament, swiss: Standing[], url?: string): ResultImageData {
+  const standings = finalStandings(t, swiss)
   const placement = t.settings.scoring.type === 'placement'
   const topRounds = t.rounds.filter(r => r.stage === 'top')
   const topIds = new Set(topRounds.flatMap(r => [...r.pods.flatMap(p => p.playerIds), ...(r.advancedIds ?? [])]))
@@ -86,6 +92,7 @@ export function resultImageData(t: Tournament, standings: Standing[], url?: stri
     recordLabel: placement ? '1º-outros' : 'V-E-D',
     rows: standings.map(s => ({
       rank: s.rank,
+      swissRank: s.swissRank !== undefined && s.swissRank !== s.rank ? s.swissRank : undefined,
       name: s.player.name,
       commander: s.player.commander,
       commanderText: commanderLabel(s.player.commander),
@@ -97,7 +104,9 @@ export function resultImageData(t: Tournament, standings: Standing[], url?: stri
       finalist: finalIds.has(s.player.id) && s.player.id !== t.championId,
     })),
     cutLine: topIds.size && topIds.size < standings.length ? topIds.size : undefined,
-    tiebreakers: `Classificação do suíço · desempates: pontos → OW% → ${placement ? '1º lugares' : 'vitórias'} → sorteio`,
+    tiebreakers: topIds.size
+      ? `Campeão pelo top cut; os demais na ordem do suíço (pontos → OW% → ${placement ? '1º lugares' : 'vitórias'})`
+      : `Desempates: pontos → OW% → ${placement ? '1º lugares' : 'vitórias'} → sorteio`,
     url: url ? shortUrl(url) : undefined,
   }
 }

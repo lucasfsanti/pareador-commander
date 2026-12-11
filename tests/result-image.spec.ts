@@ -43,7 +43,20 @@ describe('resultImageData', () => {
     // Final com os 4 do top cut: os outros 3 são finalistas, e todos estão entre os 4 primeiros do suíço.
     const finalists = data.rows.filter(r => r.finalist)
     expect(finalists).toHaveLength(3)
-    expect([...finalists, ...data.rows.filter(r => r.champion)].every(r => r.rank <= 4)).toBe(true)
+    // Classificação final: campeão em 1º e os outros finalistas logo depois.
+    expect(data.rows[0]!.champion).toBe(true)
+    expect(data.rows[0]!.rank).toBe(1)
+    expect(data.rows.slice(1, 4).every(r => r.finalist)).toBe(true)
+    expect(data.rows.map(r => r.rank)).toEqual(data.rows.map((_, i) => i + 1))
+    expect(data.tiebreakers).toContain('Campeão pelo top cut')
+  })
+
+  it('mostra a posição no suíço só de quem mudou de lugar', () => {
+    const t = finished(12, { swissRounds: 3, topCut: 4 })
+    const data = resultImageData(t, computeStandings(t))
+    const swiss = new Map(computeStandings(t).map(s => [s.player.name, s.rank]))
+    for (const r of data.rows) expect(r.swissRank ?? r.rank).toBe(swiss.get(r.name))
+    expect(data.rows.filter(r => r.swissRank).every(r => r.swissRank !== r.rank)).toBe(true)
   })
 
   it('sem top cut: sem linha de corte nem "top" no resumo; retrospecto V-E-D', () => {

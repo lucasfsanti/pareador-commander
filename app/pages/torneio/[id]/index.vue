@@ -168,10 +168,12 @@
       <!-- Classificação -->
       <StandingsTable
         v-else-if="tab === 'standings'"
-        :title="round ? `Classificação · ${round.label}` : 'Classificação'"
+        :title="t.status === 'finished' ? 'Classificação final' : round ? `Classificação · ${round.label}` : 'Classificação'"
         :standings="standings"
-        :cut-line="t.status === 'swiss' || t.status === 'registration' ? cutSize : undefined"
+        :cut-line="t.status === 'swiss' || t.status === 'registration' ? cutSize : finalCutLine(t)"
         :champion-id="t.championId"
+        :finalists="t.status === 'finished' ? finalistIds(t) : undefined"
+        :final="t.status === 'finished' && !!finalCutLine(t)"
         :floor="t.settings.opponentWinFloor"
         :placement="t.settings.scoring.type === 'placement'"
         exportable
@@ -218,7 +220,7 @@
 
 <script setup lang="ts">
 import { commanderLabel, splitCommanders } from '~/domain/commanders'
-import { computeStandings } from '~/domain/standings'
+import { finalCutLine, finalistIds, finalStandings } from '~/domain/standings'
 import { PAIRING_METHOD_OPTIONS, SCORING_TYPE_OPTIONS, TOP_CUT_OPTIONS } from '~/domain/settings'
 import { effectiveTopCut } from '~/domain/topcut'
 import {
@@ -279,7 +281,8 @@ const playablePods = computed(() => round.value?.pods.filter(p => !p.bye).length
 const anyResults = computed(() => t.value?.rounds.some(hasReportedResults) ?? false)
 const roundMinutes = computed(() => (round.value?.stage === 'top' ? t.value!.settings.topCutMinutes : t.value!.settings.roundMinutes))
 const activeCount = computed(() => (t.value ? activePlayers(t.value).length : 0))
-const standings = computed(() => (t.value ? computeStandings(t.value) : []))
+/** Encerrado: classificação final (campeão em 1º); antes disso, a do suíço. */
+const standings = computed(() => (t.value ? finalStandings(t.value) : []))
 const step = computed(() => nextStep(t.value!))
 const champion = computed(() => t.value?.players.find(p => p.id === t.value?.championId))
 const canRegister = computed(() => t.value?.status === 'registration' || t.value?.status === 'swiss')
@@ -368,9 +371,9 @@ function exportPlayers() {
 
 function exportStandings() {
   downloadFile(`${fileBase.value}-classificacao.csv`, toCsv([
-    ['posicao', 'nome', 'email', 'comandante', 'pontos', 'vitorias', 'empates', 'derrotas', 'byes', 'ow%', 'drop'],
+    ['posicao', 'posicao_suico', 'nome', 'email', 'comandante', 'pontos', 'vitorias', 'empates', 'derrotas', 'byes', 'ow%', 'drop'],
     ...standings.value.map(s => [
-      s.rank, s.player.name, s.player.email, s.player.commander, s.points, s.wins, s.draws, s.losses, s.byes,
+      s.rank, s.swissRank ?? s.rank, s.player.name, s.player.email, s.player.commander, s.points, s.wins, s.draws, s.losses, s.byes,
       (s.opponentWinRate * 100).toFixed(2), s.dropped ? 'sim' : '',
     ]),
   ]), 'text/csv')

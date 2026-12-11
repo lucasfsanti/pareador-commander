@@ -3,7 +3,7 @@
  * Supabase. Puro e testado: a página só chama `toCloudPayload` e envia o
  * resultado para a função `save_tournament` do banco.
  */
-import { computeStandings, outcomeFor, placementOf } from './standings'
+import { finalStandings, outcomeFor, placementOf } from './standings'
 import type { Player, PodResult, RoundStage, Tournament, TournamentStatus } from './types'
 
 /** Jogador como aparece para o público: sem e-mail nem id externo (EventLink); a lista só depois do fim do torneio. */
@@ -91,7 +91,8 @@ export function publicTournament(t: Tournament): PublicTournament {
 }
 
 export function toCloudPayload(t: Tournament): CloudPayload {
-  const standings = new Map(computeStandings(t).map(s => [s.player.id, s]))
+  // Posição final: campeão em 1º, depois finalistas e top cut (pela ordem do suíço), depois os demais.
+  const standings = new Map(finalStandings(t).map(s => [s.player.id, s]))
   // `topCutSeeds` guarda a classificação inteira no fim do suíço; só entrou no top quem jogou (ou avançou direto) nele.
   const seeds = t.topCutSeeds ?? []
   const inTopCut = new Set(t.rounds.filter(r => r.stage === 'top').flatMap(r => [...r.pods.flatMap(p => p.playerIds), ...(r.advancedIds ?? [])]))

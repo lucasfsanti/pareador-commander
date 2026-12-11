@@ -4,7 +4,9 @@
       <div>
         <h2 class="cg-h2">{{ title ?? 'Classificação' }}</h2>
         <p class="cg-muted standings__sub">
-          Desempates: pontos → OW% → {{ placement ? '1º lugares' : 'vitórias' }} → sorteio
+          <template v-if="final">Campeão pelo top cut; finalistas e top cut vêm antes, na ordem do suíço. Desempates do suíço:</template>
+          <template v-else>Desempates:</template>
+          pontos → OW% → {{ placement ? '1º lugares' : 'vitórias' }} → sorteio
         </p>
       </div>
       <UButton v-if="exportable" variant="outline" icon="ic:round-table-view" label="Exportar CSV" @click="emit('export')" />
@@ -26,6 +28,8 @@
           <PlayerName :player="row.player">
             <template #tags>
               <UIcon v-if="row.player.id === championId" name="ic:round-emoji-events" class="champ" aria-label="Campeão" />
+              <span v-if="finalists?.includes(row.player.id)" class="cg-tag cg-tag--dark">final</span>
+              <span v-if="row.swissRank && row.swissRank !== row.rank" class="cg-tag cg-tag--line" :title="`${row.swissRank}º lugar no suíço`">{{ row.swissRank }}º suíço</span>
               <span v-if="row.byes" class="cg-tag cg-tag--dark">{{ row.byes > 1 ? `${row.byes} byes` : 'bye' }}</span>
               <span v-if="row.dropped" class="cg-tag cg-tag--line">drop</span>
             </template>
@@ -50,7 +54,19 @@
 <script setup lang="ts">
 import type { Standing } from '~/domain/types'
 
-defineProps<{ standings: Standing[]; cutLine?: number; championId?: string; floor: number; placement?: boolean; title?: string; exportable?: boolean }>()
+defineProps<{
+  standings: Standing[]
+  cutLine?: number
+  championId?: string
+  /** Quem jogou a final (sem o campeão), na classificação final. */
+  finalists?: string[]
+  /** Classificação final (campeão em 1º): muda a explicação da ordem. */
+  final?: boolean
+  floor: number
+  placement?: boolean
+  title?: string
+  exportable?: boolean
+}>()
 const emit = defineEmits<{ export: [] }>()
 
 const pct = (v: number, digits = 1) => `${(v * 100).toFixed(digits).replace('.', ',')}%`

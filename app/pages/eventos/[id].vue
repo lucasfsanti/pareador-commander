@@ -152,10 +152,12 @@
     <!-- Classificação -->
     <StandingsTable
       v-else-if="tab === 'standings'"
-      :title="t.status === 'finished' ? 'Classificação do suíço' : `Classificação${lastSwiss ? ` · ${lastSwiss.label}` : ''}`"
+      :title="t.status === 'finished' ? 'Classificação final' : `Classificação${lastSwiss ? ` · ${lastSwiss.label}` : ''}`"
       :standings="standings"
-      :cut-line="t.status === 'swiss' ? cutSize : undefined"
+      :cut-line="t.status === 'swiss' ? cutSize : finalCutLine(t)"
       :champion-id="t.championId"
+      :finalists="t.status === 'finished' ? finalistIds(t) : undefined"
+      :final="t.status === 'finished' && !!finalCutLine(t)"
       :floor="t.settings.opponentWinFloor"
       :placement="t.settings.scoring.type === 'placement'"
     />
@@ -204,7 +206,7 @@ import { commanderLabel, splitCommanders } from '~/domain/commanders'
 import { deckKey, savedDecks, type DeckUse, type SavedDeck } from '~/domain/deckHistory'
 import { parseArenaDecklist } from '~/domain/decklist'
 import { decklistsText } from '~/domain/exporters'
-import { computeStandings } from '~/domain/standings'
+import { finalCutLine, finalistIds, finalStandings } from '~/domain/standings'
 import { effectiveTopCut } from '~/domain/topcut'
 import { activePlayers, currentRound } from '~/domain/tournament'
 import type { Pod, Tournament } from '~/domain/types'
@@ -396,7 +398,8 @@ async function withdraw() {
 
 // ---------- jogadores, classificação ----------
 const listsPublic = computed(() => (t.value ? listsArePublic(t.value) : false))
-const standings = computed(() => (t.value ? computeStandings(t.value) : []))
+/** Encerrado: classificação final (campeão em 1º); antes disso, a do suíço. */
+const standings = computed(() => (t.value ? finalStandings(t.value) : []))
 const rankOf = computed(() => new Map(standings.value.map(s => [s.player.id, s.rank])))
 const byId = (pid: string) => t.value?.players.find(p => p.id === pid)
 const playerLink = (p: PublicPlayer) => {
