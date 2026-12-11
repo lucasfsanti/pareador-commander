@@ -17,11 +17,7 @@
       <div class="cg-hero__acts">
         <ShareResultImage v-if="t.status === 'finished'" :tournament="t" :url="publicUrl" />
         <UButton size="lg" variant="outline" icon="ic:round-share" :label="t.status === 'finished' ? 'Link' : 'Compartilhar'" @click="share" />
-        <template v-if="cloud.isOrganizer.value">
-          <UButton size="lg" variant="outline" icon="ic:round-edit" label="Abrir para editar" :loading="busy" @click="openHere" />
-          <UButton v-if="t.status === 'finished'" size="lg" variant="outline" icon="ic:round-content-copy" label="Exportar para a Liga" @click="exportToLiga(t)" />
-          <UButton size="lg" variant="outline" color="error" icon="ic:round-delete-forever" label="Excluir" :loading="busy" @click="deleteHere" />
-        </template>
+        <UButton v-if="cloud.isOrganizer.value" :to="`/torneio/${t.id}`" size="lg" icon="ic:round-edit" label="Página do organizador" />
       </div>
     </section>
 
@@ -222,11 +218,13 @@ const REFRESH_SECONDS = 15
 interface Registered { player_id: string; name: string; commander: string | null }
 interface MyRegistration { commander: string | null; decklist: string | null }
 
+// Organizador vai direto para a página de organizador (`?publico=1` para ver esta).
+definePageMeta({ middleware: 'evento' })
+
 const route = useRoute()
 const toast = useToast()
 const sb = useSupabase()
 const cloud = useCloudSync()
-const { exportToLiga } = useLigaExport()
 const id = computed(() => String(route.params.id))
 const lastLoaded = ref('')
 
@@ -492,7 +490,10 @@ async function copyDecklist() {
 const publicUrl = computed(() => (import.meta.client ? cloud.publicUrl(id.value) : undefined))
 
 async function share() {
-  const url = window.location.href
+  // Sem o `?publico=1` de quem organiza: quem recebe o link cai na página certa para o seu papel.
+  const link = new URL(window.location.href)
+  link.searchParams.delete('publico')
+  const url = link.toString()
   if (navigator.share) {
     try {
       await navigator.share({ title: t.value!.settings.name, url })
@@ -502,35 +503,6 @@ async function share() {
   }
   await navigator.clipboard.writeText(url)
   toast.add({ title: 'Link copiado', description: url, color: 'success' })
-}
-
-// ---------- organizador ----------
-const busy = ref(false)
-
-async function openHere() {
-  busy.value = true
-  try {
-    const local = await cloud.openFromCloud(id.value)
-    navigateTo(`/torneio/${local.id}`)
-  }
-  catch (e) {
-    toast.add({ title: 'Não foi possível abrir', description: (e as Error).message, color: 'error' })
-  }
-  finally {
-    busy.value = false
-  }
-}
-
-async function deleteHere() {
-  if (!confirm(`Excluir “${t.value!.settings.name}”?\n\nSomem os jogadores, as inscrições, as listas, as mesas e os resultados deste torneio. Esta ação não pode ser desfeita.`)) return
-  busy.value = true
-  try {
-    await cloud.deleteTournament(id.value, { online: true })
-    navigateTo('/eventos')
-  }
-  finally {
-    busy.value = false
-  }
 }
 </script>
 
