@@ -107,11 +107,11 @@
               <span v-if="p.source === 'online'" class="cg-tag cg-tag--mana">online</span>
               <span v-if="deckStatus(p).kind === 'ok'" class="cg-tag cg-tag--dark">lista ok</span>
               <span v-else-if="deckStatus(p).kind === 'warn'" class="cg-tag cg-tag--warn">{{ deckStatus(p).count }} aviso(s)</span>
-              <span v-else class="cg-tag cg-tag--line">sem lista</span>
             </template>
           </PlayerName>
           <div class="urow__acts">
-            <UButton v-if="p.decklist || p.deckUrl" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" @click="() => { viewing = p }" />
+            <UButton v-if="p.decklist || p.deckUrl" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" class="urow__list" @click="() => { viewing = p }" />
+            <UButton v-else size="xs" variant="outline" label="Sem lista" class="urow__list urow__list--off" disabled />
             <UButton size="xs" variant="outline" icon="ic:round-edit" label="Editar" @click="edit(p)" />
             <UButton
               v-if="!hasPlayed(p.id)"
@@ -331,5 +331,8 @@ async function copyDeck() {
 .urow--drop { opacity: .55; }
 .urow--editing { background: var(--nevoa); }
 .urow__acts { display: flex; align-items: center; gap: 6px; padding: 8px 16px; margin-left: auto; }
+/* "Lista" e "Sem lista" (sem ícone) com a mesma largura, como na página do evento. */
+.urow__acts :deep(.urow__list) { justify-content: center; width: 5rem; }
+.urow__acts :deep(.urow__list--off) { padding-inline: 4px; white-space: nowrap; }
 .cg-tag--warn { background: #FFF3C4; color: #6B4B00; }
 </style>

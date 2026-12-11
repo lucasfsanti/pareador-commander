@@ -16,6 +16,6 @@ const href = computed(() => normalizeDeckUrl(props.url))
 </script>
 
 <style scoped>
-.deck-link { display: flex; flex-direction: column; gap: 2px; margin: 0 0 12px; }
+.deck-link { display: flex; flex-direction: column; gap: 4px; margin: 0 0 16px; padding: 12px 16px; border-radius: 16px; background: var(--nevoa); }
 .deck-link a { font: 500 14px/1.35 var(--f-sans); text-decoration: underline; overflow-wrap: anywhere; }
 </style>
