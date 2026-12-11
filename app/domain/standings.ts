@@ -152,18 +152,59 @@ export function finishGroups(t: Tournament): Map<string, FinishGroup> {
 }
 
 /**
- * Classificação final do torneio encerrado: campeão em 1º; depois quem jogou a
- * final, depois quem jogou o top cut e por fim os demais — cada grupo na ordem
- * do suíço (o top cut só registra quem venceu cada mesa). Sem top cut, ou com o
- * torneio em andamento, é a própria classificação do suíço. `swissRank` guarda a
- * posição no suíço.
+ * Pontos de uma mesa do top cut (semifinal ou final), somados aos do suíço na
+ * classificação final. Na pontuação por colocação a vitória vale os pontos de
+ * 1º lugar e o resto não pontua: o top cut só registra quem venceu a mesa.
+ */
+export function topCutPoints(result: PodResult, playerId: string, scoring: ScoringConfig): number {
+  const outcome = outcomeFor(result, playerId)
+  if (scoring.type === 'placement') return outcome === 'win' ? scoring.placement[0] ?? 0 : 0
+  return outcome === 'win' ? scoring.win : outcome === 'draw' ? scoring.draw : outcome === 'loss' ? scoring.loss : 0
+}
+
+/**
+ * Classificação mostrada nas telas, no CSV, na imagem e no histórico online.
+ *
+ * Torneio encerrado: pontos, vitórias, empates e derrotas somam também o top
+ * cut. A ordem é: campeão em 1º; depois quem jogou a final, depois quem jogou o
+ * top cut e por fim os demais. Dentro de cada grupo valem os critérios do suíço,
+ * com os totais: pontos → OW% (só do suíço) → vitórias (1º lugares) → sorteio.
+ *
+ * Antes do fim é a própria classificação do suíço. `swissRank` guarda a posição
+ * no suíço e `drawRank` a ordem do sorteio (1 = ganha o desempate).
  */
 export function finalStandings(t: Tournament, swiss: Standing[] = computeStandings(t)): Standing[] {
-  const groups = t.status === 'finished' ? finishGroups(t) : new Map<string, FinishGroup>()
+  const draw = new Map([...swiss].sort((a, b) => a.player.seed - b.player.seed).map((s, i) => [s.player.id, i + 1]))
+  const rows = swiss.map(s => ({ ...s, swissRank: s.rank, drawRank: draw.get(s.player.id) }))
+  if (t.status !== 'finished') return rows
+
+  const { scoring } = t.settings
+  const byId = new Map(rows.map(r => [r.player.id, r]))
+  for (const pod of t.rounds.filter(r => r.stage === 'top').flatMap(r => r.pods)) {
+    if (!pod.result || pod.result.kind === 'bye') continue
+    for (const id of pod.playerIds) {
+      const row = byId.get(id)
+      if (!row) continue
+      const outcome = outcomeFor(pod.result, id)
+      row.points += topCutPoints(pod.result, id, scoring)
+      row.matches++
+      if (outcome === 'win') row.wins++
+      // Na pontuação por colocação o retrospecto é "1º-outros": empate conta como "outros".
+      else if (outcome === 'draw' && scoring.type !== 'placement') row.draws++
+      else row.losses++
+    }
+  }
+
+  const groups = finishGroups(t)
   const group = (s: Standing) => groups.get(s.player.id) ?? 3
-  return swiss
-    .map(s => ({ ...s, swissRank: s.rank }))
-    .sort((a, b) => group(a) - group(b) || a.swissRank - b.swissRank)
+  return rows
+    .sort((a, b) =>
+      (group(a) - group(b))
+      || (b.points - a.points)
+      || (b.opponentWinRate - a.opponentWinRate)
+      || (b.wins - a.wins)
+      || (a.player.seed - b.player.seed),
+    )
     .map((s, i) => ({ ...s, rank: i + 1 }))
 }
 

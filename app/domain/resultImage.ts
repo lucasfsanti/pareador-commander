@@ -11,16 +11,17 @@ import type { Standing, Tournament } from './types'
 export interface ResultImageRow {
   /** Posição final. */
   rank: number
-  /** Posição no suíço, quando é outra (o top cut mudou a ordem). */
-  swissRank?: number
   name: string
   /** Comandante(s) como gravado ("A + B"): de onde vêm as artes. */
   commander?: string
   /** Texto curto do comandante (partners só até a vírgula). */
   commanderText: string
-  /** "V-E-D" (ou "1º-outros" na pontuação por colocação). */
+  /** "V-E-D" (ou "1º-outros" na pontuação por colocação), somando o top cut. */
   record: string
+  /** Pontos, somando o top cut. */
   points: number
+  /** Valores dos desempates, na ordem de `tiebreakLabels`: OW%, vitórias (1º lugares), sorteio. */
+  tiebreaks: string[]
   byes: number
   dropped: boolean
   champion: boolean
@@ -38,10 +39,12 @@ export interface ResultImageData {
   champion?: { name: string; commander?: string; commanderText: string }
   /** Cabeçalho da coluna do retrospecto. */
   recordLabel: string
+  /** Nome de cada critério de desempate, na ordem em que vale (desempate 1, 2, 3). */
+  tiebreakLabels: string[]
   rows: ResultImageRow[]
   /** Linha do top cut: depois de quantas posições (quem jogou o top cut vem antes). */
   cutLine?: number
-  /** Desempates, no rodapé. */
+  /** Explicação da ordem da tabela, no rodapé. */
   tiebreakers: string
   /** Endereço da página pública, quando o torneio está online. */
   url?: string
@@ -60,6 +63,8 @@ export function splitIntoColumns<T>(rows: T[], columns: 1 | 2): T[][] {
   const half = Math.ceil(rows.length / 2)
   return [rows.slice(0, half), rows.slice(half)]
 }
+
+const pct = (v: number) => `${(v * 100).toFixed(1).replace('.', ',')}%`
 
 /** Endereço sem "https://" nem barra no fim, para caber no rodapé. */
 export function shortUrl(url: string): string {
@@ -90,14 +95,15 @@ export function resultImageData(t: Tournament, swiss: Standing[], url?: string):
     tags: t.settings.tags ?? [],
     champion: champion ? { name: champion.name, commander: champion.commander, commanderText: commanderLabel(champion.commander) } : undefined,
     recordLabel: placement ? '1º-outros' : 'V-E-D',
+    tiebreakLabels: ['OW%', placement ? '1º lugares' : 'Vitórias', 'Sorteio'],
     rows: standings.map(s => ({
       rank: s.rank,
-      swissRank: s.swissRank !== undefined && s.swissRank !== s.rank ? s.swissRank : undefined,
       name: s.player.name,
       commander: s.player.commander,
       commanderText: commanderLabel(s.player.commander),
       record: placement ? `${s.wins}-${s.losses}` : `${s.wins}-${s.draws}-${s.losses}`,
       points: s.points,
+      tiebreaks: [pct(s.opponentWinRate), String(s.wins), s.drawRank ? `${s.drawRank}º` : '—'],
       byes: s.byes,
       dropped: s.dropped,
       champion: s.player.id === t.championId,
@@ -105,8 +111,8 @@ export function resultImageData(t: Tournament, swiss: Standing[], url?: string):
     })),
     cutLine: topIds.size && topIds.size < standings.length ? topIds.size : undefined,
     tiebreakers: topIds.size
-      ? `Campeão pelo top cut; os demais na ordem do suíço (pontos → OW% → ${placement ? '1º lugares' : 'vitórias'})`
-      : `Desempates: pontos → OW% → ${placement ? '1º lugares' : 'vitórias'} → sorteio`,
+      ? `Campeão em 1º, depois a final e o top cut · pontos e ${placement ? '1º-outros' : 'V-E-D'} somam o top cut`
+      : 'Ordem: pontos → desempates 1, 2 e 3',
     url: url ? shortUrl(url) : undefined,
   }
 }

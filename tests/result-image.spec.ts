@@ -48,15 +48,16 @@ describe('resultImageData', () => {
     expect(data.rows[0]!.rank).toBe(1)
     expect(data.rows.slice(1, 4).every(r => r.finalist)).toBe(true)
     expect(data.rows.map(r => r.rank)).toEqual(data.rows.map((_, i) => i + 1))
-    expect(data.tiebreakers).toContain('Campeão pelo top cut')
+    expect(data.tiebreakers).toContain('somam o top cut')
   })
 
-  it('mostra a posição no suíço só de quem mudou de lugar', () => {
+  it('uma coluna por desempate: OW%, vitórias e sorteio', () => {
     const t = finished(12, { swissRounds: 3, topCut: 4 })
     const data = resultImageData(t, computeStandings(t))
-    const swiss = new Map(computeStandings(t).map(s => [s.player.name, s.rank]))
-    for (const r of data.rows) expect(r.swissRank ?? r.rank).toBe(swiss.get(r.name))
-    expect(data.rows.filter(r => r.swissRank).every(r => r.swissRank !== r.rank)).toBe(true)
+    expect(data.tiebreakLabels).toEqual(['OW%', 'Vitórias', 'Sorteio'])
+    expect(data.rows.every(r => r.tiebreaks.length === 3)).toBe(true)
+    expect(data.rows[0]!.tiebreaks[0]).toMatch(/^\d+,\d%$/)
+    expect(data.rows.map(r => r.tiebreaks[2]).sort()).toEqual(Array.from({ length: 12 }, (_, i) => `${i + 1}º`).sort())
   })
 
   it('sem top cut: sem linha de corte nem "top" no resumo; retrospecto V-E-D', () => {
@@ -82,7 +83,7 @@ describe('resultImageData', () => {
     const data = resultImageData(t, computeStandings(t))
     expect(data.recordLabel).toBe('1º-outros')
     expect(data.rows[0]!.record).toMatch(/^\d+-\d+$/)
-    expect(data.tiebreakers).toContain('1º lugares')
+    expect(data.tiebreakLabels[1]).toBe('1º lugares')
   })
 
   it('nome do arquivo', () => {

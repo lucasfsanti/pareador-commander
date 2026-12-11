@@ -129,6 +129,8 @@ export interface Standing {
   rank: number
   /** Posição no suíço; preenchida por `finalStandings`. */
   swissRank?: number
+  /** Ordem do sorteio (último desempate; 1 = ganha); preenchida por `finalStandings`. */
+  drawRank?: number
   player: Player
   points: number
   wins: number
