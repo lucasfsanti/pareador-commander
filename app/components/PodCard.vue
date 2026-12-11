@@ -186,6 +186,7 @@ function pickPlace(id: string) {
 .pod__foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; padding: 12px 18px; background: var(--nevoa); border-top: 2px solid var(--lilas); }
 /* Pontos logo depois do nome: só texto, em roxo, sem competir com o nome. */
 .pod__pts { flex: none; display: inline-flex; align-items: baseline; gap: 2px; color: var(--magia); font: 400 18px/1 var(--f-display); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.pod__pts::before { content: '·'; margin-right: 6px; color: var(--tinta-2); }
 .pod__pts small { font: 700 9px/1 var(--f-num); letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-2); }
 .pod--compact .pod__head { padding: 10px 16px; }
 .pod--compact .pod__pts { font-size: 15px; }
