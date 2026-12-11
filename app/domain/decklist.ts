@@ -121,13 +121,13 @@ function stripMarks(line: string): { line: string; commander: boolean; outsideDe
   return { line: rest, commander, outsideDeck }
 }
 
-/** Terrenos básicos (em inglês e em português) e cartas que permitem qualquer número de cópias (com limite, quando houver). */
+/** Terrenos básicos (em inglês e em português, sem acentos: veja `plainName`) e cartas que permitem qualquer número de cópias (com limite, quando houver). */
 const BASICS = new Set([
   'plains', 'island', 'swamp', 'mountain', 'forest', 'wastes',
   'snow-covered plains', 'snow-covered island', 'snow-covered swamp', 'snow-covered mountain', 'snow-covered forest', 'snow-covered wastes',
-  'planície', 'ilha', 'pântano', 'montanha', 'floresta', 'ermo',
-  'planície nevada', 'ilha nevada', 'pântano nevado', 'montanha nevada', 'floresta nevada', 'ermos nevados',
-  'planície da neve', 'ilha da neve', 'pântano da neve', 'montanha da neve', 'floresta da neve',
+  'planicie', 'ilha', 'pantano', 'montanha', 'floresta', 'ermo',
+  'planicie nevada', 'ilha nevada', 'pantano nevado', 'montanha nevada', 'floresta nevada', 'ermos nevados',
+  'planicie da neve', 'ilha da neve', 'pantano da neve', 'montanha da neve', 'floresta da neve',
 ])
 /** "A deck can have any number of cards named…" (Scryfall: `fo:"a deck can have"`). */
 const ANY_NUMBER: Record<string, number> = {
@@ -143,12 +143,16 @@ const ANY_NUMBER: Record<string, number> = {
   'cid, timeless artificer': Infinity,
   'tempest hawk': Infinity,
   'seven dwarves': 7,
-  'nazgûl': 9,
   'nazgul': 9,
 }
 
+/** Nome para comparar: minúsculas e sem acentos ("Planície" = "Planicie", "Nazgûl" = "Nazgul"). */
+function plainName(name: string): string {
+  return name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+}
+
 function copyLimit(name: string): number {
-  const key = name.toLowerCase()
+  const key = plainName(name)
   if (BASICS.has(key)) return Infinity
   return ANY_NUMBER[key] ?? 1
 }

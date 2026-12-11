@@ -143,6 +143,12 @@ describe('outros formatos de exportação', () => {
     expect(deck.errors).toEqual([])
     expect(deck.warnings).toEqual([])
   })
+
+  it('básicos com marcas, sem acento ou com acento decomposto não são cópias repetidas', () => {
+    for (const line of ['5 Plains (FDN) 272 *F*', '5x Plains (fdn) 272 [Land]', '5 Planície', '5 Planicie', '5 Planície'.normalize('NFD'), '9 Nazgul']) {
+      expect(parseArenaDecklist(`Commander\n1 Kinnan\nDeck\n${line}`).warnings).toEqual([])
+    }
+  })
 })
 
 describe('eventLinkInviteCsv', () => {
