@@ -93,11 +93,12 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
     E-mails ficam visíveis só para organizadores.
 - Exporta backup (JSON), jogadores e classificação (CSV). Dados ficam no navegador (`localStorage`);
   torneios salvos com o nome antigo do projeto (Counter cEDH) são migrados automaticamente.
-- **Copiar para a Liga** (torneio encerrado, aba Regras): copia a classificação final no mesmo JSON da
+- **Exportar para a Liga** (torneio encerrado; só organizadores, na página do evento e na aba Regras): copia a classificação final no mesmo JSON da
   extensão Counter Liga (`{ source, event, players: [{ name, w, d, l, pts, rank }] }`); na
   [liga](https://liga.boltshorts.com/), *Lançar resultados → Colar resultados*. V/E/D somam o top cut, bye
   conta como vitória e, na pontuação por colocação, só o 1º lugar é vitória. Sai como `source: "emp"`, porque a
-  liga só aceita `emp` e `eventlink`; o id do evento é o do torneio, para a liga avisar se ele já foi lançado.
+  liga só aceita `emp` e `eventlink`; o id do evento é o do torneio, para a liga avisar se ele já foi lançado. Se o
+  navegador não deixar copiar, baixa o mesmo JSON num arquivo.
 
 ## Integração com o Counter-Time-Walk
 

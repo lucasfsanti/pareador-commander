@@ -203,7 +203,7 @@
         <div class="settings__acts">
           <UButton variant="outline" icon="ic:round-save-alt" label="Exportar backup (JSON)" @click="exportBackup" />
           <UButton variant="outline" icon="ic:round-table-view" label="Exportar classificação (CSV)" @click="exportStandings" />
-          <UButton v-if="t.status === 'finished'" variant="outline" icon="ic:round-content-copy" label="Copiar para a Liga" @click="copyForLiga" />
+          <UButton v-if="t.status === 'finished' && canExportToLiga" variant="outline" icon="ic:round-content-copy" label="Exportar para a Liga" @click="exportToLiga(t!)" />
           <UButton v-if="t.status === 'finished'" variant="outline" icon="ic:round-lock-open" label="Reabrir torneio" @click="reopen(t!)" />
           <UButton v-if="cloud.isInCloud(t.id)" :to="`/eventos/${t.id}`" variant="outline" icon="ic:round-public" label="Ver página pública" />
           <UButton color="error" variant="outline" icon="ic:round-delete-outline" label="Excluir" :loading="deleting" @click="deleteTournament" />
@@ -222,7 +222,6 @@
 
 <script setup lang="ts">
 import { commanderLabel, splitCommanders } from '~/domain/commanders'
-import { ligaImportJson } from '~/domain/exporters'
 import { finalCutLine, finalistIds, finalStandings, recordsBeforeRounds } from '~/domain/standings'
 import { PAIRING_METHOD_OPTIONS, SCORING_TYPE_OPTIONS, TOP_CUT_OPTIONS } from '~/domain/settings'
 import { effectiveTopCut } from '~/domain/topcut'
@@ -236,6 +235,7 @@ const route = useRoute()
 const toast = useToast()
 const { useTournament } = useTournaments()
 const cloud = useCloudSync()
+const { canExportToLiga, exportToLiga } = useLigaExport()
 const t = useTournament(() => String(route.params.id))
 
 const { timerId, palette, startRound } = useRoundTimer()
@@ -381,17 +381,6 @@ function exportStandings() {
       (s.opponentWinRate * 100).toFixed(2), s.dropped ? 'sim' : '',
     ]),
   ]), 'text/csv')
-}
-
-/** Resultado no formato da extensão Counter Liga: na liga, "Lançar resultados" → "Colar resultados". */
-async function copyForLiga() {
-  try {
-    await navigator.clipboard.writeText(ligaImportJson(t.value!))
-    toast.add({ title: 'Copiado para a Liga', description: 'Na liga: Lançar resultados → Colar resultados.', color: 'success' })
-  }
-  catch (e) {
-    toast.add({ title: (e as Error).message || 'O navegador não deixou copiar.', color: 'error' })
-  }
 }
 
 const deleting = ref(false)
