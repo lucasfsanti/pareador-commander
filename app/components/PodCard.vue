@@ -16,7 +16,15 @@
           <template v-if="seedOf(id)" #tags>
             <span class="cg-tag cg-tag--mana">seed {{ seedOf(id) }}</span>
           </template>
-          <template v-if="placeLabel(id) || (editable && !pod.bye) || isWinner(id)" #end>
+          <template v-if="recordOf(id) || placeLabel(id) || (editable && !pod.bye) || isWinner(id)" #end>
+            <span
+              v-if="recordOf(id)"
+              class="pod__rec"
+              :title="`Antes da rodada: ${recordOf(id)!.points} pts · ${placement ? '1º-outros' : 'V-E-D'} ${recordText(id)}`"
+            >
+              <b class="pod__pts">{{ recordOf(id)!.points }}<small>pts</small></b>
+              <span class="pod__ved">{{ recordText(id) }}</span>
+            </span>
             <UCheckbox
               v-if="editable && mode === 'draw'"
               class="pod__check"
@@ -77,7 +85,7 @@
 
 <script setup lang="ts">
 import { outcomeFor, placementOf } from '~/domain/standings'
-import type { Pod, PodResult, Tournament } from '~/domain/types'
+import type { Pod, PodResult, Standing, Tournament } from '~/domain/types'
 
 const props = defineProps<{
   tournament: Tournament
@@ -87,6 +95,8 @@ const props = defineProps<{
   editable?: boolean
   /** Versão menor (histórico). */
   compact?: boolean
+  /** Pontos e V-E-D de cada jogador antes da rodada (`recordsBeforeRounds`). */
+  records?: Map<string, Standing>
 }>()
 
 const emit = defineEmits<{ report: [result: PodResult | undefined] }>()
@@ -96,6 +106,19 @@ const drawSelection = ref<string[]>([])
 const rankingSelection = ref<string[]>([])
 const resultKind = computed(() => props.resultKind ?? 'wdl')
 const scoring = computed(() => props.tournament.settings.scoring)
+
+const placement = computed(() => scoring.value.type === 'placement')
+
+/** Retrospecto antes da rodada; some na 1ª rodada (ninguém jogou ainda). */
+const recordOf = (id: string) => {
+  const r = props.records?.get(id)
+  return r && r.matches > 0 ? r : undefined
+}
+const recordText = (id: string) => {
+  const r = recordOf(id)
+  if (!r) return ''
+  return placement.value ? `${r.wins}-${r.losses}` : `${r.wins}-${r.draws}-${r.losses}`
+}
 
 const player = (id: string) => props.tournament.players.find(p => p.id === id)
 const name = (id: string) => player(id)?.name ?? '—'
@@ -175,7 +198,16 @@ function pickPlace(id: string) {
 .pod__place { box-shadow: 0 2px 0 var(--dark); }
 .pod__check { background: var(--branco); border-radius: 6px; padding: 4px; }
 .pod__foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; padding: 12px 18px; background: var(--nevoa); border-top: 2px solid var(--lilas); }
+.pod__rec {
+  display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 2px;
+  min-width: 52px; padding: 4px 8px; border-radius: 8px; background: rgba(255, 255, 255, .88); color: var(--dark);
+}
+.pod__pts { font: 400 20px/1 var(--f-display); font-variant-numeric: tabular-nums; }
+.pod__pts small { margin-left: 2px; font: 700 9px/1 var(--f-num); letter-spacing: .08em; text-transform: uppercase; }
+.pod__ved { font: 600 11px/1 var(--f-num); font-variant-numeric: tabular-nums; color: var(--tinta-2); white-space: nowrap; }
 .pod--compact .pod__head { padding: 10px 16px; }
+.pod--compact .pod__rec { min-width: 44px; padding: 3px 6px; }
+.pod--compact .pod__pts { font-size: 16px; }
 .pod--compact .pod__seat { width: 38px; font-size: 18px; }
 
 .trophy {

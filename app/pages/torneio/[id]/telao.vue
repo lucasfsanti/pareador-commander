@@ -32,8 +32,12 @@
             <li v-for="(id, seat) in pod.playerIds" :key="id" class="tvpod__row" :class="{ 'tvpod__row--win': isWinner(pod, id) }">
               <span v-if="!pod.bye" class="tvpod__seat">{{ seat + 1 }}</span>
               <PlayerName :player="playerById(id)" size="tv">
-                <template v-if="isWinner(pod, id)" #end>
-                  <span class="tvpod__trophy"><UIcon name="ic:round-emoji-events" /></span>
+                <template v-if="recordOf(id) || isWinner(pod, id)" #end>
+                  <span v-if="recordOf(id)" class="tvpod__rec">
+                    <b class="tvpod__pts">{{ recordOf(id)!.points }}<small>pts</small></b>
+                    <span class="tvpod__ved">{{ recordText(id) }}</span>
+                  </span>
+                  <span v-if="isWinner(pod, id)" class="tvpod__trophy"><UIcon name="ic:round-emoji-events" /></span>
                 </template>
               </PlayerName>
             </li>
@@ -68,9 +72,9 @@
 <script setup lang="ts">
 import submarca from '~/assets/img/brand/submarca-escura.png'
 import { PAIRING_METHOD_OPTIONS } from '~/domain/settings'
-import { outcomeFor } from '~/domain/standings'
+import { outcomeFor, recordsBeforeRounds } from '~/domain/standings'
 import { currentRound } from '~/domain/tournament'
-import type { Pod } from '~/domain/types'
+import type { Pod, Standing } from '~/domain/types'
 
 definePageMeta({ display: true })
 
@@ -97,6 +101,18 @@ const { isMuted, toggleMute } = useSound()
 const controls = useTimer(timerId.value)
 
 useHead({ title: () => `${t.value?.settings.name ?? 'Telão'} — ${round.value?.label ?? ''}` })
+
+/** Pontos e V-E-D antes da rodada atual (só o suíço); somem na 1ª rodada. */
+const records = computed(() => (t.value && round.value ? recordsBeforeRounds(t.value).get(round.value.number) : undefined) ?? new Map<string, Standing>())
+const recordOf = (id: string) => {
+  const r = records.value.get(id)
+  return r && r.matches > 0 ? r : undefined
+}
+const recordText = (id: string) => {
+  const r = recordOf(id)
+  if (!r) return ''
+  return t.value!.settings.scoring.type === 'placement' ? `${r.wins}-${r.losses}` : `${r.wins}-${r.draws}-${r.losses}`
+}
 
 function isWinner(pod: Pod, id: string) {
   return pod.result ? outcomeFor(pod.result, id) === 'win' : false
@@ -162,6 +178,10 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 .tvpod__seat { width: 42px; flex: none; display: grid; place-items: center; background: var(--nevoa); border-right: 2px solid var(--lilas); color: var(--magia); font: 400 clamp(16px, 1.3vw, 24px)/1 var(--f-display); }
 .tvpod__row--win .tvpod__seat { background: var(--amarelo); color: var(--dark); }
 .tvpod--done .tvpod__row:not(.tvpod__row--win) { opacity: .5; }
+.tvpod__rec { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; padding: 3px 7px; border-radius: 8px; background: rgba(255, 255, 255, .88); color: var(--dark); }
+.tvpod__pts { font: 400 clamp(15px, 1.25vw, 26px)/1 var(--f-display); font-variant-numeric: tabular-nums; }
+.tvpod__pts small { margin-left: 2px; font: 700 clamp(8px, .55vw, 11px)/1 var(--f-num); letter-spacing: .08em; text-transform: uppercase; }
+.tvpod__ved { font: 600 clamp(10px, .7vw, 14px)/1 var(--f-num); font-variant-numeric: tabular-nums; color: var(--tinta-2); white-space: nowrap; }
 .tvpod__trophy { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--amarelo); border: 2px solid var(--dark); color: var(--dark); }
 .tvpod__trophy :deep(svg), .tvpod__trophy :deep(span) { width: 18px; height: 18px; }
 
