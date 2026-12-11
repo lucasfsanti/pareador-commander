@@ -19,6 +19,7 @@
         <UButton size="lg" variant="outline" icon="ic:round-share" :label="t.status === 'finished' ? 'Link' : 'Compartilhar'" @click="share" />
         <template v-if="cloud.isOrganizer.value">
           <UButton size="lg" variant="outline" icon="ic:round-edit" label="Abrir para editar" :loading="busy" @click="openHere" />
+          <UButton v-if="t.status === 'finished'" size="lg" variant="outline" icon="ic:round-content-copy" label="Exportar para a Liga" @click="exportToLiga(t)" />
           <UButton size="lg" variant="outline" color="error" icon="ic:round-delete-forever" label="Excluir" :loading="busy" @click="deleteHere" />
         </template>
       </div>
@@ -221,6 +222,7 @@ const route = useRoute()
 const toast = useToast()
 const sb = useSupabase()
 const cloud = useCloudSync()
+const { exportToLiga } = useLigaExport()
 const id = computed(() => String(route.params.id))
 const lastLoaded = ref('')
 

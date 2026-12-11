@@ -23,6 +23,7 @@
           <UButton v-if="cloud.isInCloud(t.id)" size="lg" variant="outline" icon="ic:round-share" label="Link público" @click="sharePublic" />
           <UButton size="lg" variant="outline" icon="ic:round-tv" label="Telão" @click="openDisplay" />
           <ShareResultImage v-if="t.status === 'finished'" :tournament="t" :url="cloud.isInCloud(t.id) ? cloud.publicUrl(t.id) : undefined" />
+          <UButton v-if="t.status === 'finished' && canExportToLiga" size="lg" variant="outline" icon="ic:round-content-copy" label="Exportar para a Liga" @click="exportToLiga(t)" />
           <UTooltip v-if="t.status !== 'finished'" :text="step.kind === 'blocked' ? step.reason : ''" :disabled="step.kind !== 'blocked'">
             <UButton
               size="xl"
@@ -234,6 +235,7 @@ const route = useRoute()
 const toast = useToast()
 const { useTournament } = useTournaments()
 const cloud = useCloudSync()
+const { canExportToLiga, exportToLiga } = useLigaExport()
 const t = useTournament(() => String(route.params.id))
 
 const { timerId, palette, startRound } = useRoundTimer()
