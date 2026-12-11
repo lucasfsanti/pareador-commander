@@ -3,19 +3,16 @@
     <div class="cg-app">
       <header v-if="!isDisplay" class="cg-top no-print">
         <div class="cg-top__in">
-          <NuxtLink to="/" class="cg-top__brand" aria-label="Counter Game House — torneios">
+          <NuxtLink to="/eventos" class="cg-top__brand" aria-label="Counter Game House — torneios">
             <img :src="submarca" alt="Counter Game House">
           </NuxtLink>
-          <NuxtLink to="/" class="cg-top__app">
+          <NuxtLink to="/eventos" class="cg-top__app">
             <img :src="iconeC" alt="">
             <span><small>Magic: The Gathering</small><b>Commander</b></span>
           </NuxtLink>
           <nav class="cg-top__nav">
-            <NuxtLink v-if="cloud.enabled.value" to="/eventos" :class="{ on: route.path.startsWith('/eventos') || route.path.startsWith('/jogador') }">Eventos</NuxtLink>
-            <template v-if="showOrganizerNav">
-              <NuxtLink to="/" :class="{ on: route.path === '/' || route.path.startsWith('/torneio') }">Meus torneios</NuxtLink>
-              <NuxtLink to="/novo" :class="{ on: route.path === '/novo' }">Novo torneio</NuxtLink>
-            </template>
+            <NuxtLink to="/eventos" :class="{ on: eventsActive }">Eventos</NuxtLink>
+            <NuxtLink v-if="showOrganizerNav" to="/novo" :class="{ on: route.path === '/novo' }">Novo torneio</NuxtLink>
           </nav>
           <NuxtLink v-if="cloud.enabled.value" to="/conta" class="cg-top__cloud" :class="`cg-top__cloud--${cloud.status.value}`" :title="cloudStatus.title">
             <UIcon :name="cloudStatus.icon" class="size-5" />
@@ -25,6 +22,8 @@
       </header>
 
       <main>
+        <!-- Abrir um torneio que não está neste navegador espera o download. -->
+        <NuxtLoadingIndicator color="var(--amarelo)" />
         <NuxtPage />
       </main>
 
@@ -54,6 +53,7 @@ const cloud = useCloudSync()
 const { tournaments } = useTournaments()
 // Sem histórico online, o app é só do organizador. Com ele, jogadores veem só os eventos e a própria conta.
 const showOrganizerNav = computed(() => !cloud.enabled.value || cloud.isOrganizer.value || tournaments.value.length > 0)
+const eventsActive = computed(() => ['/eventos', '/torneio', '/jogador', '/comandante'].some(p => route.path.startsWith(p)))
 const cloudStatus = computed(() => {
   const n = cloud.pendingCount.value
   const pending = `${n} ${n === 1 ? 'torneio' : 'torneios'} a enviar`

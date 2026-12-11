@@ -80,7 +80,7 @@ import { outcomeFor, recordsBeforeRounds } from '~/domain/standings'
 import { currentRound } from '~/domain/tournament'
 import type { Pod, Standing } from '~/domain/types'
 
-definePageMeta({ display: true })
+definePageMeta({ display: true, middleware: 'organizador' })
 
 const route = useRoute()
 const { useTournament } = useTournaments()

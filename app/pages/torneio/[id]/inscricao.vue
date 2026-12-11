@@ -134,7 +134,7 @@
   <div v-else class="cg-inner">
     <div class="cg-block cg-block__body">
       <p class="cg-h3">Torneio não encontrado</p>
-      <UButton to="/" class="mt-4" label="Voltar aos torneios" />
+      <TournamentNotFoundHint :id="String(route.params.id)" class="mt-4" />
     </div>
   </div>
 </template>
@@ -148,6 +148,8 @@ import { activePlayers, addPlayer, findDuplicate, removePlayer } from '~/domain/
 import type { Player } from '~/domain/types'
 
 const DECK_PLACEHOLDER = 'Commander\n1 Kinnan, Bonder Prodigy (IKO) 192\n\nDeck\n1 Arcane Signet (ELD) 331\n1 Sol Ring (C21) 263\n…'
+
+definePageMeta({ middleware: 'organizador' })
 
 const route = useRoute()
 const toast = useToast()

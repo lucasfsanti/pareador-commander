@@ -195,6 +195,29 @@ async function pruneDeleted() {
   for (const row of data ?? []) dropDeleted(row.id)
 }
 
+/** Um torneio encerrado que não muda há este tempo não precisa ficar guardado neste navegador. */
+const CACHED_COPY_MAX_AGE_MS = 24 * 60 * 60 * 1000
+
+/**
+ * Tira deste navegador as cópias de torneios encerrados que já estão no site,
+ * sem mudanças a enviar e sem alteração há mais de um dia (ex.: abertos só
+ * para consultar). Continuam em Eventos: abrir de novo baixa outra vez.
+ * O torneio aberto nesta janela fica.
+ */
+function pruneCachedCopies() {
+  const state = readSyncState()
+  const restoring = readPendingRestores()
+  const path = window.location.pathname
+  for (const t of [...store().tournaments.value]) {
+    const synced = state[t.id]
+    if (t.status !== 'finished' || !synced || restoring.includes(t.id) || path.includes(`/torneio/${t.id}`)) continue
+    if (synced.hash !== contentHash(t)) continue
+    // Data ilegível (NaN): na dúvida, fica.
+    if (!(Date.now() - Date.parse(synced.at) >= CACHED_COPY_MAX_AGE_MS)) continue
+    store().remove(t.id)
+  }
+}
+
 /** Atualiza a partir do banco os torneios locais que mudaram em outro computador. */
 async function pull() {
   const { tournaments } = store()
@@ -314,6 +337,7 @@ async function refreshRole() {
     lastError.value = errorMessage(e)
   }
   await flush()
+  pruneCachedCopies()
   await pullRegistrations()
 }
 
@@ -420,6 +444,23 @@ export function useCloudSync() {
     return `${window.location.origin}${useRuntimeConfig().app.baseURL}eventos/${id}`
   }
 
+  /**
+   * Espera saber quem está logado e se é organizador (ou o histórico online
+   * não estar configurado). Desiste depois de `timeoutMs`, seguindo como estiver.
+   */
+  function whenReady(timeoutMs = 10_000): Promise<void> {
+    if (!enabled.value || ready.value) return Promise.resolve()
+    return new Promise((resolve) => {
+      const done = () => {
+        stop()
+        clearTimeout(timer)
+        resolve()
+      }
+      const stop = watch(ready, (value) => { if (value) done() })
+      const timer = setTimeout(done, timeoutMs)
+    })
+  }
+
   /** Baixa um torneio do histórico para este navegador (para continuar ou corrigir). */
   async function openFromCloud(id: string): Promise<Tournament> {
     return download(id)
@@ -473,6 +514,7 @@ export function useCloudSync() {
     updateProfile,
     removeRegistration,
     publicUrl,
+    whenReady,
     openFromCloud,
     deleteTournament,
     isInCloud,

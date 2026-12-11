@@ -52,8 +52,15 @@ senão pelo **nome** (sem diferenciar maiúsculas). Uma vez ligada, a inscriçã
 mesmo se o nome for corrigido; o cadastro de quem não tem conta mostra o nome usado no torneio mais recente (quem tem conta usa o
 nome do próprio cadastro).
 
-Se o mesmo torneio for alterado em dois computadores ao mesmo tempo, vale o último envio. Para
-continuar um torneio em outro computador, abra-o pela página do evento → **Abrir para editar**.
+Se o mesmo torneio for alterado em dois computadores ao mesmo tempo, vale o último envio.
+
+A lista de torneios é uma só, **Eventos**. O organizador sempre abre a página de organizador do
+torneio (`/torneio/:id`), inclusive pelo link público: se o torneio não está naquele navegador, ele é
+baixado do histórico na hora. Para ver o evento como os jogadores, use **Ver página pública**
+(`/eventos/:id?publico=1`). Jogadores sempre vão para a página pública. Para o organizador, Eventos
+também lista os torneios deste navegador ainda não enviados ao site (sem internet, por exemplo).
+Cópias de torneios encerrados, sem mudanças a enviar e paradas há mais de um dia saem do
+navegador sozinhas (continuam no site e são baixadas de novo ao abrir).
 
 ## Configuração
 

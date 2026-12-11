@@ -127,7 +127,7 @@
               :disabled="!cloud.pendingCount.value || cloud.status.value === 'syncing' || cloud.status.value === 'offline'"
               @click="cloud.syncNow()"
             />
-            <UButton to="/" variant="outline" icon="ic:round-emoji-events" label="Meus torneios" />
+            <UButton to="/eventos" variant="outline" icon="ic:round-emoji-events" label="Eventos" />
           </div>
         </div>
       </section>

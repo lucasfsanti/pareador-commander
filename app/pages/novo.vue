@@ -3,7 +3,7 @@
     <section class="cg-hero">
       <div class="cg-hero__main">
         <div class="cg-hero__chips">
-          <NuxtLink to="/" class="cg-chip cg-chip--ghost"><UIcon name="ic:round-arrow-back" />Torneios</NuxtLink>
+          <NuxtLink to="/eventos" class="cg-chip cg-chip--ghost"><UIcon name="ic:round-arrow-back" />Eventos</NuxtLink>
         </div>
         <h1 class="cg-h1">Novo torneio</h1>
         <p class="cg-lede cg-hero__lede">
@@ -27,7 +27,7 @@
         <TournamentSettingsForm v-model="draft" />
       </div>
       <div class="form__acts">
-        <UButton to="/" variant="outline" label="Cancelar" />
+        <UButton to="/eventos" variant="outline" label="Cancelar" />
         <UButton
           size="lg"
           icon="ic:round-check"

@@ -205,7 +205,7 @@
           <UButton variant="outline" icon="ic:round-save-alt" label="Exportar backup (JSON)" @click="exportBackup" />
           <UButton variant="outline" icon="ic:round-table-view" label="Exportar classificação (CSV)" @click="exportStandings" />
           <UButton v-if="t.status === 'finished'" variant="outline" icon="ic:round-lock-open" label="Reabrir torneio" @click="reopen(t!)" />
-          <UButton v-if="cloud.isInCloud(t.id)" :to="`/eventos/${t.id}`" variant="outline" icon="ic:round-public" label="Ver página pública" />
+          <UButton v-if="cloud.isInCloud(t.id)" :to="`/eventos/${t.id}?publico=1`" variant="outline" icon="ic:round-public" label="Ver página pública" />
           <UButton color="error" variant="outline" icon="ic:round-delete-outline" label="Excluir" :loading="deleting" @click="deleteTournament" />
         </div>
       </section>
@@ -215,7 +215,7 @@
   <div v-else class="cg-inner">
     <div class="cg-block cg-block__body empty">
       <p class="cg-h3">Torneio não encontrado</p>
-      <UButton to="/" label="Voltar aos torneios" />
+      <TournamentNotFoundHint :id="String(route.params.id)" />
     </div>
   </div>
 </template>
@@ -230,6 +230,8 @@ import {
   reportResult, resultKindFor, undoCurrentRound, undropPlayer, type NewPlayer,
 } from '~/domain/tournament'
 import type { Player, PlayerSource } from '~/domain/types'
+
+definePageMeta({ middleware: 'organizador' })
 
 const route = useRoute()
 const toast = useToast()
@@ -390,7 +392,7 @@ async function deleteTournament() {
   deleting.value = true
   try {
     await cloud.deleteTournament(t.value!.id)
-    navigateTo('/')
+    navigateTo('/eventos')
   }
   finally {
     deleting.value = false
