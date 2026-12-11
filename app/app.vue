@@ -35,6 +35,11 @@
             <a href="https://github.com/lucasfsanti/Counter-Time-Walk" target="_blank" rel="noopener">Time Walk</a>
             · artes e dados das cartas: <a href="https://scryfall.com" target="_blank" rel="noopener">Scryfall</a>
           </span>
+          <span>
+            desenvolvido por
+            <a href="https://lucasfsanti.dev" target="_blank" rel="noopener">Lucas Santiago</a>
+            · <a href="https://github.com/lucasfsanti" target="_blank" rel="noopener">GitHub</a>
+          </span>
         </div>
       </footer>
     </div>

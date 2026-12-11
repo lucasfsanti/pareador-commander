@@ -86,4 +86,31 @@ export default defineNuxtConfig({
       htmlAttrs: { lang: 'pt-br' },
     },
   },
+
+  // Google Analytics (GA4, G-JJYJMSPH33), só no site publicado: `nuxt dev` não conta
+  // visitas. Sem internet o script não carrega e o app segue funcionando normalmente.
+  // App de página única: no GA4, a medição otimizada ("mudanças de página com base
+  // em eventos do histórico do navegador") conta a troca de páginas sem recarregar.
+  $production: {
+    app: {
+      head: {
+        // Um só script inline, como no snippet oficial: prepara o dataLayer e só então
+        // carrega o gtag.js (o Nuxt reordena tags async, então não ficam separados).
+        script: [
+          {
+            innerHTML: `window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());
+gtag('config', 'G-JJYJMSPH33');
+(function () {
+  var s = document.createElement('script');
+  s.async = true;
+  s.src = 'https://www.googletagmanager.com/gtag/js?id=G-JJYJMSPH33';
+  document.head.appendChild(s);
+})();`,
+          },
+        ],
+      },
+    },
+  },
 })
