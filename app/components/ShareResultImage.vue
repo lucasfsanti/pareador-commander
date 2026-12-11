@@ -4,7 +4,7 @@
   <UModal v-model:open="open" title="Compartilhar resultado" description="Imagem da classificação final, pronta para o WhatsApp." :ui="{ content: 'sm:max-w-2xl' }">
     <template #body>
       <UFormField
-        v-if="!hasTopCut"
+        v-if="canSetPrize"
         label="Premiados"
         help="Torneio sem top cut: quantos jogadores premiam. A imagem marca a linha “Top N” depois deles; 0 = sem linha."
         class="prize"
@@ -65,7 +65,10 @@ const standings = computed(() => computeStandings(props.tournament))
 // ---------- premiados (torneio sem top cut) ----------
 /** Quantos premiam, por torneio, lembrado neste navegador. */
 const PRIZE_KEY = 'pareador-commander:premiados:v1'
+const cloud = useCloudSync()
 const hasTopCut = computed(() => finishGroups(props.tournament).size > 0)
+/** Só organizadores definem os premiados (sem o histórico online, o app é só do organizador). */
+const canSetPrize = computed(() => !hasTopCut.value && (!cloud.enabled.value || cloud.isOrganizer.value))
 const maxPrize = computed(() => Math.max(0, props.tournament.players.length - 1))
 const prizeTop = ref(0)
 
@@ -83,7 +86,7 @@ watch(prizeTop, (n) => {
   try { localStorage.setItem(PRIZE_KEY, JSON.stringify(all)) }
   catch { /* sem espaço: vale só nesta visita */ }
 })
-const data = computed(() => resultImageData(props.tournament, standings.value, props.url, { prizeTop: prizeTop.value }))
+const data = computed(() => resultImageData(props.tournament, standings.value, props.url, { prizeTop: canSetPrize.value ? prizeTop.value : 0 }))
 
 // Busca no Scryfall as artes que ainda não estão no cache; a imagem é refeita quando elas chegam.
 const commanderNames = computed(() => [...new Set(props.tournament.players.flatMap(p => splitCommanders(p.commander)))])

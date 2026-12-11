@@ -57,8 +57,8 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
   PNG da classificação final, com o campeão, os finalistas, a linha do top cut e as artes dos comandantes,
   desenhada no canvas na identidade da Liga (uma coluna até 20 jogadores, duas acima disso). No celular abre a
   folha de compartilhamento (WhatsApp) com uma legenda e o link; no computador, copia ou baixa a imagem.
-  Em torneio sem top cut, a janela da imagem tem o campo **Premiados**: quantos jogadores premiam, marcados
-  com a linha "Top N" (lembrado por torneio neste navegador).
+  Em torneio sem top cut, a janela da imagem tem, só para organizadores, o campo **Premiados**: quantos
+  jogadores premiam, marcados com a linha "Top N" (lembrado por torneio neste navegador).
 - **Arte do comandante atrás do nome** do jogador (mesas, classificação, telão, inscrição):
   arte do Scryfall (*art crop*) com degradê de transparência — 0% no início, 18% onde o nome
   termina e 100% na borda direita —, borda de baixo nas cores da identidade do comandante e
