@@ -20,8 +20,8 @@ export interface ResultImageRow {
   record: string
   /** Pontos, somando o top cut. */
   points: number
-  /** Valores dos desempates, na ordem de `tiebreakLabels`: OW%, vitórias (1º lugares), sorteio. */
-  tiebreaks: string[]
+  /** OW% formatado ("32,3%"). */
+  ow: string
   byes: number
   dropped: boolean
   champion: boolean
@@ -39,8 +39,6 @@ export interface ResultImageData {
   champion?: { name: string; commander?: string; commanderText: string }
   /** Cabeçalho da coluna do retrospecto. */
   recordLabel: string
-  /** Nome de cada critério de desempate, na ordem em que vale (desempate 1, 2, 3). */
-  tiebreakLabels: string[]
   rows: ResultImageRow[]
   /** Linha do top cut: depois de quantas posições (quem jogou o top cut vem antes). */
   cutLine?: number
@@ -95,7 +93,6 @@ export function resultImageData(t: Tournament, swiss: Standing[], url?: string):
     tags: t.settings.tags ?? [],
     champion: champion ? { name: champion.name, commander: champion.commander, commanderText: commanderLabel(champion.commander) } : undefined,
     recordLabel: placement ? '1º-outros' : 'V-E-D',
-    tiebreakLabels: ['OW%', placement ? '1º lugares' : 'Vitórias', 'Sorteio'],
     rows: standings.map(s => ({
       rank: s.rank,
       name: s.player.name,
@@ -103,7 +100,7 @@ export function resultImageData(t: Tournament, swiss: Standing[], url?: string):
       commanderText: commanderLabel(s.player.commander),
       record: placement ? `${s.wins}-${s.losses}` : `${s.wins}-${s.draws}-${s.losses}`,
       points: s.points,
-      tiebreaks: [pct(s.opponentWinRate), String(s.wins), s.drawRank ? `${s.drawRank}º` : '—'],
+      ow: pct(s.opponentWinRate),
       byes: s.byes,
       dropped: s.dropped,
       champion: s.player.id === t.championId,
@@ -112,7 +109,7 @@ export function resultImageData(t: Tournament, swiss: Standing[], url?: string):
     cutLine: topIds.size && topIds.size < standings.length ? topIds.size : undefined,
     tiebreakers: topIds.size
       ? `Campeão em 1º, depois a final e o top cut · pontos e ${placement ? '1º-outros' : 'V-E-D'} somam o top cut`
-      : 'Ordem: pontos → desempates 1, 2 e 3',
+      : `Ordem: pontos → OW% → ${placement ? '1º lugares' : 'vitórias'} → sorteio`,
     url: url ? shortUrl(url) : undefined,
   }
 }

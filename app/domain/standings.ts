@@ -171,11 +171,10 @@ export function topCutPoints(result: PodResult, playerId: string, scoring: Scori
  * com os totais: pontos → OW% (só do suíço) → vitórias (1º lugares) → sorteio.
  *
  * Antes do fim é a própria classificação do suíço. `swissRank` guarda a posição
- * no suíço e `drawRank` a ordem do sorteio (1 = ganha o desempate).
+ * no suíço.
  */
 export function finalStandings(t: Tournament, swiss: Standing[] = computeStandings(t)): Standing[] {
-  const draw = new Map([...swiss].sort((a, b) => a.player.seed - b.player.seed).map((s, i) => [s.player.id, i + 1]))
-  const rows = swiss.map(s => ({ ...s, swissRank: s.rank, drawRank: draw.get(s.player.id) }))
+  const rows = swiss.map(s => ({ ...s, swissRank: s.rank }))
   if (t.status !== 'finished') return rows
 
   const { scoring } = t.settings

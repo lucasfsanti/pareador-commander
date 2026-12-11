@@ -71,13 +71,6 @@ describe('finalStandings', () => {
     expect(finalists.map(s => s.points)).toEqual([...finalists.map(s => s.points)].sort((a, b) => b - a))
   })
 
-  it('ordem do sorteio: 1º = menor seed', () => {
-    const t = play(8, { swissRounds: 1, topCut: 0 })
-    const final = finalStandings(t)
-    const bySeed = [...t.players].sort((a, b) => a.seed - b.seed)
-    for (const s of final) expect(s.drawRank).toBe(bySeed.findIndex(p => p.id === s.player.id) + 1)
-  })
-
   it('pontuação por colocação: vitória no top cut vale os pontos de 1º lugar', () => {
     const t = play(12, { swissRounds: 2, topCut: 4, scoring: { type: 'placement', win: 5, draw: 1, loss: 0, bye: 4, placement: [4, 3, 2, 1] } }, true, true)
     const swiss = new Map(computeStandings(t).map(s => [s.player.id, s]))

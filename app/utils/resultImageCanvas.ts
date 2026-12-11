@@ -32,9 +32,9 @@ const FONT = {
 }
 
 const PAD = 56
-const COL_W = 1088
+const COL_W = 968
 const COL_GAP = 40
-const HEAD_H = 64
+const HEAD_H = 56
 const ROW_H = 80
 const RADIUS = 36
 const BORDER = 3
@@ -370,11 +370,10 @@ function drawTable(
 
   const x0 = x + BORDER
   const iw = w - BORDER * 2
-  // Colunas, da direita para a esquerda: pontos, desempates 3, 2 e 1, retrospecto.
+  // Colunas, da direita para a esquerda: pontos, OW%, retrospecto.
   const ptsRight = x0 + iw - 28
-  const TB_W = 100
-  const tbCenters = data.tiebreakLabels.map((_, i, all) => ptsRight - 64 - 16 - TB_W / 2 - (all.length - 1 - i) * TB_W)
-  const recCenter = (tbCenters[0] ?? ptsRight - 64) - TB_W / 2 - 58
+  const owCenter = ptsRight - 64 - 24 - 56
+  const recCenter = owCenter - 56 - 24 - 56
   const nameLeft = x0 + 96
   const nameRight = recCenter - 48 - 14
 
@@ -390,15 +389,7 @@ function drawTable(
   ctx.fillText('JOGADOR · COMANDANTE', nameLeft + 8, cy + HEAD_H / 2)
   ctx.textAlign = 'center'
   ctx.fillText(upper(data.recordLabel), recCenter, cy + HEAD_H / 2)
-  data.tiebreakLabels.forEach((label, i) => {
-    font(ctx, 600, 11, FONT.sans, 1.6)
-    ctx.fillStyle = COLOR.amarelo
-    ctx.fillText(`DESEMPATE ${i + 1}`, tbCenters[i]!, cy + HEAD_H / 2 - 11)
-    font(ctx, 600, 15, FONT.sans, 1.6)
-    ctx.fillStyle = COLOR.claro
-    ctx.fillText(upper(label), tbCenters[i]!, cy + HEAD_H / 2 + 10)
-  })
-  font(ctx, 600, 16, FONT.sans, 2.7)
+  ctx.fillText('OW%', owCenter, cy + HEAD_H / 2)
   ctx.textAlign = 'right'
   ctx.fillText('PTS', ptsRight, cy + HEAD_H / 2)
   ctx.textAlign = 'left'
@@ -440,10 +431,8 @@ function drawTable(
     ctx.textAlign = 'center'
     ctx.fillText(row.record, recCenter, ry + ROW_H / 2)
     font(ctx, 600, 20, FONT.num)
-    row.tiebreaks.forEach((value, t) => {
-      ctx.fillStyle = t === row.tiebreaks.length - 1 ? COLOR.tinta : COLOR.dark
-      ctx.fillText(value, tbCenters[t]!, ry + ROW_H / 2)
-    })
+    ctx.fillStyle = COLOR.tinta
+    ctx.fillText(row.ow, owCenter, ry + ROW_H / 2)
     ctx.fillStyle = COLOR.dark
     font(ctx, 400, 46, FONT.display)
     ctx.textAlign = 'right'

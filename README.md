@@ -48,8 +48,8 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
   + final. Empate no top cut: avança o melhor seed.
 - **Classificação final** (torneio encerrado): pontos e V-E-D somam o top cut (semifinais e final; na pontuação
   por colocação, a vitória no top cut vale os pontos de 1º lugar). Ordem: campeão em 1º; depois quem jogou a
-  final, depois quem jogou o top cut e por fim os demais; em cada grupo, pontos → desempate 1 (OW%, só do suíço)
-  → desempate 2 (vitórias/1º lugares) → desempate 3 (sorteio da inscrição), cada um numa coluna da tabela.
+  final, depois quem jogou o top cut e por fim os demais; em cada grupo, pontos → OW% (só do suíço) →
+  vitórias/1º lugares → sorteio da inscrição. A tabela mostra V-E-D, OW% e pontos.
   Vale para as páginas do torneio, a imagem compartilhada, o CSV (com a coluna `posicao_suico`) e o histórico
   online (páginas de jogador e de comandante).
 - **Drop** de jogadores, desfazer pareamento, reabrir torneio.
