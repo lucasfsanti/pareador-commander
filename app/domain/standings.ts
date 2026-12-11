@@ -218,3 +218,17 @@ export function finalCutLine(t: Tournament): number | undefined {
 export function finalistIds(t: Tournament): string[] {
   return [...finishGroups(t)].filter(([, g]) => g === 1).map(([id]) => id)
 }
+
+/**
+ * Retrospecto de cada jogador ao começar cada rodada (chave: número da rodada):
+ * pontos e V-E-D do suíço das rodadas anteriores. É o que as mesas mostram ao lado
+ * do nome; o resultado da própria rodada aparece na mesa. No top cut vale o suíço inteiro.
+ */
+export function recordsBeforeRounds(t: Tournament): Map<number, Map<string, Standing>> {
+  const records = new Map<number, Map<string, Standing>>()
+  t.rounds.forEach((round, index) => {
+    const before = computeStandings({ ...t, rounds: t.rounds.slice(0, index) })
+    records.set(round.number, new Map(before.map(s => [s.player.id, s])))
+  })
+  return records
+}

@@ -13,8 +13,9 @@
       <li v-for="(id, seat) in pod.playerIds" :key="id" class="pod__row" :class="rowClass(id)">
         <span v-if="!pod.bye" class="pod__seat" title="Assento">{{ seat + 1 }}</span>
         <PlayerName :player="player(id)" :size="compact ? 'sm' : 'md'">
-          <template v-if="seedOf(id)" #tags>
-            <span class="cg-tag cg-tag--mana">seed {{ seedOf(id) }}</span>
+          <template v-if="seedOf(id) || pointsOf(id) !== undefined" #tags>
+            <span v-if="pointsOf(id) !== undefined" class="pod__pts" :title="`${pointsOf(id)} pontos antes da rodada`">{{ pointsOf(id) }}<small>pts</small></span>
+            <span v-if="seedOf(id)" class="cg-tag cg-tag--mana">seed {{ seedOf(id) }}</span>
           </template>
           <template v-if="placeLabel(id) || (editable && !pod.bye) || isWinner(id)" #end>
             <UCheckbox
@@ -77,7 +78,7 @@
 
 <script setup lang="ts">
 import { outcomeFor, placementOf } from '~/domain/standings'
-import type { Pod, PodResult, Tournament } from '~/domain/types'
+import type { Pod, PodResult, Standing, Tournament } from '~/domain/types'
 
 const props = defineProps<{
   tournament: Tournament
@@ -87,6 +88,8 @@ const props = defineProps<{
   editable?: boolean
   /** Versão menor (histórico). */
   compact?: boolean
+  /** Pontos e V-E-D de cada jogador antes da rodada (`recordsBeforeRounds`). */
+  records?: Map<string, Standing>
 }>()
 
 const emit = defineEmits<{ report: [result: PodResult | undefined] }>()
@@ -96,6 +99,12 @@ const drawSelection = ref<string[]>([])
 const rankingSelection = ref<string[]>([])
 const resultKind = computed(() => props.resultKind ?? 'wdl')
 const scoring = computed(() => props.tournament.settings.scoring)
+
+/** Pontos antes da rodada; somem na 1ª rodada (ninguém jogou ainda). */
+const pointsOf = (id: string) => {
+  const r = props.records?.get(id)
+  return r && r.matches > 0 ? r.points : undefined
+}
 
 const player = (id: string) => props.tournament.players.find(p => p.id === id)
 const name = (id: string) => player(id)?.name ?? '—'
@@ -175,7 +184,12 @@ function pickPlace(id: string) {
 .pod__place { box-shadow: 0 2px 0 var(--dark); }
 .pod__check { background: var(--branco); border-radius: 6px; padding: 4px; }
 .pod__foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; padding: 12px 18px; background: var(--nevoa); border-top: 2px solid var(--lilas); }
+/* Pontos logo depois do nome: só texto, em roxo, sem competir com o nome. */
+.pod__pts { flex: none; display: inline-flex; align-items: baseline; gap: 2px; color: var(--magia); font: 400 18px/1 var(--f-display); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.pod__pts::before { content: '·'; margin-right: 6px; color: var(--tinta-2); }
+.pod__pts small { font: 700 9px/1 var(--f-num); letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-2); }
 .pod--compact .pod__head { padding: 10px 16px; }
+.pod--compact .pod__pts { font-size: 15px; }
 .pod--compact .pod__seat { width: 38px; font-size: 18px; }
 
 .trophy {

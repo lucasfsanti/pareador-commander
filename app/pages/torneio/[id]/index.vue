@@ -107,6 +107,7 @@
                 :tournament="t"
                 :pod="pod"
                 :result-kind="resultKindFor(t, round)"
+                :records="records.get(round.number)"
                 :editable="t.status !== 'finished'"
                 @report="result => guard(() => reportResult(t!, round!.number, pod.table, result))"
               />
@@ -188,7 +189,7 @@
         <section v-for="r in pastRounds" :key="r.number" class="history__round">
           <h2 class="cg-h2 cg-on-casa">{{ r.label }}</h2>
           <div class="pods pods--compact">
-            <PodCard v-for="pod in r.pods" :key="pod.table" :tournament="t" :pod="pod" compact />
+            <PodCard v-for="pod in r.pods" :key="pod.table" :tournament="t" :pod="pod" :records="records.get(r.number)" compact />
           </div>
         </section>
       </section>
@@ -220,7 +221,7 @@
 
 <script setup lang="ts">
 import { commanderLabel, splitCommanders } from '~/domain/commanders'
-import { finalCutLine, finalistIds, finalStandings } from '~/domain/standings'
+import { finalCutLine, finalistIds, finalStandings, recordsBeforeRounds } from '~/domain/standings'
 import { PAIRING_METHOD_OPTIONS, SCORING_TYPE_OPTIONS, TOP_CUT_OPTIONS } from '~/domain/settings'
 import { effectiveTopCut } from '~/domain/topcut'
 import {
@@ -276,6 +277,7 @@ const tab = ref(t.value?.rounds.length ? 'round' : 'players')
 
 const round = computed(() => (t.value ? currentRound(t.value) : undefined))
 const pastRounds = computed(() => (t.value ? t.value.rounds.slice(0, -1).reverse() : []))
+const records = computed(() => (t.value ? recordsBeforeRounds(t.value) : new Map()))
 const reported = computed(() => round.value?.pods.filter(p => p.result && !p.bye).length ?? 0)
 const playablePods = computed(() => round.value?.pods.filter(p => !p.bye).length ?? 0)
 const anyResults = computed(() => t.value?.rounds.some(hasReportedResults) ?? false)

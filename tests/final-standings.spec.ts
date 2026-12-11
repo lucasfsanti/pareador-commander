@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { toCloudPayload } from '../app/domain/cloud'
 import { seededRng } from '../app/domain/random'
-import { computeStandings, finalCutLine, finalistIds, finalStandings, finishGroups } from '../app/domain/standings'
+import { computeStandings, finalCutLine, finalistIds, finalStandings, finishGroups, recordsBeforeRounds } from '../app/domain/standings'
 import { addPlayer, advance, createTournament, currentRound, reportResult } from '../app/domain/tournament'
 import type { Tournament } from '../app/domain/types'
 
@@ -101,5 +101,26 @@ describe('finalStandings', () => {
     const entries = toCloudPayload(t).entries
     expect(entries.find(e => e.champion)!.rank).toBe(1)
     expect(entries.filter(e => e.top_cut_seed !== null).map(e => e.rank).sort((a, b) => a - b)).toEqual([1, 2, 3, 4])
+  })
+})
+
+describe('recordsBeforeRounds', () => {
+  it('cada rodada mostra o retrospecto do suíço das rodadas anteriores', () => {
+    const t = play(12, { swissRounds: 3, topCut: 4 })
+    const records = recordsBeforeRounds(t)
+    expect([...records.keys()]).toEqual(t.rounds.map(r => r.number))
+    // Na 1ª rodada ninguém jogou ainda.
+    for (const s of records.get(t.rounds[0]!.number)!.values()) expect(s.matches).toBe(0)
+    // Antes da 2ª: só a 1ª rodada conta.
+    const after1 = computeStandings({ ...t, rounds: t.rounds.slice(0, 1) })
+    for (const s of after1) {
+      const r = records.get(t.rounds[1]!.number)!.get(s.player.id)!
+      expect([r.points, r.wins, r.draws, r.losses]).toEqual([s.points, s.wins, s.draws, s.losses])
+      expect(r.matches).toBe(1)
+    }
+    // No top cut vale o suíço inteiro, sem somar o próprio top cut.
+    const top = t.rounds.find(r => r.stage === 'top')!
+    const swiss = new Map(computeStandings(t).map(s => [s.player.id, s]))
+    for (const [id, r] of records.get(top.number)!) expect(r.points).toBe(swiss.get(id)!.points)
   })
 })

@@ -125,7 +125,7 @@
         <PlayerName v-for="pid in round.advancedIds" :key="pid" :player="byId(pid)" />
       </div>
       <div class="pods">
-        <PodCard v-for="pod in sortedPods" :key="pod.table" :tournament="t" :pod="pod" :class="{ 'pod--mine': pod === myPod }" />
+        <PodCard v-for="pod in sortedPods" :key="pod.table" :tournament="t" :pod="pod" :records="records.get(round.number)" :class="{ 'pod--mine': pod === myPod }" />
       </div>
     </section>
 
@@ -167,7 +167,7 @@
       <section v-for="r in pastRounds" :key="r.number" class="rounds__round">
         <h2 class="cg-h2 cg-on-casa">{{ r.label }}</h2>
         <div class="pods pods--compact">
-          <PodCard v-for="pod in r.pods" :key="pod.table" :tournament="t" :pod="pod" compact :class="{ 'pod--mine': myEntryId && pod.playerIds.includes(myEntryId) }" />
+          <PodCard v-for="pod in r.pods" :key="pod.table" :tournament="t" :pod="pod" :records="records.get(r.number)" compact :class="{ 'pod--mine': myEntryId && pod.playerIds.includes(myEntryId) }" />
         </div>
       </section>
     </section>
@@ -206,7 +206,7 @@ import { commanderLabel, splitCommanders } from '~/domain/commanders'
 import { deckKey, savedDecks, type DeckUse, type SavedDeck } from '~/domain/deckHistory'
 import { parseArenaDecklist } from '~/domain/decklist'
 import { decklistsText } from '~/domain/exporters'
-import { finalCutLine, finalistIds, finalStandings } from '~/domain/standings'
+import { finalCutLine, finalistIds, finalStandings, recordsBeforeRounds } from '~/domain/standings'
 import { effectiveTopCut } from '~/domain/topcut'
 import { activePlayers, currentRound } from '~/domain/tournament'
 import type { Pod, Tournament } from '~/domain/types'
@@ -441,6 +441,7 @@ const pastRounds = computed(() => {
   const rounds = t.value.status === 'finished' ? t.value.rounds : t.value.rounds.slice(0, -1)
   return [...rounds].reverse()
 })
+const records = computed(() => (t.value ? recordsBeforeRounds(t.value) : new Map()))
 const lastSwiss = computed(() => t.value?.rounds.filter(r => r.stage === 'swiss').at(-1))
 const cutSize = computed(() => (t.value ? effectiveTopCut(t.value.settings.topCut, activePlayers(t.value).length) || undefined : undefined))
 const champion = computed(() => t.value?.players.find(p => p.id === t.value?.championId))
