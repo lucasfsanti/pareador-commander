@@ -50,12 +50,21 @@ export function mergeIdentity(identities: string[]): string {
  * um trecho sólido e se funde com a próxima. Identidade vazia = incolor.
  */
 export function identityGradient(identity: string): string {
+  const stops = identityStops(identity)
+  if (stops.length === 1) return `linear-gradient(90deg, ${stops[0]!.color}, ${stops[0]!.color})`
+  return `linear-gradient(90deg, ${stops.map(s => `${s.color} ${(s.offset * 100).toFixed(1)}%`).join(', ')})`
+}
+
+/** Paradas do degradê de `identityGradient` (offset de 0 a 1), também usadas no canvas da imagem de resultado. */
+export function identityStops(identity: string): { offset: number; color: string }[] {
   const cols = identity ? identity.split('') : ['C']
   const hex = cols.map(c => MANA_HEX[c] ?? MANA_HEX.C!)
-  if (hex.length === 1) return `linear-gradient(90deg, ${hex[0]}, ${hex[0]})`
-  const seg = 100 / hex.length
-  const stops = hex.flatMap((h, i) => [`${h} ${(i * seg + seg * 0.3).toFixed(1)}%`, `${h} ${(i * seg + seg * 0.7).toFixed(1)}%`])
-  return `linear-gradient(90deg, ${stops.join(', ')})`
+  if (hex.length === 1) return [{ offset: 0, color: hex[0]! }]
+  const seg = 1 / hex.length
+  return hex.flatMap((color, i) => [
+    { offset: Number((i * seg + seg * 0.3).toFixed(3)), color },
+    { offset: Number((i * seg + seg * 0.7).toFixed(3)), color },
+  ])
 }
 
 export type FocusSource = 'face' | 'smart' | 'manual' | 'default'

@@ -156,7 +156,7 @@
           <div v-for="e in g.entries" :key="`${e.tournament_id}:${e.id}`" class="lrow">
             <NuxtLink :to="withTag(`/jogador/${e.player_id}`)" class="lrow__p">{{ e.name }}</NuxtLink>
             <span class="cg-tag" :class="e.champion ? 'cg-tag--dark' : 'cg-tag--line'">{{ finish(e) }}</span>
-            <span class="cg-muted cg-num lrow__ved" title="Vitórias-Empates-Derrotas no suíço">{{ e.wins }}-{{ e.draws }}-{{ e.losses }}</span>
+            <span class="cg-muted cg-num lrow__ved" title="Vitórias-Empates-Derrotas (com o top cut)">{{ e.wins }}-{{ e.draws }}-{{ e.losses }}</span>
             <UButton v-if="e.decklist" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" @click="() => { viewing = e }" />
             <span v-else class="cg-tag cg-tag--line">sem lista</span>
           </div>
@@ -303,7 +303,8 @@ useHead(() => ({ title: commanderLabel(commander.value) }))
 function finish(e: EntryRow): string {
   if (e.champion) return 'Campeão'
   if (e.tournaments.status !== 'finished') return 'Em andamento'
-  if (e.top_cut_seed) return `Top cut · seed ${e.top_cut_seed}`
+  // Posição final: o top cut vem antes dos demais (o campeão em 1º, depois finalistas e top cut na ordem do suíço).
+  if (e.top_cut_seed) return e.rank ? `${e.rank}º de ${e.tournaments.player_count} · top cut` : `Top cut · seed ${e.top_cut_seed}`
   if (e.dropped_after_round) return `Drop R${e.dropped_after_round}`
   return e.rank ? `${e.rank}º de ${e.tournaments.player_count}` : '—'
 }

@@ -125,7 +125,10 @@ export interface Tournament {
 }
 
 export interface Standing {
+  /** Posição: na classificação do suíço (`computeStandings`) ou na final (`finalStandings`). */
   rank: number
+  /** Posição no suíço; preenchida por `finalStandings`. */
+  swissRank?: number
   player: Player
   points: number
   wins: number

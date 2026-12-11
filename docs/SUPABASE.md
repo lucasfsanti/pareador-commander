@@ -82,6 +82,8 @@ continuar um torneio em outro computador, abra-o pela página do evento → **Ab
        estatísticas e retrospecto filtrados por várias tags (qualquer uma ou todas)
    11. [`supabase/migrations/20261211000000_remove_filtro_de_uma_tag.sql`](../supabase/migrations/20261211000000_remove_filtro_de_uma_tag.sql) —
        remove as funções de filtro por uma tag só, substituídas pelas de várias tags
+   12. [`supabase/migrations/20261212000000_classificacao_final.sql`](../supabase/migrations/20261212000000_classificacao_final.sql) —
+       classificação final nos torneios encerrados: posição com o campeão em 1º e pontos/V-E-D somando o top cut
 
    (Ou, com a [CLI do Supabase](https://supabase.com/docs/guides/cli): `supabase link` e `supabase db push`.)
 3. Autenticação, em **Authentication**:
