@@ -99,6 +99,11 @@ navegador sozinhas (continuam no site e são baixadas de novo ao abrir).
    14. [`supabase/migrations/20261214000000_importacao_de_decks.sql`](../supabase/migrations/20261214000000_importacao_de_decks.sql) —
        cache das listas importadas pelo link e limite de pedidos ao Moxfield, usados pelas Edge Functions
        (veja [Importar a lista pelo link](#importar-a-lista-pelo-link))
+   15. [`supabase/migrations/20261215000000_validacao_das_listas.sql`](../supabase/migrations/20261215000000_validacao_das_listas.sql) —
+       a conferência do tamanho da lista no banco (`decklist_error`) entende os mesmos formatos de exportação
+       que o site (outras seções, marcas como `*F*` e `[Maybeboard{noDeck}]`, comandante no Sideboard do
+       MTGO) e recusa quantidade 0. **Rode antes de publicar o site novo**: sem ela, o banco recusa listas
+       que o site aceita
 
    (Ou, com a [CLI do Supabase](https://supabase.com/docs/guides/cli): `supabase link` e `supabase db push`.)
 3. Autenticação, em **Authentication**:
