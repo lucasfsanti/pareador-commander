@@ -131,7 +131,7 @@
     </section>
 
     <!-- Inscritos -->
-    <section v-else-if="tab === 'players'" class="cg-block">
+    <section v-else-if="tab === 'players'" class="cg-block" :style="{ '--rank-ch': rankDigits + 1 }">
       <div class="cg-block__head">
         <h2 class="cg-h2">{{ t.status === 'registration' ? 'Inscritos' : 'Jogadores' }} · {{ playerCount }}</h2>
         <UButton v-if="listsPublic && withDeck" variant="outline" icon="ic:round-description" label="Baixar listas (.txt)" @click="downloadDecklists" />
@@ -140,9 +140,13 @@
       <div v-for="r in roster" :key="r.key" class="prow" :class="{ 'prow--me': r.me }">
         <NuxtLink v-if="r.link" :to="r.link" class="prow__name"><PlayerName :name="r.name" :commander="r.commander" /></NuxtLink>
         <div v-else class="prow__name"><PlayerName :name="r.name" :commander="r.commander" /></div>
-        <div class="prow__acts">
-          <span v-if="r.rank" class="cg-tag cg-tag--line">{{ r.rank }}º</span>
-          <UButton v-if="r.player?.decklist" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" @click="() => { viewing = r.player ?? null }" />
+        <!-- Colunas de largura fixa: a arte de todas as linhas termina no mesmo ponto. -->
+        <div v-if="rankDigits || listsPublic" class="prow__acts">
+          <span v-if="rankDigits" class="cg-tag cg-tag--line prow__rank" :class="{ invisible: !r.rank }">{{ r.rank }}º</span>
+          <template v-if="listsPublic">
+            <UButton v-if="r.player?.decklist" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" class="prow__list" @click="() => { viewing = r.player ?? null }" />
+            <UButton v-else size="xs" variant="outline" label="Sem lista" class="prow__list prow__list--off" disabled />
+          </template>
         </div>
       </div>
       <p class="cg-block__foot">
@@ -435,6 +439,11 @@ const roster = computed(() => {
   }
   return t.value.rounds.length ? rows.sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999)) : rows
 })
+/** Algarismos da maior colocação (0 = ninguém tem colocação): fixa a largura da coluna. */
+const rankDigits = computed(() => {
+  const max = Math.max(0, ...roster.value.map(r => r.rank ?? 0))
+  return max ? String(max).length : 0
+})
 const playerCount = computed(() => roster.value.length)
 const withDeck = computed(() => t.value?.players.filter(p => p.decklist).length ?? 0)
 
@@ -559,6 +568,11 @@ async function deleteHere() {
 .prow__name :deep(.pn) { flex: 1; }
 a.prow__name:hover :deep(.pn__nm) { text-decoration: underline; }
 .prow__acts { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 8px 16px; }
+/* Mesma largura em todas as linhas (1º e 10º), para a arte não ficar desnivelada. */
+.prow__rank { justify-content: center; min-width: calc(var(--rank-ch, 2) * 1ch + 20px); }
+/* "Sem lista" (sem ícone) ocupa a mesma largura do botão "Lista", pelo mesmo motivo. */
+.prow__acts :deep(.prow__list) { justify-content: center; width: 5rem; }
+.prow__acts :deep(.prow__list--off) { padding-inline: 4px; white-space: nowrap; }
 
 @media (max-width: 720px) {
   .mine__table { font-size: 44px; }
