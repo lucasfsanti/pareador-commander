@@ -108,6 +108,17 @@ continuar um torneio em outro computador, abra-o pela página do evento → **Ab
    - **GitHub Pages:** em *Settings → Secrets and variables → Actions → Variables* do repositório,
      crie `SUPABASE_URL` e `SUPABASE_KEY`. O workflow repassa as duas para o `nuxt generate`.
    - **Local:** copie `.env.example` para `.env` e preencha.
+7. Importação de listas pelo link do Archidekt: publique a Edge Function `importar-deck`
+   (`supabase/functions/importar-deck`, que usa `supabase/functions/_shared/deckImport.ts`). Ela é
+   chamada com a chave pública, então vai **sem exigir login**:
+
+   ```bash
+   supabase functions deploy importar-deck --no-verify-jwt --project-ref <id-do-projeto>
+   ```
+
+   A função só busca decks públicos em `archidekt.com/api/decks/<id>/` e devolve a lista no formato
+   MTG Arena. Sem ela, o campo "Importar pelo link" avisa que não conseguiu buscar e a lista continua
+   podendo ser colada.
 
 Sem essas variáveis o app funciona como antes, só no navegador, e as telas de histórico e login
 não aparecem.

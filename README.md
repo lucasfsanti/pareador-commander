@@ -34,6 +34,10 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
   o(s) comandante(s) (partner e Background incluídos), **101 com companion**, ou o campo em branco (só o
   comandante, ou nada). Comandante não identificado e cópias repetidas (singleton, com as exceções de
   básicos e Relentless Rats/Seven Dwarves) são só avisos. Edição, busca, visualização e download das listas.
+- **Importar a lista pelo link** (inscrição do organizador e do jogador): do **Archidekt** a lista vem
+  direto, pela Edge Function `importar-deck` do Supabase (`supabase/functions/`). O **Moxfield** e a
+  **LigaMagic** recusam buscas automáticas (o Moxfield pede chave de API; a LigaMagic responde com o desafio
+  do Cloudflare), então nesses links o site explica como exportar e oferece abrir o deck.
 - **Comandante só do Scryfall**: sem lista, o comandante é escolhido num seletor que busca no
   Scryfall enquanto se digita (até 2, para partner/Background). Na hora de salvar, os comandantes —
   escolhidos ou lidos da lista — são conferidos no Scryfall (`!"nome" is:commander`) e gravados com o
