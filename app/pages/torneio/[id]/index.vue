@@ -23,6 +23,7 @@
           <UButton v-if="cloud.isInCloud(t.id)" size="lg" variant="outline" icon="ic:round-share" label="Link público" @click="sharePublic" />
           <UButton size="lg" variant="outline" icon="ic:round-tv" label="Telão" @click="openDisplay" />
           <ShareResultImage v-if="t.status === 'finished'" :tournament="t" :url="cloud.isInCloud(t.id) ? cloud.publicUrl(t.id) : undefined" />
+          <UButton v-if="t.status === 'finished' && canExportToLiga" size="lg" variant="outline" icon="ic:round-content-copy" label="Exportar para a Liga" @click="exportToLiga(t)" />
           <UTooltip v-if="t.status !== 'finished'" :text="step.kind === 'blocked' ? step.reason : ''" :disabled="step.kind !== 'blocked'">
             <UButton
               size="xl"
@@ -203,7 +204,6 @@
         <div class="settings__acts">
           <UButton variant="outline" icon="ic:round-save-alt" label="Exportar backup (JSON)" @click="exportBackup" />
           <UButton variant="outline" icon="ic:round-table-view" label="Exportar classificação (CSV)" @click="exportStandings" />
-          <UButton v-if="t.status === 'finished' && canExportToLiga" variant="outline" icon="ic:round-content-copy" label="Exportar para a Liga" @click="exportToLiga(t!)" />
           <UButton v-if="t.status === 'finished'" variant="outline" icon="ic:round-lock-open" label="Reabrir torneio" @click="reopen(t!)" />
           <UButton v-if="cloud.isInCloud(t.id)" :to="`/eventos/${t.id}`" variant="outline" icon="ic:round-public" label="Ver página pública" />
           <UButton color="error" variant="outline" icon="ic:round-delete-outline" label="Excluir" :loading="deleting" @click="deleteTournament" />
