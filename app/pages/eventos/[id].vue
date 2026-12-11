@@ -148,8 +148,7 @@
         <div v-if="rankDigits || listsPublic" class="prow__acts">
           <span v-if="rankDigits" class="cg-tag cg-tag--line prow__rank" :class="{ invisible: !r.rank }">{{ r.rank }}º</span>
           <template v-if="listsPublic">
-            <UButton v-if="r.player?.decklist || r.player?.deckUrl" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" class="prow__list" @click="() => { viewing = r.player ?? null }" />
-            <UButton v-else size="xs" variant="outline" label="Sem lista" class="prow__list prow__list--off" disabled />
+            <DeckListButton :available="!!(r.player?.decklist || r.player?.deckUrl)" @open="viewing = r.player ?? null" />
           </template>
         </div>
       </div>
@@ -185,18 +184,13 @@
       Atualiza sozinho a cada {{ REFRESH_SECONDS }} s<template v-if="lastLoaded"> · última atualização às {{ lastLoaded }}</template>.
     </p>
 
-    <UModal :open="!!viewing" :title="viewing ? `${viewing.name} — ${commanderLabel(viewing.commander) || 'lista'}` : ''" @update:open="v => { if (!v) viewing = null }">
-      <template #body>
-        <DeckLink :url="viewing?.deckUrl" />
-        <pre v-if="viewing?.decklist" class="whitespace-pre-wrap text-xs font-mono">{{ viewing.decklist }}</pre>
-      </template>
-      <template #footer>
-        <div class="flex w-full justify-end gap-2">
-          <UButton v-if="viewing?.decklist" variant="outline" icon="ic:round-content-copy" label="Copiar" @click="copyDecklist" />
-          <UButton label="Fechar" @click="() => { viewing = null }" />
-        </div>
-      </template>
-    </UModal>
+    <DeckListModal
+      :open="!!viewing"
+      :title="viewing ? `${viewing.name} — ${commanderLabel(viewing.commander) || 'lista'}` : ''"
+      :decklist="viewing?.decklist"
+      :deck-url="viewing?.deckUrl"
+      @update:open="v => { if (!v) viewing = null }"
+    />
   </div>
 
   <div v-else class="cg-inner">
@@ -503,10 +497,6 @@ function downloadDecklists() {
   downloadFile(`${slugify(t.value!.settings.name)}-${t.value!.settings.date}-listas.txt`, decklistsText(t.value!.players), 'text/plain')
 }
 
-async function copyDecklist() {
-  if (viewing.value?.decklist) await navigator.clipboard.writeText(viewing.value.decklist)
-  toast.add({ title: 'Lista copiada', color: 'success' })
-}
 
 /** Endereço da página (sem a aba nem outros parâmetros), para a imagem do resultado. */
 const publicUrl = computed(() => (import.meta.client ? cloud.publicUrl(id.value) : undefined))
@@ -590,9 +580,6 @@ a.prow__name:hover :deep(.pn__nm) { text-decoration: underline; }
 .prow__acts { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 8px 16px; }
 /* Mesma largura em todas as linhas (1º e 10º), para a arte não ficar desnivelada. */
 .prow__rank { justify-content: center; min-width: calc(var(--rank-ch, 2) * 1ch + 20px); }
-/* "Sem lista" (sem ícone) ocupa a mesma largura do botão "Lista", pelo mesmo motivo. */
-.prow__acts :deep(.prow__list) { justify-content: center; width: 5rem; }
-.prow__acts :deep(.prow__list--off) { padding-inline: 4px; white-space: nowrap; }
 
 @media (max-width: 720px) {
   .mine__table { font-size: 44px; }

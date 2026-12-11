@@ -110,8 +110,7 @@
             </template>
           </PlayerName>
           <div class="urow__acts">
-            <UButton v-if="p.decklist || p.deckUrl" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" class="urow__list" @click="() => { viewing = p }" />
-            <UButton v-else size="xs" variant="outline" label="Sem lista" class="urow__list urow__list--off" disabled />
+            <DeckListButton :available="!!(p.decklist || p.deckUrl)" @open="viewing = p" />
             <UButton size="xs" variant="outline" icon="ic:round-edit" label="Editar" @click="edit(p)" />
             <UButton
               v-if="!hasPlayed(p.id)"
@@ -123,18 +122,13 @@
       </section>
     </div>
 
-    <UModal :open="!!viewing" :title="viewing ? `${viewing.name} — ${viewing.commander ?? 'lista'}` : ''" @update:open="v => { if (!v) viewing = null }">
-      <template #body>
-        <DeckLink :url="viewing?.deckUrl" />
-        <pre v-if="viewing?.decklist" class="whitespace-pre-wrap text-xs font-mono">{{ viewing.decklist }}</pre>
-      </template>
-      <template #footer>
-        <div class="flex w-full justify-end gap-2">
-          <UButton v-if="viewing?.decklist" variant="outline" icon="ic:round-content-copy" label="Copiar" @click="copyDeck" />
-          <UButton label="Fechar" @click="() => { viewing = null }" />
-        </div>
-      </template>
-    </UModal>
+    <DeckListModal
+      :open="!!viewing"
+      :title="viewing ? `${viewing.name} — ${viewing.commander ?? 'lista'}` : ''"
+      :decklist="viewing?.decklist"
+      :deck-url="viewing?.deckUrl"
+      @update:open="v => { if (!v) viewing = null }"
+    />
   </div>
 
   <div v-else class="cg-inner">
@@ -172,7 +166,7 @@ const deck = computed(() => (form.decklist.trim() ? parseArenaDecklist(form.deck
 const deckUrlCheck = computed(() => checkDeckUrl(form.deckUrl))
 const canRegister = computed(() => t.value?.status === 'registration' || t.value?.status === 'swiss')
 const activePlayersList = computed(() => (t.value ? activePlayers(t.value) : []))
-const withDeck = computed(() => t.value?.players.filter(p => p.decklist).length ?? 0)
+const withDeck = computed(() => t.value?.players.filter(p => p.decklist || p.deckUrl).length ?? 0)
 const fileBase = computed(() => `${slugify(t.value?.settings.name ?? 'torneio')}-${t.value?.settings.date}`)
 
 const filteredPlayers = computed(() => {
@@ -314,10 +308,6 @@ function downloadDecklists() {
   downloadFile(`${fileBase.value}-listas.txt`, decklistsText(t.value!.players), 'text/plain')
 }
 
-async function copyDeck() {
-  if (viewing.value?.decklist) await navigator.clipboard.writeText(viewing.value.decklist)
-  toast.add({ title: 'Lista copiada', color: 'success' })
-}
 </script>
 
 <style scoped>
@@ -331,8 +321,5 @@ async function copyDeck() {
 .urow--drop { opacity: .55; }
 .urow--editing { background: var(--nevoa); }
 .urow__acts { display: flex; align-items: center; gap: 6px; padding: 8px 16px; margin-left: auto; }
-/* "Lista" e "Sem lista" (sem ícone) com a mesma largura, como na página do evento. */
-.urow__acts :deep(.urow__list) { justify-content: center; width: 5rem; }
-.urow__acts :deep(.urow__list--off) { padding-inline: 4px; white-space: nowrap; }
 .cg-tag--warn { background: #FFF3C4; color: #6B4B00; }
 </style>

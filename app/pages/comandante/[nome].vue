@@ -157,8 +157,9 @@
             <NuxtLink :to="withTag(`/jogador/${e.player_id}`)" class="lrow__p">{{ e.name }}</NuxtLink>
             <span class="cg-tag" :class="e.champion ? 'cg-tag--dark' : 'cg-tag--line'">{{ finish(e) }}</span>
             <span class="cg-muted cg-num lrow__ved" title="Vitórias-Empates-Derrotas (com o top cut)">{{ e.wins }}-{{ e.draws }}-{{ e.losses }}</span>
-            <UButton v-if="e.decklist || e.deck_url" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" @click="() => { viewing = e }" />
-            <span v-else class="cg-tag cg-tag--line">sem lista</span>
+            <!-- "Sem lista" só com o torneio encerrado: antes disso as listas são secretas. -->
+            <DeckListButton v-if="e.decklist || e.deck_url || e.tournaments.status === 'finished'" :available="!!(e.decklist || e.deck_url)" @open="viewing = e" />
+            <span v-else />
           </div>
         </template>
         <div class="fill" />
@@ -166,18 +167,13 @@
       </section>
     </div>
 
-    <UModal :open="!!viewing" :title="viewing ? `${viewing.name} — ${viewing.tournaments.name}` : ''" @update:open="v => { if (!v) viewing = null }">
-      <template #body>
-        <DeckLink :url="viewing?.deck_url" />
-        <pre v-if="viewing?.decklist" class="whitespace-pre-wrap text-xs font-mono">{{ viewing.decklist }}</pre>
-      </template>
-      <template #footer>
-        <div class="flex w-full justify-end gap-2">
-          <UButton v-if="viewing?.decklist" variant="outline" icon="ic:round-content-copy" label="Copiar" @click="copyDecklist" />
-          <UButton label="Fechar" @click="() => { viewing = null }" />
-        </div>
-      </template>
-    </UModal>
+    <DeckListModal
+      :open="!!viewing"
+      :title="viewing ? `${viewing.name} — ${viewing.tournaments.name}` : ''"
+      :decklist="viewing?.decklist"
+      :deck-url="viewing?.deck_url"
+      @update:open="v => { if (!v) viewing = null }"
+    />
   </div>
 
   <div v-else class="cg-inner">
@@ -214,7 +210,6 @@ interface EntryRow {
 }
 
 const route = useRoute()
-const toast = useToast()
 const sb = useSupabase()
 const cloud = useCloudSync()
 const commander = computed(() => String(route.params.nome))
@@ -315,10 +310,6 @@ const pct = (wins: number, matches: number) => (matches ? `${Math.round((wins / 
 const scryfallUrl = (name: string) => `https://scryfall.com/search?q=${encodeURIComponent(`!"${name}"`)}`
 
 const viewing = ref<EntryRow | null>(null)
-async function copyDecklist() {
-  if (viewing.value?.decklist) await navigator.clipboard.writeText(viewing.value.decklist)
-  toast.add({ title: 'Lista copiada', color: 'success' })
-}
 </script>
 
 <style scoped>
@@ -339,7 +330,7 @@ async function copyDecklist() {
 .lgroup b { font-weight: 600; }
 .lgroup__tags { margin-left: auto; }
 .lgroup:hover b { text-decoration: underline; }
-.lrow { display: grid; grid-template-columns: minmax(0, 1fr) auto 56px 74px; align-items: center; gap: 10px; padding: 8px 16px 8px 24px; border-bottom: 2px solid var(--lilas); }
+.lrow { display: grid; grid-template-columns: minmax(0, 1fr) auto 56px 5rem; align-items: center; gap: 10px; padding: 8px 16px 8px 24px; border-bottom: 2px solid var(--lilas); }
 .lrow:last-child { border-bottom: 0; }
 .lrow__p { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lrow__p:hover { text-decoration: underline; }

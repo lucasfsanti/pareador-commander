@@ -43,7 +43,8 @@
           <UTooltip v-if="(e.decklist || e.deck_url) && e.privateList" text="Só você vê esta lista até o torneio terminar">
             <UButton size="xs" variant="outline" icon="ic:round-lock" label="Minha lista" @click="() => { viewing = e }" />
           </UTooltip>
-          <UButton v-else-if="e.decklist || e.deck_url" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" @click="() => { viewing = e }" />
+          <!-- "Sem lista" só com o torneio encerrado: antes disso as listas dos outros são secretas. -->
+          <DeckListButton v-else-if="e.decklist || e.deck_url || e.tournaments.status === 'finished'" :available="!!(e.decklist || e.deck_url)" @open="viewing = e" />
         </div>
       </div>
       <ListPager v-model:page="entryPager.page" :total="entryPager.total" :page-size="entryPager.pageSize" />
@@ -60,19 +61,13 @@
       <ListPager v-model:page="commanderPager.page" :total="commanderPager.total" :page-size="commanderPager.pageSize" />
     </section>
 
-    <UModal :open="!!viewing" :title="viewing ? `${viewing.tournaments.name} — ${commanderLabel(viewing.commander ?? undefined) || 'lista'}` : ''" @update:open="v => { if (!v) viewing = null }">
-      <template #body>
-        <p v-if="viewing?.privateList" class="cg-muted mb-3">Só você vê esta lista até o torneio terminar.</p>
-        <DeckLink :url="viewing?.deck_url" />
-        <pre v-if="viewing?.decklist" class="whitespace-pre-wrap text-xs font-mono">{{ viewing.decklist }}</pre>
-      </template>
-      <template #footer>
-        <div class="flex w-full justify-end gap-2">
-          <UButton v-if="viewing?.decklist" variant="outline" icon="ic:round-content-copy" label="Copiar" @click="copyDecklist" />
-          <UButton label="Fechar" @click="() => { viewing = null }" />
-        </div>
-      </template>
-    </UModal>
+    <DeckListModal
+      :open="!!viewing"
+      :title="viewing ? `${viewing.tournaments.name} — ${commanderLabel(viewing.commander ?? undefined) || 'lista'}` : ''"
+      :decklist="viewing?.decklist"
+      :deck-url="viewing?.deck_url" :note="viewing?.privateList ? 'Só você vê esta lista até o torneio terminar.' : undefined"
+      @update:open="v => { if (!v) viewing = null }"
+    />
   </div>
 
   <div v-else class="cg-inner">
@@ -134,7 +129,6 @@ interface MyDecklist {
 }
 
 const route = useRoute()
-const toast = useToast()
 const sb = useSupabase()
 const cloud = useCloudSync()
 const id = computed(() => String(route.params.id))
@@ -245,10 +239,6 @@ function finish(e: EntryRow): string {
 const pct = (wins: number, matches: number) => (matches ? `${Math.round((wins / matches) * 100)}%` : '—')
 
 const viewing = ref<EntryRow | null>(null)
-async function copyDecklist() {
-  if (viewing.value?.decklist) await navigator.clipboard.writeText(viewing.value.decklist)
-  toast.add({ title: 'Lista copiada', color: 'success' })
-}
 </script>
 
 <style scoped>
