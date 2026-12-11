@@ -37,7 +37,8 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
 - **Importar a lista pelo link** (inscrição do organizador e do jogador): do **Archidekt** a lista vem
   direto, pela Edge Function `importar-deck` do Supabase (`supabase/functions/`). O **Moxfield** e a
   **LigaMagic** recusam buscas automáticas (o Moxfield pede chave de API; a LigaMagic responde com o desafio
-  do Cloudflare), então nesses links o site explica como exportar e oferece abrir o deck.
+  do Cloudflare), então nesses links o site explica como exportar e oferece abrir o deck. O botão **Colar**
+  puxa o que foi copiado (lista ou link de deck), e um link colado no campo da lista também vira importação.
 - **Comandante só do Scryfall**: sem lista, o comandante é escolhido num seletor que busca no
   Scryfall enquanto se digita (até 2, para partner/Background). Na hora de salvar, os comandantes —
   escolhidos ou lidos da lista — são conferidos no Scryfall (`!"nome" is:commander`) e gravados com o
