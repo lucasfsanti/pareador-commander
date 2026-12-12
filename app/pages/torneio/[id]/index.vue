@@ -89,7 +89,7 @@
             <div class="pods-head">
               <h2 class="cg-h2">{{ round.label }}<span v-if="t.status !== 'finished'">{{ round.stage === 'swiss' ? 'clique no troféu para lançar a vitória' : 'só o vencedor da mesa avança' }}</span></h2>
               <span v-if="pendingCount" class="cg-chip cg-chip--y">
-                <UIcon name="ic:round-smartphone" />{{ pendingCount }} {{ pendingCount === 1 ? 'mesa lançada' : 'mesas lançadas' }} pelos jogadores · confirme
+                <UIcon name="ic:round-warning-amber" />{{ pendingCount }} {{ pendingCount === 1 ? 'mesa contestada' : 'mesas contestadas' }} pelos jogadores · decida
               </span>
               <UButton
                 v-if="!hasReportedResults(round)"
@@ -297,7 +297,7 @@ const tab = ref(t.value?.rounds.length ? 'round' : 'players')
 const round = computed(() => (t.value ? currentRound(t.value) : undefined))
 const pastRounds = computed(() => (t.value ? t.value.rounds.slice(0, -1).reverse() : []))
 const records = computed(() => (t.value ? recordsBeforeRounds(t.value) : new Map()))
-/** Resultados lançados pelos jogadores pela página do evento (pendentes até confirmar). */
+/** Resultados lançados pelos jogadores pela página do evento (sem contestação já entram no torneio sozinhos). */
 const playerReports = computed(() => (t.value ? cloud.reportsFor(t.value.id) : []))
 const pendingCount = computed(() => (t.value ? pendingTables(t.value, playerReports.value).length : 0))
 const reported = computed(() => round.value?.pods.filter(p => p.result && !p.bye).length ?? 0)

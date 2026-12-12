@@ -1,23 +1,29 @@
 <template>
   <div v-if="t" class="cg-inner">
-    <section class="cg-hero">
+    <!-- No celular o topo fica enxuto (só o nome e os botões), para a "Sua mesa" caber na tela. -->
+    <section class="cg-hero ev-hero" :class="{ 'ev-hero--bare': live && !t.settings.tags?.length }">
       <div class="cg-hero__main">
         <div class="cg-hero__chips">
-          <NuxtLink to="/eventos" class="cg-chip cg-chip--ghost"><UIcon name="ic:round-arrow-back" />Eventos</NuxtLink>
-          <span v-if="live" class="cg-chip cg-chip--y"><i class="cg-live" />Ao vivo · {{ round?.label }}</span>
+          <NuxtLink to="/eventos" class="cg-chip cg-chip--ghost ev-wide"><UIcon name="ic:round-arrow-back" />Eventos</NuxtLink>
+          <span v-if="live" class="cg-chip cg-chip--y ev-wide"><i class="cg-live" />Ao vivo · {{ round?.label }}</span>
           <span v-else class="cg-chip cg-chip--y">{{ t.status === 'registration' ? 'Inscrições abertas' : STATUS_LABEL[t.status] }}</span>
           <TournamentTags :tags="t.settings.tags" ghost />
         </div>
-        <h1 class="cg-h1">{{ t.settings.name }}</h1>
-        <p class="cg-h1 cg-outline-y" aria-hidden="true">{{ formatDateTitle(t.settings.date) }}</p>
-        <p class="cg-lede cg-hero__lede">
+        <h1 class="cg-h1 ev-hero__name">{{ t.settings.name }}</h1>
+        <p class="cg-h1 cg-outline-y ev-wide" aria-hidden="true">{{ formatDateTitle(t.settings.date) }}</p>
+        <p class="cg-lede cg-hero__lede ev-wide">
           {{ playerCount }} {{ playerCount === 1 ? 'jogador' : 'jogadores' }} · {{ t.settings.swissRounds }} rodadas de {{ t.settings.roundMinutes }} min{{ topLabel }}
         </p>
       </div>
-      <div class="cg-hero__acts">
-        <UButton size="lg" variant="outline" icon="ic:round-share" :label="t.status === 'finished' ? 'Link' : 'Compartilhar'" @click="share" />
+      <div class="cg-hero__acts ev-hero__acts">
+        <!-- No celular, só os ícones. -->
+        <UButton size="lg" variant="outline" icon="ic:round-share" :aria-label="shareLabel" :title="shareLabel" @click="share">
+          <span class="ev-act__label">{{ shareLabel }}</span>
+        </UButton>
         <!-- Única diferença para o organizador nas páginas públicas: o acesso à página de organizador. -->
-        <UButton v-if="cloud.isOrganizer.value" :to="`/torneio/${t.id}`" size="lg" icon="ic:round-settings" label="Gerenciar" />
+        <UButton v-if="cloud.isOrganizer.value" :to="`/torneio/${t.id}`" size="lg" icon="ic:round-settings" aria-label="Gerenciar" title="Gerenciar">
+          <span class="ev-act__label">Gerenciar</span>
+        </UButton>
       </div>
     </section>
 
@@ -28,7 +34,7 @@
         <b class="mine__table cg-num">{{ myPod.bye ? 'Bye' : `Mesa ${myPod.table}` }}</b>
         <span v-if="!myPod.bye" class="mine__seat">Você joga em {{ mySeat }}º</span>
       </div>
-      <!-- Os jogadores lançam o resultado da mesa; vale quando o organizador confirma. -->
+      <!-- Os jogadores lançam o resultado da mesa; sem contestação, vale sem o organizador. -->
       <MyTableReport
         v-if="live && !myPod.bye && myEntryId"
         :tournament="t"
@@ -335,7 +341,7 @@ async function sendResult(result: PodResult) {
   try {
     const { error: e } = await sb.rpc('report_result', { tid: id.value, round_no: round.value.number, report: result })
     if (e) throw new Error(e.message)
-    toast.add({ title: 'Resultado enviado', description: 'Vale depois que o organizador confirmar.', color: 'success' })
+    toast.add({ title: 'Resultado enviado', description: 'Vale sem o organizador, a menos que alguém da mesa lance outro.', color: 'success' })
     await loadMyTableReports()
   }
   catch (e) {
@@ -558,6 +564,7 @@ const records = computed(() => (t.value ? recordsBeforeRounds(t.value) : new Map
 const lastSwiss = computed(() => t.value?.rounds.filter(r => r.stage === 'swiss').at(-1))
 const cutSize = computed(() => (t.value ? effectiveTopCut(t.value.settings.topCut, activePlayers(t.value).length) || undefined : undefined))
 const champion = computed(() => t.value?.players.find(p => p.id === t.value?.championId))
+const shareLabel = computed(() => (t.value?.status === 'finished' ? 'Link' : 'Compartilhar'))
 const topLabel = computed(() => (t.value?.settings.topCut ? ` · top ${t.value.settings.topCut}` : ''))
 
 const tabs = computed(() => {
@@ -640,7 +647,21 @@ a.prow__name:hover :deep(.pn__nm) { text-decoration: underline; }
 /* Mesma largura em todas as linhas (1º e 10º), para a arte não ficar desnivelada. */
 .prow__rank { justify-content: center; min-width: calc(var(--rank-ch, 2) * 1ch + 20px); }
 
+/* Celular: topo enxuto e "Sua mesa" compacta, para o lançamento do resultado caber na tela sem rolar. */
 @media (max-width: 720px) {
-  .mine__table { font-size: 44px; }
+  .ev-wide { display: none; }
+  .ev-hero { flex-wrap: nowrap; align-items: flex-start; gap: 12px; }
+  .ev-hero .cg-hero__main { flex: 1 1 auto; }
+  .ev-hero .cg-hero__chips { margin-bottom: 8px; }
+  .ev-hero--bare .cg-hero__chips { display: none; }
+  .ev-hero__name { font-size: 30px; line-height: 1.05; }
+  .ev-hero__acts { flex: none; flex-wrap: nowrap; gap: 8px; }
+  .ev-act__label { display: none; }
+
+  .mine { gap: 10px; padding: 14px 16px 16px; }
+  .mine__head { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; width: 100%; }
+  .mine__head .cg-kicker { flex-basis: 100%; font-size: 12px; letter-spacing: .16em; }
+  .mine__table { font-size: 36px; }
+  .mine__seat { font-size: 15px; }
 }
 </style>

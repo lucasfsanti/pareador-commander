@@ -43,6 +43,13 @@ export interface Pod {
   /** Em ordem de assento: índice 0 joga primeiro. */
   playerIds: string[]
   result?: PodResult
+  /**
+   * `players`: o resultado veio dos lançamentos dos jogadores, sem contestação,
+   * e o app do organizador aplicou sozinho (`applyPlayerReports`). Enquanto a
+   * rodada não acaba, os jogadores ainda podem contestar. Sem o campo, quem
+   * lançou foi o organizador.
+   */
+  resultBy?: 'players'
   bye?: boolean
 }
 

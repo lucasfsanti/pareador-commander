@@ -117,6 +117,11 @@ navegador sozinhas (continuam no site e são baixadas de novo ao abrir).
        `withdraw_result_report`); fica pendente até o organizador confirmar. **Rode antes de publicar o site
        novo**: sem ela, o botão "Lançar resultado" da página do evento falha (o app do organizador segue
        normal, só sem os lançamentos)
+   17. [`supabase/migrations/20261217000000_resultado_sem_confirmacao.sql`](../supabase/migrations/20261217000000_resultado_sem_confirmacao.sql) —
+       o resultado lançado pelos jogadores vale sem o organizador confirmar e pode ser contestado até o fim
+       da rodada: a mesa com resultado que veio dos jogadores (`resultBy: "players"`) continua aberta a
+       lançamentos. Sem ela, o resultado já vale sozinho, mas ninguém consegue contestar depois que o app do
+       organizador aplicou
 
    (Ou, com a [CLI do Supabase](https://supabase.com/docs/guides/cli): `supabase link` e `supabase db push`.)
 3. Autenticação, em **Authentication**:
@@ -200,11 +205,12 @@ Organizador:
    inscrição dele no site (precisa de internet).
 3. Ao parear a 1ª rodada as inscrições online se encerram. Inscrições que chegarem até o organizador
    sincronizar entram no suíço como inscrição atrasada.
-4. Durante a rodada, os jogadores podem lançar o resultado da própria mesa pela página do evento. O
-   lançamento chega em até 15 s, com um aviso, e a mesa mostra **Lançado pelos jogadores** com quem
-   lançou e quem concordou. **Confirmar** lança o resultado como se fosse digitado; os controles de
-   sempre continuam valendo para corrigir. Versões diferentes aparecem juntas para você escolher.
-   Desfazer o pareamento apaga os lançamentos daquela rodada.
+4. Durante a rodada, os jogadores podem lançar o resultado da própria mesa pela página do evento.
+   **Sem contestação, vale sozinho**: em até 15 s o app aplica na mesa, avisa e mostra *Lançado pelos
+   jogadores*. Se alguém da mesa lançar um resultado diferente (contestação), a mesa volta a ficar sem
+   resultado, com as versões e quem lançou cada uma: **Confirmar** escolhe uma, e os controles de sempre
+   lançam outra. O que você lança não muda mais com os lançamentos dos jogadores. Desfazer o pareamento
+   apaga os lançamentos daquela rodada.
 5. O botão do canto superior direito mostra o envio: *Salvo online*, *A enviar*, *Offline* ou
    *Erro ao salvar*. O login fica guardado e continua valendo se o app abrir sem internet.
 

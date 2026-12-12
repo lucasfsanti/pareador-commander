@@ -1,12 +1,12 @@
 <template>
   <article class="cg-block cg-block--md pod" :class="{ 'pod--compact': compact }">
-    <header class="cg-block__head pod__head">
+    <header v-if="!headless" class="cg-block__head pod__head">
       <span class="cg-h3">{{ pod.bye ? 'Bye' : `Mesa ${pod.table}` }}</span>
       <span v-if="pod.bye" class="cg-chip cg-chip--dark">Folga · {{ scoring.bye }} pts</span>
       <span v-else-if="pod.result?.kind === 'win'" class="cg-chip cg-chip--ok">Vitória</span>
       <span v-else-if="pod.result?.kind === 'draw'" class="cg-chip cg-chip--y">Empate</span>
       <span v-else-if="pod.result?.kind === 'ranking'" class="cg-chip cg-chip--ok">Colocação</span>
-      <span v-else-if="pendingGroups.length" class="cg-chip cg-chip--y">A confirmar</span>
+      <span v-else-if="pendingGroups.length" class="cg-chip cg-chip--y">{{ reports?.divergent ? 'Contestada' : 'Lançada' }}</span>
       <span v-else class="cg-chip cg-chip--line">Em jogo</span>
     </header>
 
@@ -57,7 +57,7 @@
       </li>
     </ol>
 
-    <!-- Resultados lançados pelos jogadores: só valem quando o organizador confirma. -->
+    <!-- Resultados lançados pelos jogadores: sem contestação já valem; aqui aparecem as versões que o organizador precisa decidir. -->
     <section v-if="editable && pendingGroups.length && mode === 'idle'" class="pod__reports" :class="{ 'pod__reports--warn': warn }">
       <p class="pod__reports-title">
         <UIcon :name="warn ? 'ic:round-warning-amber' : 'ic:round-smartphone'" class="size-4" />
@@ -83,7 +83,8 @@
         <UButton v-if="rankingSelection.length" size="sm" variant="outline" icon="ic:round-undo" label="Voltar" @click="() => { rankingSelection.pop() }" />
       </template>
       <template v-else>
-        <span v-if="resultKind === 'wdl' && !pod.result" class="me-auto self-center cg-muted">Troféu = vencedor</span>
+        <span v-if="pod.result && pod.resultBy === 'players'" class="me-auto self-center cg-muted pod__by"><UIcon name="ic:round-smartphone" />Lançado pelos jogadores</span>
+        <span v-else-if="resultKind === 'wdl' && !pod.result" class="me-auto self-center cg-muted">Troféu = vencedor</span>
         <UButton v-if="resultKind === 'wdl'" size="sm" variant="outline" icon="ic:round-handshake" label="Empate" @click="startDraw" />
         <UButton v-else size="sm" variant="outline" icon="ic:round-format-list-numbered" :label="pod.result ? 'Refazer colocação' : 'Lançar colocação'" @click="startRanking" />
         <UButton v-if="pod.result" size="sm" variant="outline" icon="ic:round-clear" label="Limpar" @click="emit('report', undefined)" />
@@ -105,9 +106,11 @@ const props = defineProps<{
   editable?: boolean
   /** Versão menor (histórico). */
   compact?: boolean
+  /** Sem o cabeçalho (mesa e situação), quando quem usa já mostra isso (ex.: "Sua mesa"). */
+  headless?: boolean
   /** Pontos e V-E-D de cada jogador antes da rodada (`recordsBeforeRounds`). */
   records?: Map<string, Standing>
-  /** Resultados lançados pelos jogadores nesta mesa (`podReports`), para o organizador confirmar. */
+  /** Resultados lançados pelos jogadores nesta mesa (`podReports`), para o organizador decidir as contestações. */
   reports?: PodReports
 }>()
 
@@ -121,7 +124,7 @@ const pendingGroups = computed(() => (props.reports?.groups ?? []).filter(g => !
 const warn = computed(() => !!props.reports?.divergent || !!props.pod.result)
 const reportsTitle = computed(() => {
   if (props.pod.result) return pendingGroups.value.length > 1 ? 'Jogadores lançaram outros resultados' : 'Jogador lançou outro resultado'
-  return props.reports?.divergent ? 'Os jogadores lançaram resultados diferentes' : 'Lançado pelos jogadores'
+  return props.reports?.divergent ? 'Resultado contestado: escolha uma versão' : 'Lançado pelos jogadores'
 })
 const drawSelection = ref<string[]>([])
 const rankingSelection = ref<string[]>([])
@@ -218,6 +221,7 @@ function pickPlace(id: string) {
 .pod__report-text { display: flex; flex-direction: column; min-width: 0; }
 .pod__report-text b { font: 600 15px/1.25 var(--f-sans); color: var(--dark); }
 .pod__report-text span { font-size: 12px; color: var(--tinta-2); }
+.pod__by { display: inline-flex; align-items: center; gap: 4px; }
 .pod__foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; padding: 12px 18px; background: var(--nevoa); border-top: 2px solid var(--lilas); }
 /* Pontos logo depois do nome: só texto, em roxo, sem competir com o nome. */
 .pod__pts { flex: none; display: inline-flex; align-items: baseline; gap: 2px; color: var(--magia); font: 400 18px/1 var(--f-display); font-variant-numeric: tabular-nums; letter-spacing: .02em; }

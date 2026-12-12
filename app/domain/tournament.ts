@@ -190,7 +190,12 @@ export function advance(t: Tournament, rng: Rng = Math.random): Round | null {
   }
 }
 
-export function reportResult(t: Tournament, roundNumber: number, table: number, result: PodResult | undefined) {
+/**
+ * Lança (ou limpa) o resultado de uma mesa da rodada atual. Por padrão quem
+ * lança é o organizador; `byPlayers` marca o resultado que veio dos
+ * lançamentos dos jogadores (`applyPlayerReports`).
+ */
+export function reportResult(t: Tournament, roundNumber: number, table: number, result: PodResult | undefined, opts: { byPlayers?: boolean } = {}) {
   const round = t.rounds.find(r => r.number === roundNumber)
   if (!round) throw new Error(`Rodada ${roundNumber} não existe.`)
   if (round !== currentRound(t) || t.status === 'finished') throw new Error('Só é possível alterar resultados da rodada atual.')
@@ -202,6 +207,8 @@ export function reportResult(t: Tournament, roundNumber: number, table: number, 
     if (problem) throw new Error(problem)
   }
   pod.result = result
+  if (result && opts.byPlayers) pod.resultBy = 'players'
+  else delete pod.resultBy
 }
 
 /**
