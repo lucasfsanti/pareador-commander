@@ -82,14 +82,18 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.novidades { display: grid; gap: 22px; font: 500 15px/1.5 var(--f-sans); }
+.novidades { display: grid; gap: 14px; font: 500 15px/1.5 var(--f-sans); }
+/* Cada aviso numa caixa própria. */
+.novidades section { padding: 14px 18px 16px; border: 2px solid var(--lilas); border-radius: 16px; background: var(--nevoa); }
 .novidades header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .novidades h3 { font: 700 13px/1.2 var(--f-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--magia); }
 .novidades ul { display: grid; gap: 10px; padding-left: 20px; list-style: disc; }
 .novidades li::marker { color: var(--magia); }
 .novidades__lido { display: inline-flex; align-items: center; gap: 4px; font: 600 12px/1 var(--f-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--verde); }
+.novidades section.is-lido { background: transparent; }
 .is-lido ul { opacity: .6; }
 @media (max-width: 720px) {
+  .novidades section { padding: 12px 14px 14px; }
   .novidades header { flex-wrap: nowrap; }
   .novidades__marcar { flex-shrink: 0; justify-content: center; width: 40px; height: 40px; padding: 0; border-radius: 999px; }
   .novidades__rotulo { display: none; }
