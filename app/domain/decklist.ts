@@ -40,6 +40,8 @@ export interface DeckCard {
   set?: string
   collectorNumber?: string
   section: DeckSection
+  /** Número da linha no texto (a partir de 1), para apontar o problema na linha certa. */
+  line?: number
 }
 
 export interface ParsedDeck {
@@ -177,6 +179,7 @@ export function parseArenaDecklist(text: string): ParsedDeck {
       set: match[3]?.toUpperCase(),
       collectorNumber: match[4],
       section: cardSection,
+      line: i + 1,
     }
     cards.push(card)
     if (section === 'side' && !marks.outsideDeck) side.push(card)

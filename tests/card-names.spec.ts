@@ -50,11 +50,12 @@ describe('nomes das cartas', () => {
   })
 
   it('carta não encontrada é erro; conferindo ou sem internet é aviso', () => {
-    const deck = parseArenaDecklist(`Commander\n1 Kinnan\nDeck\n99 Island`)
+    const deck = parseArenaDecklist(`Commander\n1 Kinnan\nDeck\n97 Island\n1 Sol Rign (C21) 263 *F*\n1 Anel Solr\nMaybeboard\n1 Anel Solr`)
     expect(withNameCheck(deck, { status: 'done', unknown: [] })).toEqual(deck)
-    expect(withNameCheck(deck, { status: 'done', unknown: ['Sol Rign'] }).errors)
-      .toEqual(['Carta não encontrada no Scryfall, em português ou inglês: “Sol Rign”. Confira o nome.'])
-    expect(withNameCheck(deck, { status: 'done', unknown: ['A', 'B'] }).errors[0]).toMatch(/^2 cartas não encontradas/)
+    expect(withNameCheck(deck, { status: 'done', unknown: ['Anel Solr', 'Sol Rign'] }).errors).toEqual([
+      'Linha 5: “Sol Rign” não encontrada no Scryfall, em português ou inglês. Confira o nome.',
+      'Linha 6: “Anel Solr” não encontrada no Scryfall, em português ou inglês. Confira o nome.',
+    ])
     expect(withNameCheck(deck, { status: 'checking' })).toMatchObject({ errors: [], warnings: ['Conferindo os nomes das cartas no Scryfall…'] })
     expect(withNameCheck(deck, { status: 'failed' }).errors).toEqual([])
     expect(withNameCheck(deck, { status: 'failed' }).warnings[0]).toMatch(/Não foi possível conferir/)

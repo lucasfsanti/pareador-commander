@@ -107,8 +107,9 @@ export type NameCheck =
   | { status: 'failed' }
 
 /**
- * A lista com o resultado da conferência dos nomes: cartas não encontradas
- * viram erro; conferência em andamento ou sem internet viram aviso.
+ * A lista com o resultado da conferência dos nomes: cada carta não encontrada
+ * vira um erro com o número da linha dela; conferência em andamento ou sem
+ * internet viram aviso.
  */
 export function withNameCheck(deck: ParsedDeck, check: NameCheck): ParsedDeck {
   if (check.status === 'checking') {
@@ -118,11 +119,12 @@ export function withNameCheck(deck: ParsedDeck, check: NameCheck): ParsedDeck {
     return { ...deck, warnings: [...deck.warnings, 'Não foi possível conferir os nomes das cartas no Scryfall (sem internet?).'] }
   }
   if (check.status === 'done' && check.unknown.length) {
-    const list = check.unknown.map(n => `“${n}”`).join(', ')
-    const message = check.unknown.length === 1
-      ? `Carta não encontrada no Scryfall, em português ou inglês: ${list}. Confira o nome.`
-      : `${check.unknown.length} cartas não encontradas no Scryfall, em português ou inglês: ${list}. Confira os nomes.`
-    return { ...deck, errors: [...deck.errors, message] }
+    const unknown = new Set(check.unknown.map(nameKey))
+    const messages = deck.cards
+      .filter(c => c.section !== 'sideboard' && unknown.has(nameKey(frontFace(c.name).replace(/"/g, ''))))
+      .sort((a, b) => (a.line ?? 0) - (b.line ?? 0))
+      .map(c => `${c.line ? `Linha ${c.line}: ` : ''}“${c.name}” não encontrada no Scryfall, em português ou inglês. Confira o nome.`)
+    return { ...deck, errors: [...deck.errors, ...messages] }
   }
   return deck
 }
