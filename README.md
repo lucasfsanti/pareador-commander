@@ -180,6 +180,10 @@ Build estático (GitHub Pages, Netlify, etc.):
 npm run generate
 ```
 
+O CI publica em `lucasfsanti.github.io/pareador-commander/` ou, com a variável `PAGES_BASE_URL` = `/`, na
+raiz do domínio próprio `commander.countergamehouse.com.br`. A troca (DNS, GitHub Pages, Supabase) está em
+[docs/DOMINIO.md](docs/DOMINIO.md).
+
 Atualizar o Time Walk para a versão mais recente:
 
 ```bash
