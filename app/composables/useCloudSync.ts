@@ -12,8 +12,10 @@
  *   baixadas periodicamente e aplicadas ao torneio local (`applyRegistrations`).
  *
  * - resultados que os jogadores lançam pela página do evento (`result_reports`)
- *   são baixados no mesmo ritmo, mas **não** mudam o torneio: ficam à parte,
- *   pendentes, até o organizador confirmar na mesa (`domain/resultReports.ts`).
+ *   são baixados no mesmo ritmo e, sem contestação, valem sozinhos: entram no
+ *   torneio local como `resultBy: 'players'` (`applyPlayerReports`). Mesas
+ *   contestadas ficam sem resultado, à espera do organizador
+ *   (`domain/resultReports.ts`).
  *
  * - excluir um torneio é uma ação só: some daqui na hora e a exclusão vai
  *   para o histórico online como os envios (sem internet, fica pendente e
@@ -29,7 +31,7 @@ import type { Session } from '@supabase/supabase-js'
 import { contentHash, toCloudPayload } from '~/domain/cloud'
 import { splitCommanders } from '~/domain/commanders'
 import { applyRegistrations, type OnlineRegistration } from '~/domain/registrations'
-import { pendingTables, type ResultReport } from '~/domain/resultReports'
+import { applyPlayerReports, describeResult, pendingTables, type ResultReport } from '~/domain/resultReports'
 import type { Tournament } from '~/domain/types'
 
 /** player: logado sem ser organizador (jogador). */
@@ -351,12 +353,22 @@ async function pullResultReports() {
   const firstLoad = seenReports.size === 0
   for (const t of live) {
     const reports = byTournament[t.id] ?? []
+    // Sem contestação, vale sozinho: aplica numa cópia e só troca se algo mudou.
+    const copy = JSON.parse(JSON.stringify(t)) as Tournament
+    const changes = applyPlayerReports(copy, reports)
+    if (changes.applied.length || changes.contested.length || changes.withdrawn.length) Object.assign(t, copy)
+    const round = t.rounds.at(-1)
+    for (const table of changes.applied) {
+      const result = round?.pods.find(p => p.table === table)?.result
+      notify?.(`Mesa ${table}: resultado lançado pelos jogadores`, `${t.settings.name}${result ? ` · ${describeResult(t, result)}` : ''}`, 'ic:round-emoji-events')
+    }
+    // Contestações (versões diferentes): avisa as novas.
     const pending = new Set(pendingTables(t, reports))
     const fresh = reports.filter(r => !seenReports.has(`${t.id}|${r.round}|${r.entryId}|${r.updatedAt}`) && pending.has(r.table))
     for (const r of reports) seenReports.add(`${t.id}|${r.round}|${r.entryId}|${r.updatedAt}`)
-    if (firstLoad) continue
-    for (const table of new Set(fresh.map(r => r.table))) {
-      notify?.(`Mesa ${table}: resultado lançado pelos jogadores`, `${t.settings.name} · confirme na aba Rodada`, 'ic:round-emoji-events')
+    if (firstLoad && !changes.contested.length) continue
+    for (const table of new Set([...changes.contested, ...(firstLoad ? [] : fresh.map(r => r.table))])) {
+      notify?.(`Mesa ${table}: resultado contestado`, `${t.settings.name} · decida na aba Rodada`, 'ic:round-warning-amber')
     }
   }
   resultReports.value = byTournament

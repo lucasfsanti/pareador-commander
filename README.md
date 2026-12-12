@@ -105,15 +105,17 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
     liga a inscrição à conta dele (sem precisar de internet na hora);
   - **acompanhamento ao vivo**: a mesma página mostra a mesa e o assento do jogador, a classificação e
     as rodadas; **listas só ficam públicas com o torneio encerrado** (antes disso, só o próprio jogador vê
-    a dele, na página de jogador);
+    a dele, na página de jogador). No celular o topo fica enxuto (só o nome do torneio e os botões, em
+    ícone) para o card "Sua mesa" caber inteiro na tela, com as abas logo abaixo;
   - **jogadores lançam o resultado da mesa**: no card "Sua mesa", o jogador logado lança o resultado
-    (vencedor, empate ou, na pontuação por colocação, a ordem da mesa) da rodada em andamento. Os outros
-    jogadores da mesa veem o lançamento e tocam **Concordo** ou lançam outro; cada um pode desfazer o
-    seu. **Nada vale sozinho**: o app do organizador recebe os lançamentos a cada 15 s, avisa e mostra
-    na mesa "Lançado pelos jogadores" (quem lançou e quem concordou) com o botão **Confirmar**; com
-    versões diferentes, mostra todas e o organizador escolhe uma ou lança outra. Um lançamento diferente
-    do que o organizador já lançou aparece como aviso, com **Usar este**. Sem internet, o organizador
-    lança como sempre (`domain/resultReports.ts`, `report_result` no banco);
+    (vencedor, empate ou, na pontuação por colocação, a ordem da mesa) da rodada em andamento. Enquanto
+    ninguém lançou, o card já abre no lançamento; depois, mostra o resultado lançado com **Confirmar** e
+    **Lançar outro resultado**, e cada um pode desfazer o seu. **Sem contestação, vale sozinho**: o app do
+    organizador recebe os lançamentos a cada 15 s, aplica na mesa ("Lançado pelos jogadores") e avisa.
+    **Lançar um resultado diferente é contestar**, até o fim da rodada: a mesa volta a ficar sem
+    resultado e o organizador vê as versões, escolhe uma ou lança outra. Depois que o organizador lança a
+    mesa, os lançamentos não mudam mais nada. Sem internet, o organizador lança como sempre
+    (`applyPlayerReports` em `domain/resultReports.ts`, `report_result` no banco);
   - **histórico**: com um organizador logado, os torneios — jogadores, listas, mesas e resultados — são
     enviados ao banco (local-first: sem internet, envia quando a conexão voltar); páginas de eventos
     (`/eventos`: abertos, ao vivo, encerrados, jogadores, comandantes) e de cada **jogador** (`/jogador/:id`).
