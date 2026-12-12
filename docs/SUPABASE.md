@@ -44,7 +44,8 @@ devolve ao jogador logado as próprias listas de torneios ainda não encerrados.
 O banco também confere o **tamanho da lista** das inscrições online (`decklist_error`, usada por
 `register_for_tournament` e por uma regra na tabela `registrations`): exatamente 100 cartas contando
 o(s) comandante(s), 101 com um companion, ou sem lista. É a mesma regra do site
-(`app/domain/decklist.ts`); mudou num lugar, mude no outro. Inscrições que já existiam não são
+(`app/domain/decklist.ts`); mudou num lugar, mude no outro. Os nomes das cartas são conferidos só no site
+(no Scryfall), não no banco. Inscrições que já existiam não são
 conferidas de novo. Os torneios salvos pelo organizador não são recusados por isso.
 
 Inscrições feitas pela conta já chegam ligadas ao jogador. As digitadas pelo organizador (quem não

@@ -3,7 +3,7 @@
  *
  * - `searchCommanders`: sugestões enquanto o usuário digita (`is:commander`);
  * - `canonicalCommander`: confere nome a nome com busca exata
- *   (`!"nome" is:commander`) e devolve o texto a gravar, com os nomes oficiais
+ *   (`!"nome" is:commander`, e em português com `lang:pt`) e devolve o texto a gravar, com os nomes oficiais
  *   (cartas de duas faces: "Frente // Verso") na ordem fixa de `orderCommanders`.
  *   Só passa o que o Scryfall reconhece como carta que pode ser comandante.
  */
@@ -39,9 +39,9 @@ function remember(option: CommanderOption, card?: ScryfallCard) {
   for (const face of card?.card_faces ?? []) exact.set(cardKey(face.name), option)
 }
 
-// O Scryfall pede no máximo ~10 requisições por segundo.
+// O Scryfall pede no máximo ~10 requisições por segundo (vale para todos os pedidos do app).
 let lastCall = 0
-async function throttle() {
+export async function throttle() {
   const wait = lastCall + 110 - Date.now()
   lastCall = Math.max(Date.now(), lastCall + 110)
   if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait))
@@ -72,8 +72,9 @@ export async function searchCommanders(term: string, signal?: AbortSignal): Prom
 export async function findCommander(name: string): Promise<CommanderOption | null> {
   const key = cardKey(name)
   if (exact.has(key)) return exact.get(key)!
-  const cards = await search(`!"${name.replace(/"/g, '')}" is:commander`)
-  const card = cards[0]
+  const exactName = `!"${name.replace(/"/g, '')}" is:commander`
+  // Nome em inglês; se não achar, o nome impresso em português (a carta volta com o nome oficial em inglês).
+  const card = (await search(exactName))[0] ?? (await search(`lang:pt ${exactName}`))[0]
   const option = card ? toOption(card) : null
   if (option) remember(option, card)
   else exact.set(key, null)

@@ -24,12 +24,9 @@ describe('parseArenaDecklist', () => {
     expect(deck.commanders).toEqual(['Tymna the Weaver', 'Esika, God of the Tree'])
   })
 
-  it('avisa sobre cópias repetidas, mas libera básicos e Relentless Rats; tamanho errado é erro', () => {
+  it('não confere a quantidade de cada carta; tamanho errado é erro', () => {
     const deck = parseArenaDecklist('Commander\n1 Najeela, the Blade-Blossom\nDeck\n2 Sol Ring\n20 Relentless Rats\n8 Seven Dwarves\n10 Mountain')
-    expect(deck.warnings.some(w => w.includes('Sol Ring'))).toBe(true)
-    expect(deck.warnings.some(w => w.includes('Seven Dwarves') && w.includes('máximo 7'))).toBe(true)
-    expect(deck.warnings.some(w => w.includes('Relentless Rats'))).toBe(false)
-    expect(deck.warnings.some(w => w.includes('Mountain'))).toBe(false)
+    expect(deck.warnings).toEqual([])
     expect(deck.errors).toEqual(['A lista tem 41 cartas contando o(s) comandante(s); precisa ter exatamente 100 (101 com companion).'])
   })
 
@@ -81,8 +78,8 @@ describe('outros formatos de exportação', () => {
     const deck = parseArenaDecklist(`Commander\n1 Kinnan, Bonder Prodigy (IKO) 192 *F*\n\nDeck\n${spells(97)}\n2 Sol Ring (C21) 263 *E*`)
     expect(deck.commanders).toEqual(['Kinnan, Bonder Prodigy'])
     expect(deck.cards[0]).toMatchObject({ name: 'Kinnan, Bonder Prodigy', set: 'IKO', collectorNumber: '192' })
+    expect(deck.cards.at(-1)).toMatchObject({ quantity: 2, name: 'Sol Ring' })
     expect(deck.errors).toEqual([])
-    expect(deck.warnings).toEqual(['2 cópias de “Sol Ring” (singleton).'])
   })
 
   it('Archidekt com categorias: [Commander] é o comandante e {noDeck} não conta', () => {
@@ -134,20 +131,15 @@ describe('outros formatos de exportação', () => {
     expect(parseArenaDecklist(`${spells(98)}\nSideboard\n1 A`).errors[0]).toMatch(/98 cartas/)
   })
 
+  it('marca as linhas com problema para o campo da lista', () => {
+    expect(parseArenaDecklist('Commander\n1 Kinnan\nSol Ring\nDeck\n0 Mana Crypt').lineIssues).toEqual([
+      { line: 3, note: 'linha não reconhecida' },
+      { line: 5, note: 'quantidade 0' },
+    ])
+  })
+
   it('quantidade 0 é erro', () => {
     expect(parseArenaDecklist(`Commander\n1 Kinnan\nDeck\n0 Sol Ring\n${spells(99)}`).errors).toEqual(['Linha 4 com quantidade 0: “0 Sol Ring”'])
-  })
-
-  it('libera Sphinx\'s Approach e os básicos em português', () => {
-    const deck = parseArenaDecklist(`Commander\n1 Kinnan\nDeck\n5 Sphinx's Approach\n10 Ilha\n10 Floresta Nevada\n${spells(74)}`)
-    expect(deck.errors).toEqual([])
-    expect(deck.warnings).toEqual([])
-  })
-
-  it('básicos com marcas, sem acento ou com acento decomposto não são cópias repetidas', () => {
-    for (const line of ['5 Plains (FDN) 272 *F*', '5x Plains (fdn) 272 [Land]', '5 Planície', '5 Planicie', '5 Planície'.normalize('NFD'), '9 Nazgul']) {
-      expect(parseArenaDecklist(`Commander\n1 Kinnan\nDeck\n${line}`).warnings).toEqual([])
-    }
   })
 })
 

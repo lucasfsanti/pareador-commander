@@ -30,11 +30,14 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
     banco). O seletor carrega as tags sob demanda, 25 por vez: a primeira página ao abrir o formulário,
     as demais conforme se rola a lista (e busca no banco ao digitar).
 - **Página de inscrição** (`/torneio/:id/inscricao`): nome, e-mail e **lista do deck no formato
-  MTG Arena**, com validação na hora. Só são aceitas listas com **exatamente 100 cartas** contando
-  o(s) comandante(s) (partner e Background incluídos), **101 com companion**, ou o campo em branco (só o
-  comandante, ou nada). Comandante não identificado e cópias repetidas (singleton, com as exceções de
-  básicos, em inglês ou português, e cartas como Relentless Rats/Seven Dwarves) são só avisos. Além do
-  formato MTG Arena, a validação entende as outras exportações comuns: seções como `Commanders`,
+  MTG Arena** ou em texto simples (exportações do Moxfield, Archidekt, LigaMagic…), com validação na hora.
+  Só são aceitas listas com **exatamente 100 cartas** contando o(s) comandante(s) (partner e Background
+  incluídos), **101 com companion**, ou o campo em branco (só o comandante, ou nada). Os **nomes das
+  cartas** são conferidos no Scryfall, **em português ou inglês** (`domain/cardNames.ts`): cada carta não
+  encontrada fica marcada na própria linha do campo da lista (como as linhas fora do formato), aparece
+  com o número da linha embaixo e impede a inscrição; sem internet, a lista fica só com um aviso. A quantidade de cada carta
+  (singleton) não é conferida. Comandante não identificado é só aviso; um comandante com o nome em
+  português é gravado com o nome oficial em inglês. Além do formato MTG Arena, a validação entende as outras exportações comuns: seções como `Commanders`,
   `Mainboard`, `Maybeboard`, `Tokens`, `Commander (1)` ou `//Main`; marcas no fim da linha (`*F*`,
   `*CMDR*`, as categorias `[…]` do Archidekt, em que `{noDeck}` não conta); e o formato MTGO, com o
   comandante no Sideboard. Edição, busca, visualização e download das listas.

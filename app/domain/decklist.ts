@@ -1,6 +1,6 @@
 /**
- * Leitura de listas no formato de exportação do MTG Arena (também gerado por
- * Moxfield, Archidekt, LigaMagic etc. na exportação para MTG Arena):
+ * Leitura de listas no formato de exportação do MTG Arena ou em texto simples
+ * (exportações do Moxfield, Archidekt, LigaMagic etc.):
  *
  *   Commander
  *   1 Kinnan, Bonder Prodigy (IKO) 192
@@ -18,12 +18,15 @@
  * `{noDeck}` (Maybeboard/Sideboard do Archidekt) tira a carta da contagem.
  * Sem seção Commander, o comandante também é reconhecido sozinho no fim da
  * lista ou, no formato MTGO, no Sideboard (1 ou 2 cartas que completam 100).
- * Quantidade 0 é erro.
+ * Quantidade 0 é erro. A quantidade de cada carta (singleton) não é conferida.
  *
  * Tamanho aceito (erro fora disso): exatamente 100 cartas contando o(s)
  * comandante(s) — partner e Background incluídos —, ou 101 com um companion.
  * Sideboard/maybeboard não conta. Sem lista nenhuma (0 cartas) também vale:
  * é o campo em branco, para informar só o comandante ou nada.
+ *
+ * Os nomes das cartas (em português ou inglês) são conferidos no Scryfall à
+ * parte, em `cardNames.ts`, porque dependem da internet.
  * O banco confere a mesma regra nas inscrições online
  * (`decklist_error`, supabase/migrations/20261215000000_validacao_das_listas.sql):
  * mudou aqui, mude lá.
@@ -37,6 +40,8 @@ export interface DeckCard {
   set?: string
   collectorNumber?: string
   section: DeckSection
+  /** Número da linha no texto (a partir de 1), para apontar o problema na linha certa. */
+  line?: number
 }
 
 export interface ParsedDeck {
@@ -49,6 +54,13 @@ export interface ParsedDeck {
   companionCount: number
   errors: string[]
   warnings: string[]
+  /** Linhas com problema (a partir de 1) e uma nota curta, para marcar no próprio campo da lista. */
+  lineIssues: LineIssue[]
+}
+
+export interface LineIssue {
+  line: number
+  note: string
 }
 
 type ParseSection = DeckSection | 'about' | 'side'
@@ -121,44 +133,8 @@ function stripMarks(line: string): { line: string; commander: boolean; outsideDe
   return { line: rest, commander, outsideDeck }
 }
 
-/** Terrenos básicos (em inglês e em português, sem acentos: veja `plainName`) e cartas que permitem qualquer número de cópias (com limite, quando houver). */
-const BASICS = new Set([
-  'plains', 'island', 'swamp', 'mountain', 'forest', 'wastes',
-  'snow-covered plains', 'snow-covered island', 'snow-covered swamp', 'snow-covered mountain', 'snow-covered forest', 'snow-covered wastes',
-  'planicie', 'ilha', 'pantano', 'montanha', 'floresta', 'ermo',
-  'planicie nevada', 'ilha nevada', 'pantano nevado', 'montanha nevada', 'floresta nevada', 'ermos nevados',
-  'planicie da neve', 'ilha da neve', 'pantano da neve', 'montanha da neve', 'floresta da neve',
-])
-/** "A deck can have any number of cards named…" (Scryfall: `fo:"a deck can have"`). */
-const ANY_NUMBER: Record<string, number> = {
-  'relentless rats': Infinity,
-  'shadowborn apostle': Infinity,
-  'persistent petitioners': Infinity,
-  'rat colony': Infinity,
-  'dragon\'s approach': Infinity,
-  'sphinx\'s approach': Infinity,
-  'slime against humanity': Infinity,
-  'templar knight': Infinity,
-  'hare apparent': Infinity,
-  'cid, timeless artificer': Infinity,
-  'tempest hawk': Infinity,
-  'seven dwarves': 7,
-  'nazgul': 9,
-}
-
-/** Nome para comparar: minúsculas e sem acentos ("Planície" = "Planicie", "Nazgûl" = "Nazgul"). */
-function plainName(name: string): string {
-  return name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
-}
-
-function copyLimit(name: string): number {
-  const key = plainName(name)
-  if (BASICS.has(key)) return Infinity
-  return ANY_NUMBER[key] ?? 1
-}
-
 /** Nome sem a face de trás de cartas dupla-face ("A // B" → "A"). */
-function frontFace(name: string): string {
+export function frontFace(name: string): string {
   return name.split(/\s*\/\/\s*/)[0]!.trim()
 }
 
@@ -168,6 +144,7 @@ export function parseArenaDecklist(text: string): ParsedDeck {
   const side: DeckCard[] = []
   const errors: string[] = []
   const warnings: string[] = []
+  const lineIssues: LineIssue[] = []
   let deckName: string | undefined
   let section: ParseSection | undefined
   let sawHeader = false
@@ -194,11 +171,13 @@ export function parseArenaDecklist(text: string): ParsedDeck {
     const match = marks.line.match(CARD_LINE)
     if (!match) {
       errors.push(`Linha ${i + 1} não reconhecida: “${trimmed}”`)
+      lineIssues.push({ line: i + 1, note: 'linha não reconhecida' })
       return
     }
     const quantity = Number(match[1])
     if (quantity === 0) {
       errors.push(`Linha ${i + 1} com quantidade 0: “${trimmed}”`)
+      lineIssues.push({ line: i + 1, note: 'quantidade 0' })
       return
     }
     let cardSection: DeckSection = section === 'side' ? 'sideboard' : (section ?? 'deck')
@@ -210,6 +189,7 @@ export function parseArenaDecklist(text: string): ParsedDeck {
       set: match[3]?.toUpperCase(),
       collectorNumber: match[4],
       section: cardSection,
+      line: i + 1,
     }
     cards.push(card)
     if (section === 'side' && !marks.outsideDeck) side.push(card)
@@ -240,8 +220,7 @@ export function parseArenaDecklist(text: string): ParsedDeck {
   }
 
   const commanders = cards.filter(c => c.section === 'commander').map(c => frontFace(c.name))
-  const main = cards.filter(c => c.section === 'commander' || c.section === 'deck')
-  const mainCount = main.reduce((sum, c) => sum + c.quantity, 0)
+  const mainCount = cards.filter(c => c.section === 'commander' || c.section === 'deck').reduce((sum, c) => sum + c.quantity, 0)
   const companionCount = cards.filter(c => c.section === 'companion').reduce((sum, c) => sum + c.quantity, 0)
 
   if (cards.length === 0 && errors.length === 0) errors.push('Nenhuma carta na lista. Para se inscrever sem lista, deixe o campo em branco.')
@@ -254,15 +233,5 @@ export function parseArenaDecklist(text: string): ParsedDeck {
       : `A lista tem ${mainCount} cartas contando o(s) comandante(s); precisa ter exatamente 100 (101 com companion).`)
   }
 
-  const copies = new Map<string, number>()
-  for (const c of main) {
-    const key = frontFace(c.name)
-    copies.set(key, (copies.get(key) ?? 0) + c.quantity)
-  }
-  for (const [name, count] of copies) {
-    const limit = copyLimit(name)
-    if (count > limit) warnings.push(`${count} cópias de “${name}” (singleton${limit > 1 ? `, máximo ${limit}` : ''}).`)
-  }
-
-  return { name: deckName, cards, commanders, mainCount, companionCount, errors, warnings }
+  return { name: deckName, cards, commanders, mainCount, companionCount, errors, warnings, lineIssues }
 }
