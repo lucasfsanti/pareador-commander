@@ -132,12 +132,15 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
   conta como vitória e, na pontuação por colocação, só o 1º lugar é vitória. Sai como `source: "emp"`, porque a
   liga só aceita `emp` e `eventlink`; o id do evento é o do torneio, para a liga avisar se ele já foi lançado. Se o
   navegador não deixar copiar, baixa o mesmo JSON num arquivo.
-- **Aviso de novidades para organizadores:** quando o site publicado traz um aviso novo, a janela
-  *Novidades do Pareador* abre sozinha para o organizador (ou para quem usa o app sem histórico online)
-  na primeira visita, uma vez por navegador. Jogadores e o telão não veem. O link **Novidades** no rodapé
-  reabre os avisos mais recentes. Os avisos ficam em `app/domain/novidades.ts`, do mais recente para o
-  mais antigo, com id `AAAA-MM-DD` (sufixo `-b` para um segundo no mesmo dia); publicar sem aviso novo
-  não abre nada. Quem ficou muito tempo sem abrir vê no máximo os 3 últimos; na primeira visita, só o último.
+- **Aviso de novidades para organizadores:** a janela *Novidades do Pareador* abre sozinha para o
+  organizador (ou para quem usa o app sem histórico online) sempre que o site é aberto e há avisos que ele
+  ainda não marcou como lidos: os novos aparecem junto dos antigos não lidos. Cada aviso tem **Marcar como
+  lido**, e o rodapé da janela tem **Marcar todos como lidos** e **Ver depois** (volta na próxima vez). O
+  controle é por conta: o que um organizador marca continua aparecendo para os outros, e vale em qualquer
+  computador (tabela `news_reads`, com cópia no navegador para funcionar sem internet; sem a migração, fica
+  só no navegador). Jogadores e o telão não veem. O link **Novidades** no rodapé do site reabre a janela com
+  os lidos e os não lidos. Os avisos ficam em `app/domain/novidades.ts`, do mais recente para o mais antigo,
+  com id `AAAA-MM-DD` (sufixo `-b` para um segundo no mesmo dia); publicar sem aviso novo não abre nada.
 
 ## Integração com o Counter-Time-Walk
 

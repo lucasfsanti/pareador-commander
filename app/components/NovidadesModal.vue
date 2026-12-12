@@ -1,9 +1,14 @@
 <template>
-  <UModal v-model:open="open" :title="titulo" description="O que mudou desde a sua última visita." :ui="{ content: 'sm:max-w-xl' }">
+  <UModal v-model:open="open" :title="titulo" :description="descricao" :ui="{ content: 'sm:max-w-xl' }">
     <template #body>
       <div class="novidades">
-        <section v-for="n in avisos" :key="n.id">
-          <h3 v-if="avisos.length > 1">{{ n.titulo }} · {{ dataCurta(n.id) }}</h3>
+        <section v-for="n in avisos" :key="n.id" :class="{ 'is-lido': lida(n.id) }">
+          <header>
+            <h3>{{ n.titulo === 'Novidades do Pareador' ? 'Aviso' : n.titulo }} de {{ dataCurta(n.id) }}</h3>
+            <span v-if="lida(n.id)" class="novidades__lido"><UIcon name="ic:round-check" class="size-4" /> Lido</span>
+            <!-- Com um aviso só, o botão do rodapé basta. -->
+            <UButton v-else-if="avisos.length > 1" size="sm" variant="outline" icon="ic:round-done" label="Marcar como lido" @click="marcarLidas([n.id])" />
+          </header>
           <ul>
             <li v-for="(item, i) in n.itens" :key="i"><strong>{{ item.titulo }}</strong> {{ item.texto }}</li>
           </ul>
@@ -11,57 +16,66 @@
       </div>
     </template>
     <template #footer>
-      <div class="flex w-full justify-end">
-        <UButton color="primary" label="Entendi" @click="() => { open = false }" />
+      <div class="flex w-full flex-wrap justify-end gap-2">
+        <UButton variant="ghost" :label="pendentes.length ? 'Ver depois' : 'Fechar'" @click="() => { open = false }" />
+        <UButton
+          v-if="pendentes.length"
+          color="primary"
+          icon="ic:round-done-all"
+          :label="pendentes.length > 1 ? 'Marcar todos como lidos' : 'Marcar como lido'"
+          @click="marcarTodos"
+        />
       </div>
     </template>
   </UModal>
 </template>
 
 <script setup lang="ts">
-import { NOVIDADES, novidadesNaoVistas, ultimaNovidade } from '~/domain/novidades'
-
-/** Guarda o id do aviso mais recente já mostrado neste navegador. */
-const STORAGE_KEY = 'pareador-commander:novidades-vistas'
-
 const cloud = useCloudSync()
 const route = useRoute()
-const { open, avisos } = useNovidades()
+const { open, avisos, lidas, organizador, userId, carregar, marcarLidas, abrirNaoLidas } = useNovidades()
 
-const titulo = computed(() => (avisos.value.length === 1 ? avisos.value[0]!.titulo : 'Novidades do Pareador'))
+const lida = (id: string) => lidas.value.includes(id)
+const pendentes = computed(() => avisos.value.filter(n => !lida(n.id)))
+const titulo = computed(() => 'Novidades do Pareador')
+const descricao = computed(() => (pendentes.value.length
+  ? 'Marque como lido para não ver de novo. O que você não marcar volta na próxima vez que abrir o site.'
+  : 'Tudo lido por aqui.'))
 const dataCurta = (id: string) => id.slice(0, 10).split('-').reverse().slice(0, 2).join('/')
 
-/** Sem histórico online o app é só do organizador; com ele, só quem tem o papel vê o aviso. */
-const organizador = computed(() => !cloud.enabled.value || cloud.isOrganizer.value)
-
-function marcarVisto() {
-  const id = ultimaNovidade(NOVIDADES)
-  if (id) localStorage.setItem(STORAGE_KEY, id)
+function marcarTodos() {
+  marcarLidas(pendentes.value.map(n => n.id))
+  open.value = false
 }
 
 let pronto = false
-function talvezAbrir() {
+/** Abre sozinha uma vez por conta a cada vez que o site é aberto (ou quando o organizador entra). */
+let abertaPara: string | undefined
+async function talvezAbrir() {
   // O telão não abre janela nenhuma: pode estar num projetor sem ninguém para fechar.
-  if (!pronto || open.value || !organizador.value || route.meta.display === true) return
-  const novos = novidadesNaoVistas(NOVIDADES, localStorage.getItem(STORAGE_KEY))
-  if (!novos.length) return
-  avisos.value = novos
-  open.value = true
+  if (!pronto || !organizador.value || route.meta.display === true) return
+  const conta = cloud.enabled.value ? userId.value : 'local'
+  if (!conta || abertaPara === conta) return
+  abertaPara = conta
+  await carregar()
+  if (!open.value) abrirNaoLidas()
 }
 
-watch(open, (aberto) => { if (!aberto) marcarVisto() })
-watch([organizador, () => route.meta.display], talvezAbrir)
+watch([organizador, userId, () => route.meta.display], () => { void talvezAbrir() })
 
 onMounted(async () => {
   await cloud.whenReady()
   pronto = true
-  talvezAbrir()
+  void talvezAbrir()
 })
 </script>
 
 <style scoped>
-.novidades { display: grid; gap: 18px; font: 500 15px/1.5 var(--f-sans); }
-.novidades h3 { margin-bottom: 8px; font: 700 13px/1.2 var(--f-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--magia); }
+.novidades { display: grid; gap: 22px; font: 500 15px/1.5 var(--f-sans); }
+.novidades header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.novidades h3 { font: 700 13px/1.2 var(--f-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--magia); }
 .novidades ul { display: grid; gap: 10px; padding-left: 20px; list-style: disc; }
 .novidades li::marker { color: var(--magia); }
+.novidades__lido { display: inline-flex; align-items: center; gap: 4px; font: 600 12px/1 var(--f-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--verde); }
+.is-lido ul { opacity: .6; }
 </style>
