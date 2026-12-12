@@ -3,13 +3,18 @@
  *
  * - o torneio continua sendo salvo no localStorage a cada mudança, com ou sem internet;
  * - com um organizador logado, cada torneio alterado é enviado inteiro para
- *   `save_tournament` alguns segundos depois da última mudança (e de novo
- *   quando a internet volta, se tiver ficado pendente);
- * - ao entrar, torneios deste navegador que foram alterados em outro computador
- *   (e que não têm mudanças locais pendentes) são atualizados a partir do banco.
+ *   `save_tournament` 1 s depois da última mudança (na hora, quando a mudança
+ *   veio dos jogadores; e de novo quando a internet volta, se tiver ficado pendente);
+ * - torneios deste navegador que foram alterados em outro computador (e que
+ *   não têm mudanças locais pendentes) são atualizados a partir do banco.
  *
  * - inscrições que os jogadores fazem pela página pública do evento são
- *   baixadas periodicamente e aplicadas ao torneio local (`applyRegistrations`).
+ *   baixadas e aplicadas ao torneio local (`applyRegistrations`).
+ *
+ * - o banco avisa ao vivo quando um torneio, uma inscrição ou um lançamento
+ *   muda (`useLiveUpdates`, `domain/liveSync.ts`) e o app busca na hora. A
+ *   busca periódica fica como rede de segurança: a cada 10 s sem o aviso ao
+ *   vivo, a cada 60 s com ele.
  *
  * - resultados que os jogadores lançam pela página do evento (`result_reports`)
  *   são baixados no mesmo ritmo e, sem contestação, valem sozinhos: entram no
@@ -31,6 +36,7 @@ import type { Session } from '@supabase/supabase-js'
 import { contentHash, toCloudPayload } from '~/domain/cloud'
 import { splitCommanders } from '~/domain/commanders'
 import { applyRegistrations, type OnlineRegistration } from '~/domain/registrations'
+import { coalesce, pollDue, type LiveTable } from '~/domain/liveSync'
 import { applyPlayerReports, describeResult, pendingTables, type ResultReport } from '~/domain/resultReports'
 import type { Tournament } from '~/domain/types'
 
@@ -63,6 +69,10 @@ const enabled = ref(false)
 let started = false
 let flushAgain = false
 let flushTimer: ReturnType<typeof setTimeout> | undefined
+/** A próxima mudança veio dos jogadores (inscrição, resultado): envia sem esperar. */
+let urgentFlush = false
+/** Espera depois da última mudança antes de enviar (junta cliques seguidos num envio só). */
+const SAVE_DELAY_MS = 1000
 let pendingTimer: ReturnType<typeof setTimeout> | undefined
 
 /** Erro do banco ao salvar um torneio excluído do site (migração `torneios_excluidos`). */
@@ -120,7 +130,7 @@ async function pushDeletes() {
   }
 }
 
-function schedule(delay = 2500) {
+function schedule(delay = SAVE_DELAY_MS) {
   clearTimeout(flushTimer)
   flushTimer = setTimeout(() => { void flush() }, delay)
 }
@@ -313,6 +323,7 @@ async function pullRegistrations() {
     const copy = JSON.parse(JSON.stringify(t)) as Tournament
     const changes = applyRegistrations(copy, regs)
     if (!changes.added.length && !changes.updated.length && !changes.removed.length) continue
+    urgentFlush = true
     Object.assign(t, copy)
     for (const p of changes.added) notify?.(`Inscrição online: ${p.name}`, t.settings.name)
     for (const p of changes.removed) notify?.(`Inscrição cancelada: ${p.name}`, t.settings.name)
@@ -356,7 +367,10 @@ async function pullResultReports() {
     // Sem contestação, vale sozinho: aplica numa cópia e só troca se algo mudou.
     const copy = JSON.parse(JSON.stringify(t)) as Tournament
     const changes = applyPlayerReports(copy, reports)
-    if (changes.applied.length || changes.contested.length || changes.withdrawn.length) Object.assign(t, copy)
+    if (changes.applied.length || changes.contested.length || changes.withdrawn.length) {
+      urgentFlush = true
+      Object.assign(t, copy)
+    }
     const round = t.rounds.at(-1)
     for (const table of changes.applied) {
       const result = round?.pods.find(p => p.table === table)?.result
@@ -430,7 +444,8 @@ export function startCloudSync() {
   watch(store().tournaments, () => {
     clearTimeout(pendingTimer)
     pendingTimer = setTimeout(updatePending, 400)
-    schedule()
+    schedule(urgentFlush ? 0 : SAVE_DELAY_MS)
+    urgentFlush = false
   }, { deep: true, immediate: true })
 
   window.addEventListener('online', () => {
@@ -442,18 +457,83 @@ export function startCloudSync() {
   window.addEventListener('storage', (event) => {
     if (event.key === SYNC_STORAGE_KEY || event.key === DELETE_STORAGE_KEY) updatePending()
   })
-  // Nova tentativa periódica do que ficou pendente (erro de rede, servidor fora do ar...)
-  // e limpeza dos torneios excluídos do site em outro computador.
+  // Nova tentativa periódica do que ficou pendente (erro de rede, servidor fora do ar...).
   setInterval(() => {
     if (pendingIds.value.length && !syncing.value) void flush()
-    if (canWrite.value && document.visibilityState === 'visible') pruneDeleted().catch(() => {})
   }, 60_000)
-  // Inscrições online chegando enquanto o organizador está com o app aberto.
+  startLiveSync()
+}
+
+/** Busca o que os jogadores e outros computadores mudaram: torneios, inscrições e lançamentos. */
+async function pullFromOthers(tables: Iterable<LiveTable> = ['tournaments', 'registrations', 'result_reports']) {
+  if (!canWrite.value) return
+  const wanted = new Set(tables)
+  if (wanted.has('tournaments')) {
+    await pruneDeleted().catch(() => {})
+    await pull().catch(() => {})
+  }
+  if (wanted.has('registrations')) await pullRegistrations()
+  if (wanted.has('result_reports')) await pullResultReports()
+}
+
+/** Torneios deste navegador que o organizador acompanha ao vivo: no site e ainda não encerrados. */
+function watchedIds(): string[] {
+  if (!canWrite.value) return []
+  // O estado de sincronização fica no localStorage (não reativo); as pendências mudam junto com ele.
+  void pendingIds.value
+  const state = readSyncState()
+  return store().tournaments.value.filter(t => t.status !== 'finished' && state[t.id]).map(t => t.id)
+}
+
+/**
+ * Avisos ao vivo dos torneios abertos neste navegador e, como rede de
+ * segurança, a busca periódica (mais espaçada com o aviso ao vivo ligado).
+ */
+function startLiveSync() {
+  let lastPoll = Date.now()
+  let running: Promise<void> | undefined
+  let again = new Set<LiveTable>()
+  const run = (tables: Iterable<LiveTable>) => {
+    // Uma busca de cada vez: o que chegar no meio entra na próxima.
+    if (running) {
+      for (const t of tables) again.add(t)
+      return
+    }
+    running = pullFromOthers(tables).finally(() => {
+      running = undefined
+      if (!again.size) return
+      const next = again
+      again = new Set()
+      run(next)
+    })
+  }
+  const burst = coalesce(run)
+  const stops = new Map<string, () => void>()
+  const ids = computed(() => watchedIds().sort().join(','))
+  watch(ids, (value) => {
+    const wanted = new Set(value ? value.split(',') : [])
+    for (const [id, stop] of stops) {
+      if (wanted.has(id)) continue
+      stop()
+      stops.delete(id)
+    }
+    for (const id of wanted) {
+      if (!stops.has(id)) stops.set(id, listenTournament(id, table => burst.push(table)))
+    }
+  }, { immediate: true })
   setInterval(() => {
-    if (document.visibilityState !== 'visible') return
-    void pullRegistrations()
-    void pullResultReports()
-  }, 15_000)
+    if (document.visibilityState !== 'visible' || !canWrite.value) return
+    const live = stops.size > 0 && [...stops.keys()].every(isLive)
+    if (!pollDue(lastPoll, Date.now(), live)) return
+    lastPoll = Date.now()
+    run(['tournaments', 'registrations', 'result_reports'])
+  }, 2_000)
+  // Voltando para a aba (ou o celular saindo do descanso), busca na hora.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || !canWrite.value) return
+    lastPoll = Date.now()
+    run(['tournaments', 'registrations', 'result_reports'])
+  })
 }
 
 export function useCloudSync() {

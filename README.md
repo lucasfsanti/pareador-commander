@@ -104,7 +104,8 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
     torneio, o botão **Inscrever-me** faz o mesmo: preenche o nome e o e-mail do cadastro do organizador e
     liga a inscrição à conta dele (sem precisar de internet na hora);
   - **acompanhamento ao vivo**: a mesma página mostra a mesa e o assento do jogador, a classificação e
-    as rodadas; **listas só ficam públicas com o torneio encerrado** (antes disso, só o próprio jogador vê
+    as rodadas, e se atualiza na hora quando o organizador salva, alguém se inscreve ou lança um resultado
+    (aviso do banco pelo Realtime; sem ele, a cada 10 s); **listas só ficam públicas com o torneio encerrado** (antes disso, só o próprio jogador vê
     a dele, na página de jogador). No celular o topo fica enxuto (só o nome do torneio e os botões, em
     ícone) para o card "Sua mesa" caber inteiro na tela, com as abas logo abaixo;
   - **cabeçalho**: dois botões separados, **Salvar online** (só organizadores: mostra o envio ao histórico
@@ -114,7 +115,7 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
     (vencedor, empate ou, na pontuação por colocação, a ordem da mesa) da rodada em andamento. Enquanto
     ninguém lançou, o card já abre no lançamento; depois, mostra o resultado lançado com **Confirmar** e
     **Lançar outro resultado**, e cada um pode desfazer o seu. **Sem contestação, vale sozinho**: o app do
-    organizador recebe os lançamentos a cada 15 s, aplica na mesa ("Lançado pelos jogadores") e avisa.
+    organizador recebe os lançamentos na hora (sem o aviso ao vivo, em até 10 s), aplica na mesa ("Lançado pelos jogadores") e avisa.
     **Lançar um resultado diferente é contestar**, até o fim da rodada: a mesa volta a ficar sem
     resultado e o organizador vê as versões, escolhe uma ou lança outra. Depois que o organizador lança a
     mesa, os lançamentos não mudam mais nada. Sem internet, o organizador lança como sempre

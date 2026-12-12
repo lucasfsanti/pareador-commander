@@ -2,8 +2,8 @@
 
 O app do organizador continua **local-first**: durante o evento tudo é salvo no navegador
 (localStorage), com ou sem internet. Com o Supabase configurado e um **organizador logado**, cada
-torneio alterado é enviado ao banco alguns segundos depois da última mudança — e, se a internet
-cair, quando ela voltar.
+torneio alterado é enviado ao banco 1 s depois da última mudança (na hora, quando a mudança veio de
+uma inscrição ou de um resultado lançado pelos jogadores) — e, se a internet cair, quando ela voltar.
 
 Com isso, o site ganha um lado público:
 
@@ -12,11 +12,14 @@ Com isso, o site ganha um lado público:
   com o mesmo e-mail herda o próprio histórico.
 - **Inscrição pelo celular.** Na página pública do evento (`/eventos/:id`) o jogador logado (organizador
   também) se inscreve mandando a lista (formato MTG Arena, validada na hora), pode trocar a lista e cancelar enquanto as
-  inscrições estiverem abertas. O app do organizador baixa as inscrições a cada 15 s e elas entram
+  inscrições estiverem abertas. O app do organizador recebe as inscrições na hora e elas entram
   no torneio sozinhas (com um aviso na tela).
 - **Acompanhamento ao vivo.** A mesma página mostra a rodada atual com **a mesa e o assento do
-  jogador** em destaque, a classificação e as rodadas anteriores. Ela se atualiza sozinha a cada 15 s.
+  jogador** em destaque, a classificação e as rodadas anteriores. Ela se atualiza sozinha, na hora.
   O timer da rodada fica só com o organizador (e no telão).
+- **Sincronização ao vivo.** O banco avisa, pelo Realtime do Supabase, quando um torneio é salvo, uma
+  inscrição muda ou um resultado é lançado (veja [Sincronização ao vivo](#sincronização-ao-vivo)). O
+  app do organizador, os outros computadores de organizadores e a página do evento buscam na hora.
 - **Listas secretas até o fim.** Antes do torneio terminar, as listas não são gravadas em nenhuma
   tabela pública. Cada jogador vê só as próprias listas — na página de jogador dele, logado, e no
   formulário de inscrição —, e o organizador vê todas. Com o torneio encerrado, as listas ficam
@@ -122,6 +125,10 @@ navegador sozinhas (continuam no site e são baixadas de novo ao abrir).
        da rodada: a mesa com resultado que veio dos jogadores (`resultBy: "players"`) continua aberta a
        lançamentos. Sem ela, o resultado já vale sozinho, mas ninguém consegue contestar depois que o app do
        organizador aplicou
+   18. [`supabase/migrations/20261218000000_sincronizacao_ao_vivo.sql`](../supabase/migrations/20261218000000_sincronizacao_ao_vivo.sql) —
+       sincronização ao vivo: o banco avisa pelo Realtime quando um torneio, uma inscrição ou um lançamento
+       muda (veja [Sincronização ao vivo](#sincronização-ao-vivo)). Sem ela, o site funciona igual, só com a
+       busca periódica (a cada 10 s)
 
    (Ou, com a [CLI do Supabase](https://supabase.com/docs/guides/cli): `supabase link` e `supabase db push`.)
 3. Autenticação, em **Authentication**:
@@ -193,6 +200,31 @@ O site chama as funções com a chave pública, por isso `--no-verify-jwt`. As f
 limite. Sem o segredo `MOXFIELD_USER_AGENT`, `importar-moxfield` responde que a importação do Moxfield
 ainda não está ativa e o campo mostra como exportar a lista.
 
+### Sincronização ao vivo
+
+Com a migração 18, gravar em `tournaments`, `registrations` ou `result_reports` dispara
+`notify_tournament_change`, que manda pelo Realtime (Broadcast, `realtime.send`) um aviso no canal
+`torneio:<id do torneio>`, evento `mudou`, com `{"table": "<tabela>"}`. O aviso não leva dados: quem
+recebe busca de novo pelos caminhos de sempre, protegidos pela RLS. Por isso o canal é público (quem
+sabe o id do torneio fica sabendo só que algo mudou). Se o aviso falhar, a gravação segue normal.
+
+| Quem ouve | Aviso | O que faz |
+| --- | --- | --- |
+| App do organizador (torneios do navegador já no site e não encerrados) | `registrations` | baixa as inscrições e aplica |
+| | `result_reports` | baixa os lançamentos e aplica |
+| | `tournaments` | baixa o torneio alterado em outro computador (se aqui não houver mudança pendente) e tira os excluídos |
+| Página do evento (até o torneio encerrar) | `result_reports` | recarrega a mesa do jogador |
+| | `tournaments`, `registrations` | recarrega a página |
+
+Avisos que chegam juntos viram uma busca só. A busca periódica continua como rede de segurança: a
+cada **10 s** enquanto o canal não está ligado (sem a migração, sem internet, canal recusado) e a
+cada **60 s** com ele, só com a página visível; voltar para a aba busca na hora. Depois de aplicar uma
+inscrição ou um resultado dos jogadores, o app do organizador salva na hora, sem esperar 1 s.
+
+Em **Realtime → Settings**, deixe ligado o acesso a canais públicos (*Allow public access*, o padrão);
+desligado, o site segue com a busca a cada 10 s. Código: `app/domain/liveSync.ts`,
+`app/composables/useLiveUpdates.ts`.
+
 ## Uso
 
 Organizador:
@@ -206,7 +238,7 @@ Organizador:
 3. Ao parear a 1ª rodada as inscrições online se encerram. Inscrições que chegarem até o organizador
    sincronizar entram no suíço como inscrição atrasada.
 4. Durante a rodada, os jogadores podem lançar o resultado da própria mesa pela página do evento.
-   **Sem contestação, vale sozinho**: em até 15 s o app aplica na mesa, avisa e mostra *Lançado pelos
+   **Sem contestação, vale sozinho**: o app aplica na mesa na hora (sem o aviso ao vivo, em até 10 s), avisa e mostra *Lançado pelos
    jogadores*. Se alguém da mesa lançar um resultado diferente (contestação), a mesa volta a ficar sem
    resultado, com as versões e quem lançou cada uma: **Confirmar** escolhe uma, e os controles de sempre
    lançam outra. O que você lança não muda mais com os lançamentos dos jogadores. Desfazer o pareamento
@@ -217,8 +249,8 @@ Organizador:
    ícone. O login fica guardado e continua valendo se o app abrir sem internet.
 
 Jogador: **Eventos** (menu) → evento → **Entrar ou criar conta** → colar a lista → **Inscrever-me**.
-Durante o torneio, a mesma página mostra a mesa dele e o botão **Lançar resultado** (ou **Concordo**
-com o que um colega de mesa já lançou). O resultado só vale quando o organizador confirma. **Minha conta** lista as inscrições e leva ao
+Durante o torneio, a mesma página mostra a mesa dele e o botão **Lançar resultado** (ou **Confirmar**
+com o que um colega de mesa já lançou). Sem contestação, o resultado vale sem o organizador. **Minha conta** lista as inscrições e leva ao
 histórico pessoal, onde ele vê as próprias listas mesmo antes de o torneio terminar.
 
 - **Excluir torneios** (torneios de teste ou criados por engano): botão **Excluir** na aba Regras da
@@ -230,7 +262,8 @@ histórico pessoal, onde ele vê as próprias listas mesmo antes de o torneio te
     exclusão fica pendente: vai sozinha na próxima sincronização, como os envios. Só nesse caso
     aparece um aviso.
   - As cópias locais em outros computadores de organizadores somem, sem aviso, na próxima sincronização
-    deles (ao abrir o app logado, ao voltar a internet ou a cada minuto com o app aberto), mesmo que
+    deles (na hora, com o app aberto e o aviso ao vivo ligado; ou ao abrir o app logado, ao voltar a
+    internet ou na busca periódica), mesmo que
     tenham mudanças ainda não enviadas — o torneio não volta. Para trazê-lo de volta, restaure um backup
     dele (**Restaurar backup**, na tela inicial) num navegador com organizador logado.
 - Torneios criados antes de configurar o Supabase são enviados assim que um organizador entrar
