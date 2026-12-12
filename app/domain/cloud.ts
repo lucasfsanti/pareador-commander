@@ -84,6 +84,17 @@ export function listsArePublic(t: Pick<Tournament, 'status'>): boolean {
   return t.status === 'finished'
 }
 
+/**
+ * Para onde vai quem abre o link público de um torneio (`/eventos/:id`).
+ * Com o site configurado, todo mundo fica na página pública, inclusive o
+ * organizador, que pode se inscrever como qualquer jogador. Sem o site não
+ * existe página pública: o torneio deste navegador abre na página de organizador.
+ */
+export function publicLinkRedirect(id: string, opts: { cloudEnabled: boolean; localIds: readonly string[] }): string | undefined {
+  if (opts.cloudEnabled) return undefined
+  return opts.localIds.includes(id) ? `/torneio/${id}` : undefined
+}
+
 export function publicTournament(t: Tournament): PublicTournament {
   const lists = listsArePublic(t)
   return {

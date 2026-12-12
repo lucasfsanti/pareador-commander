@@ -239,7 +239,7 @@ const REFRESH_SECONDS = 15
 interface Registered { player_id: string; name: string; commander: string | null }
 interface MyRegistration { commander: string | null; decklist: string | null; deck_url: string | null }
 
-// Organizador vai direto para a página de organizador (`?publico=1` para ver esta).
+// Sem o site configurado, o torneio deste navegador abre na página de organizador.
 definePageMeta({ middleware: 'evento' })
 
 const route = useRoute()
@@ -589,7 +589,7 @@ function downloadDecklists() {
 const publicUrl = computed(() => (import.meta.client ? cloud.publicUrl(id.value) : undefined))
 
 async function share() {
-  // Sem o `?publico=1` de quem organiza: quem recebe o link cai na página certa para o seu papel.
+  // Links antigos de "Ver página pública" tinham `?publico=1`, que não é mais usado.
   const link = new URL(window.location.href)
   link.searchParams.delete('publico')
   const url = link.toString()
