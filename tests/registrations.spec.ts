@@ -36,6 +36,20 @@ describe('inscrições online', () => {
     expect(t.players[0]).toMatchObject({ name: 'Jogador 1', playerId: 'conta-1', source: 'manual', decklist: reg(1).decklist })
   })
 
+  it('organizador inscrito pela página de organizador fica ligado à conta e a sincronização não o tira', () => {
+    const t = createTournament()
+    addPlayer(t, { name: 'Organizador', email: 'org@x.com', source: 'manual', playerId: 'conta-org' })
+    // Sem inscrição online dele: continua inscrito.
+    expect(applyRegistrations(t, [reg(1)]).removed).toHaveLength(0)
+    expect(t.players.map(p => p.playerId)).toEqual(['conta-org', 'conta-1'])
+    // Inscrito de novo pelo link público: mesma inscrição, não duplica.
+    const again = applyRegistrations(t, [reg(1), reg(9, { playerId: 'conta-org', name: 'Organizador', email: 'org@x.com' })])
+    expect(again.added).toHaveLength(0)
+    expect(t.players).toHaveLength(2)
+    // Não dá para inscrever a mesma conta duas vezes pela página de organizador.
+    expect(addPlayer(t, { name: 'Outro nome', playerId: 'conta-org' })).toBeNull()
+  })
+
   it('nome vem sempre do cadastro; lista só muda quando o jogador muda a inscrição', () => {
     const t = createTournament()
     applyRegistrations(t, [reg(1)])

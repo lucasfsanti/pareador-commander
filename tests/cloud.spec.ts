@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { contentHash, publicTournament, toCloudPayload } from '../app/domain/cloud'
+import { contentHash, publicLinkRedirect, publicTournament, toCloudPayload } from '../app/domain/cloud'
 import { seededRng } from '../app/domain/random'
 import { addPlayer, advance, createTournament, currentRound, dropPlayer, reportResult } from '../app/domain/tournament'
 import type { Tournament } from '../app/domain/types'
@@ -128,5 +128,17 @@ describe('envio para o histórico (Supabase)', () => {
     expect(contentHash(JSON.parse(JSON.stringify(t)))).toBe(before)
     t.players[0]!.commander = 'Outro'
     expect(contentHash(t)).not.toBe(before)
+  })
+})
+
+describe('link público do torneio', () => {
+  it('com o site, ninguém é redirecionado: o organizador pode se inscrever como jogador', () => {
+    expect(publicLinkRedirect('abc', { cloudEnabled: true, localIds: ['abc'] })).toBeUndefined()
+    expect(publicLinkRedirect('abc', { cloudEnabled: true, localIds: [] })).toBeUndefined()
+  })
+
+  it('sem o site, o torneio deste navegador abre na página de organizador', () => {
+    expect(publicLinkRedirect('abc', { cloudEnabled: false, localIds: ['abc'] })).toBe('/torneio/abc')
+    expect(publicLinkRedirect('abc', { cloudEnabled: false, localIds: ['xyz'] })).toBeUndefined()
   })
 })

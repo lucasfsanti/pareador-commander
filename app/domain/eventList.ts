@@ -49,3 +49,14 @@ export function mergeEventRows(cloud: EventRow[], local: Tournament[], isPending
     return (b.created_at ?? '').localeCompare(a.created_at ?? '')
   })
 }
+
+/**
+ * Para onde leva o cartão de um torneio em Eventos. Todo mundo, organizador
+ * também, abre a página pública (`open`); o organizador tem ainda o botão
+ * "Gerenciar" (`manage`). Torneio que ainda não está no site (só neste
+ * navegador) não tem página pública: o cartão abre a página de organizador.
+ */
+export function eventCardLinks(id: string, opts: { onSite: boolean; organizer: boolean }): { open: string; manage?: string } {
+  if (!opts.onSite) return { open: `/torneio/${id}` }
+  return { open: `/eventos/${id}`, manage: opts.organizer ? `/torneio/${id}` : undefined }
+}

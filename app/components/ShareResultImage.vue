@@ -64,10 +64,9 @@ const previewUrl = ref('')
 const standings = computed(() => computeStandings(props.tournament))
 
 // ---------- premiados (torneio sem top cut) ----------
-const cloud = useCloudSync()
 const hasTopCut = computed(() => finishGroups(props.tournament).size > 0)
-/** Só organizadores definem os premiados (sem o histórico online, o app é só do organizador). */
-const canSetPrize = computed(() => !hasTopCut.value && (!cloud.enabled.value || cloud.isOrganizer.value))
+/** A imagem só é gerada na página de organizador; lá ele define os premiados. */
+const canSetPrize = computed(() => !hasTopCut.value)
 const maxPrize = computed(() => Math.max(0, props.tournament.players.length - 1))
 const prizeTop = ref(0)
 

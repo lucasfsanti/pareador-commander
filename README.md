@@ -69,11 +69,11 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
   Vale para as páginas do torneio, a imagem compartilhada, o CSV (com a coluna `posicao_suico`) e o histórico
   online (páginas de jogador e de comandante).
 - **Drop** de jogadores, desfazer pareamento, reabrir torneio.
-- **Compartilhar resultado** (torneio encerrado, na página do organizador e na pública): gera uma imagem
+- **Compartilhar resultado** (torneio encerrado, só na página do organizador): gera uma imagem
   PNG da classificação final, com o campeão, os finalistas, a linha do top cut e as artes dos comandantes,
   desenhada no canvas na identidade da Liga (uma coluna até 20 jogadores, duas acima disso). No celular abre a
   folha de compartilhamento (WhatsApp) com uma legenda e o link; no computador, copia ou baixa a imagem.
-  Em torneio sem top cut, a janela da imagem tem, só para organizadores, o campo **Premiados**: quantos
+  Em torneio sem top cut, a janela da imagem na página de organizador tem o campo **Premiados**: quantos
   jogadores premiam, marcados com a linha "Top N" (lembrado por torneio neste navegador).
 - **Arte do comandante atrás do nome** do jogador (mesas, classificação, telão, inscrição):
   arte do Scryfall (*art crop*) com degradê de transparência — 0% no início, 18% onde o nome
@@ -98,6 +98,11 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
     inscreveu**, escolhida num menu que mostra o comandante e o nome e a data do último torneio em que
     ela foi inscrita; a lista escolhida aparece no campo da lista para conferir ou editar
     (a mesma lista exportada de novo, com outras coleções ou outra ordem, conta como uma só);
+    **nas páginas públicas o organizador vê e pode o mesmo que qualquer jogador** (inscrever só a si
+    mesmo, lançar só a própria mesa, ver só a própria lista antes do fim), com um botão **Gerenciar** a
+    mais, que leva à página de organizador (em Eventos, a engrenagem de cada cartão). Na tela de inscrição do
+    torneio, o botão **Inscrever-me** faz o mesmo: preenche o nome e o e-mail do cadastro do organizador e
+    liga a inscrição à conta dele (sem precisar de internet na hora);
   - **acompanhamento ao vivo**: a mesma página mostra a mesa e o assento do jogador, a classificação e
     as rodadas; **listas só ficam públicas com o torneio encerrado** (antes disso, só o próprio jogador vê
     a dele, na página de jogador);

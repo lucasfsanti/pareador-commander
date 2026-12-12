@@ -10,8 +10,8 @@ Com isso, o site ganha um lado público:
 - **Contas de jogador.** Cada jogador cria a conta em `/conta` (nome, e-mail, senha). Nome e e-mail
   vêm desse cadastro — não são digitados de novo a cada torneio. Quem já jogou antes e cria a conta
   com o mesmo e-mail herda o próprio histórico.
-- **Inscrição pelo celular.** Na página pública do evento (`/eventos/:id`) o jogador logado se inscreve
-  mandando a lista (formato MTG Arena, validada na hora), pode trocar a lista e cancelar enquanto as
+- **Inscrição pelo celular.** Na página pública do evento (`/eventos/:id`) o jogador logado (organizador
+  também) se inscreve mandando a lista (formato MTG Arena, validada na hora), pode trocar a lista e cancelar enquanto as
   inscrições estiverem abertas. O app do organizador baixa as inscrições a cada 15 s e elas entram
   no torneio sozinhas (com um aviso na tela).
 - **Acompanhamento ao vivo.** A mesma página mostra a rodada atual com **a mesa e o assento do
@@ -56,10 +56,17 @@ nome do próprio cadastro).
 
 Se o mesmo torneio for alterado em dois computadores ao mesmo tempo, vale o último envio.
 
-A lista de torneios é uma só, **Eventos**. O organizador sempre abre a página de organizador do
-torneio (`/torneio/:id`), inclusive pelo link público: se o torneio não está naquele navegador, ele é
-baixado do histórico na hora. Para ver o evento como os jogadores, use **Ver página pública**
-(`/eventos/:id?publico=1`). Jogadores sempre vão para a página pública. Para o organizador, Eventos
+A lista de torneios é uma só, **Eventos**. A página pública e a de organizador são separadas: nas
+páginas públicas (Eventos, `/eventos/:id`, jogador, comandante) o organizador vê e pode o mesmo que
+qualquer jogador — inscreve só a si mesmo, lança só a própria mesa e, antes do fim, vê só a própria
+lista —, com um botão **Gerenciar** a mais (em Eventos, a engrenagem de cada cartão), que abre a
+página de organizador (`/torneio/:id`). Se o torneio não está naquele navegador, ele é baixado do
+histórico na hora. O banco continua deixando o organizador ler tudo (a página de organizador precisa);
+quem filtra nas páginas públicas é o app. Torneio que ainda não foi para o site não tem página
+pública: o cartão abre direto a página de organizador.
+**Ver página pública**, na página de organizador, abre o link público. Na tela de inscrição do torneio,
+**Inscrever-me** inscreve o organizador logado com o nome e o e-mail do cadastro, ligado à conta dele
+(`playerId`), como se tivesse se inscrito pelo link. Para o organizador, Eventos
 também lista os torneios deste navegador ainda não enviados ao site (sem internet, por exemplo).
 Cópias de torneios encerrados, sem mudanças a enviar e paradas há mais de um dia saem do
 navegador sozinhas (continuam no site e são baixadas de novo ao abrir).
@@ -206,9 +213,8 @@ Durante o torneio, a mesma página mostra a mesa dele e o botão **Lançar resul
 com o que um colega de mesa já lançou). O resultado só vale quando o organizador confirma. **Minha conta** lista as inscrições e leva ao
 histórico pessoal, onde ele vê as próprias listas mesmo antes de o torneio terminar.
 
-- **Excluir torneios** (torneios de teste ou criados por engano): botão **Excluir** na aba Regras do
-  torneio, na página pública do evento (organizadores) ou na lixeira de cada cartão em **Eventos**
-  (organizadores). É uma ação só: o torneio some na hora deste navegador e do banco — página pública,
+- **Excluir torneios** (torneios de teste ou criados por engano): botão **Excluir** na aba Regras da
+  página de organizador. É uma ação só: o torneio some na hora deste navegador e do banco — página pública,
   inscrições online, **todas as listas enviadas para ele** (na inscrição, no torneio e na cópia do
   organizador), mesas e resultados. Jogadores sem conta que só tinham esse torneio saem do cadastro;
   contas de jogador continuam.

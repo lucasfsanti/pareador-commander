@@ -60,10 +60,11 @@
                   <UIcon name="ic:round-cloud-upload" class="size-5 cg-muted" aria-label="A enviar" />
                 </UTooltip>
                 <span class="cg-muted cg-num">{{ t.date ? formatDate(t.date) : '' }}</span>
-                <UTooltip v-if="canDelete" text="Excluir">
+                <!-- Organizador: a página pública é igual à de todos, com acesso à página de organizador. -->
+                <UTooltip v-if="manageLink(t.id)" text="Gerenciar">
                   <UButton
-                    size="xs" color="error" variant="ghost" icon="ic:round-delete-outline" aria-label="Excluir"
-                    :loading="deletingId === t.id" @click.prevent.stop="removeTournament(t)"
+                    size="xs" variant="ghost" icon="ic:round-settings" aria-label="Gerenciar"
+                    @click.prevent.stop="openManage(t.id)"
                   />
                 </UTooltip>
               </span>
@@ -178,7 +179,7 @@
 <script setup lang="ts">
 import { commanderPath } from '~/domain/commanderStats'
 import { commanderLabel } from '~/domain/commanders'
-import { mergeEventRows, type EventRow } from '~/domain/eventList'
+import { eventCardLinks, mergeEventRows, type EventRow } from '~/domain/eventList'
 import { collectTags } from '~/domain/tags'
 interface PlayerStats {
   id: string
@@ -208,7 +209,6 @@ const toast = useToast()
 const { tournaments: localTournaments, importBackup } = useTournaments()
 /** Organiza (ou o app está só neste navegador, ou já há torneios criados aqui): cria, restaura e exclui. */
 const canOrganize = computed(() => !cloud.enabled.value || cloud.isOrganizer.value || localTournaments.value.length > 0)
-const canDelete = computed(() => !cloud.enabled.value || cloud.isOrganizer.value)
 
 const tabs = [
   { label: 'Torneios', icon: 'ic:round-emoji-events', value: 'tournaments' },
@@ -282,20 +282,6 @@ const allPlayers = computed(() => (tagFilter.active.value ? tagged.value?.player
 const allCommanders = computed(() => (tagFilter.active.value ? tagged.value?.commanders : data.value?.commanders) ?? [])
 
 const normalize = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-const deletingId = ref<string>()
-
-/** Organizador: exclui o torneio (útil para torneios de teste). */
-async function removeTournament(t: EventRow) {
-  if (!confirm(`Excluir “${t.name}”?\n\nSomem os jogadores, as inscrições, as listas, as mesas e os resultados deste torneio. Esta ação não pode ser desfeita.`)) return
-  deletingId.value = t.id
-  try {
-    await cloud.deleteTournament(t.id, { online: cloudIds.value.has(t.id) })
-    if (sb) await refresh()
-  }
-  finally {
-    deletingId.value = undefined
-  }
-}
 
 /** Os do site mais os deste navegador ainda não enviados (ou com mudanças a enviar, que valem as daqui). */
 const rows = computed(() => mergeEventRows(data.value?.tournaments ?? [], localTournaments.value, cloud.isPending))
@@ -303,10 +289,17 @@ const cloudIds = computed(() => new Set((data.value?.tournaments ?? []).map(t =>
 // Excluído aqui com a exclusão ainda pendente: já some da lista.
 const allTournaments = computed(() => rows.value.filter(t => !cloud.isDeleting(t.id) && tagFilter.matches(t.tags)))
 
-/** Quem organiza vai para a página de organizador; os jogadores, para a página pública. */
+/** O cartão abre a página pública; o torneio que ainda não está no site (só neste navegador) não tem uma. */
 function cardLink(id: string) {
-  const organizer = !cloud.enabled.value || cloud.isOrganizer.value || localTournaments.value.some(t => t.id === id)
-  return organizer ? `/torneio/${id}` : `/eventos/${id}`
+  return eventCardLinks(id, { onSite: cloudIds.value.has(id), organizer: cloud.isOrganizer.value }).open
+}
+/** Botão "Gerenciar" do cartão (só organizadores, e só quando o cartão abre a página pública). */
+function manageLink(id: string) {
+  return eventCardLinks(id, { onSite: cloudIds.value.has(id), organizer: cloud.isOrganizer.value }).manage
+}
+function openManage(id: string) {
+  const to = manageLink(id)
+  if (to) void navigateTo(to)
 }
 
 async function importFile(event: Event) {

@@ -5,7 +5,7 @@
     </p>
     <div class="hint__acts">
       <UButton to="/eventos" label="Voltar aos eventos" />
-      <UButton v-if="cloud.enabled.value" :to="`/eventos/${id}?publico=1`" variant="outline" icon="ic:round-public" label="Ver página pública" />
+      <UButton v-if="cloud.enabled.value" :to="`/eventos/${id}`" variant="outline" icon="ic:round-public" label="Ver página pública" />
     </div>
   </div>
 </template>

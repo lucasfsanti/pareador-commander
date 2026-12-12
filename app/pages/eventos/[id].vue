@@ -15,9 +15,9 @@
         </p>
       </div>
       <div class="cg-hero__acts">
-        <ShareResultImage v-if="t.status === 'finished'" :tournament="t" :url="publicUrl" />
         <UButton size="lg" variant="outline" icon="ic:round-share" :label="t.status === 'finished' ? 'Link' : 'Compartilhar'" @click="share" />
-        <UButton v-if="cloud.isOrganizer.value" :to="`/torneio/${t.id}`" size="lg" icon="ic:round-edit" label="Página do organizador" />
+        <!-- Única diferença para o organizador nas páginas públicas: o acesso à página de organizador. -->
+        <UButton v-if="cloud.isOrganizer.value" :to="`/torneio/${t.id}`" size="lg" icon="ic:round-settings" label="Gerenciar" />
       </div>
     </section>
 
@@ -239,7 +239,7 @@ const REFRESH_SECONDS = 15
 interface Registered { player_id: string; name: string; commander: string | null }
 interface MyRegistration { commander: string | null; decklist: string | null; deck_url: string | null }
 
-// Organizador vai direto para a página de organizador (`?publico=1` para ver esta).
+// Sem o site configurado, o torneio deste navegador abre na página de organizador.
 definePageMeta({ middleware: 'evento' })
 
 const route = useRoute()
@@ -308,7 +308,7 @@ const sortedPods = computed(() => {
 })
 
 // ---------- resultado da minha mesa ----------
-/** Lançamentos da mesa do jogador logado na rodada atual (o banco só devolve os da mesa dele). */
+/** Lançamentos da mesa do jogador logado na rodada atual. */
 const myTableReports = ref<ResultReport[]>([])
 const reporting = ref(false)
 
@@ -318,9 +318,10 @@ async function loadMyTableReports() {
     myTableReports.value = []
     return
   }
+  // Só a mesa do jogador: o organizador, que pelo banco lê todas, aqui vê como qualquer jogador.
   const { data: rows, error: e } = await sb.from('result_reports')
     .select('round_number, table_number, entry_id, result, updated_at')
-    .eq('tournament_id', id.value).eq('round_number', r.number)
+    .eq('tournament_id', id.value).eq('round_number', r.number).eq('table_number', myPod.value.table)
   if (e) return
   myTableReports.value = ((rows ?? []) as { round_number: number; table_number: number; entry_id: string; result: PodResult; updated_at: string }[])
     .map(row => ({ round: row.round_number, table: row.table_number, entryId: row.entry_id, result: row.result, updatedAt: row.updated_at }))
@@ -585,11 +586,8 @@ function downloadDecklists() {
 }
 
 
-/** Endereço da página (sem a aba nem outros parâmetros), para a imagem do resultado. */
-const publicUrl = computed(() => (import.meta.client ? cloud.publicUrl(id.value) : undefined))
-
 async function share() {
-  // Sem o `?publico=1` de quem organiza: quem recebe o link cai na página certa para o seu papel.
+  // Links antigos de "Ver página pública" tinham `?publico=1`, que não é mais usado.
   const link = new URL(window.location.href)
   link.searchParams.delete('publico')
   const url = link.toString()
