@@ -56,8 +56,13 @@ funcionando enquanto o domínio estiver configurado.
 
 Remover o domínio em Settings → Pages, apagar a variável `PAGES_BASE_URL` e rodar o workflow de novo.
 
-## Counter-Time-Walk
+## Counter-Time-Walk (timer.countergamehouse.com.br)
 
-Não muda: o domínio é por repositório, e o timer continua em `lucasfsanti.github.io/Counter-Time-Walk/`.
-Dentro do pareador ele vem no build (layer). Não configure domínio no repositório `lucasfsanti.github.io`
-(site de usuário): isso moveria todos os sites do usuário.
+O timer standalone muda do mesmo jeito, no repositório Counter-Time-Walk: o workflow dele lê a mesma variável
+`PAGES_BASE_URL` (sem ela, `/Counter-Time-Walk/`). DNS: `CNAME timer → lucasfsanti.github.io`, DNS only (a
+verificação do domínio já cobre o subdomínio). Troca: variável `/`, Custom domain
+`timer.countergamehouse.com.br`, rodar "Deploy to GitHub Pages" na `master`, e depois Enforce HTTPS.
+
+Dentro do pareador o timer vem no build (layer) e não depende do endereço do Time Walk: as duas trocas são
+independentes. Não configure domínio no repositório `lucasfsanti.github.io` (site de usuário): isso moveria
+todos os sites do usuário.
