@@ -1,10 +1,10 @@
 <template>
-  <UModal v-model:open="open" :title="titulo" :description="descricao" :ui="{ content: 'sm:max-w-xl', description: 'pe-12' }">
+  <UModal v-model:open="open" title="Novidades do Pareador" :description="descricao" :ui="{ content: 'sm:max-w-xl', description: 'pe-12' }">
     <template #body>
       <div class="novidades">
         <section v-for="n in avisos" :key="n.id" :class="{ 'is-lido': lida(n.id) }">
           <header>
-            <h3>{{ n.titulo === 'Novidades do Pareador' ? 'Aviso' : n.titulo }} de {{ dataCurta(n.id) }}</h3>
+            <h3>Novidades de {{ dataCurta(n.id) }}</h3>
             <span v-if="lida(n.id)" class="novidades__lido"><UIcon name="ic:round-check" class="size-4" /> Lido</span>
             <!-- Com um aviso só, o botão do rodapé basta. -->
             <UButton v-else-if="avisos.length > 1" size="sm" variant="outline" icon="ic:round-done" label="Marcar como lido" @click="marcarLidas([n.id])" />
@@ -37,7 +37,6 @@ const { open, avisos, lidas, organizador, userId, carregar, marcarLidas, abrirNa
 
 const lida = (id: string) => lidas.value.includes(id)
 const pendentes = computed(() => avisos.value.filter(n => !lida(n.id)))
-const titulo = computed(() => 'Novidades do Pareador')
 const descricao = computed(() => (pendentes.value.length
   ? 'Marque como lido para não ver de novo. O que você não marcar volta na próxima vez que abrir o site.'
   : 'Tudo lido por aqui.'))

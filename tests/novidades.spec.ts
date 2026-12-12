@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { juntarLidas, lerLidas, NOVIDADES, type Novidade, novidadesNaoLidas, ordenarNovidades } from '../app/domain/novidades'
 
-const aviso = (id: string): Novidade => ({ id, titulo: id, itens: [{ titulo: 'Item', texto: 'texto' }] })
+const aviso = (id: string): Novidade => ({ id, itens: [{ titulo: 'Item', texto: 'texto' }] })
 const lista = [aviso('2026-12-12'), aviso('2026-12-20'), aviso('2026-12-15'), aviso('2026-12-20-b')]
 
 describe('avisos de novidades', () => {

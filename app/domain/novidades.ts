@@ -18,8 +18,6 @@ export interface ItemNovidade {
 export interface Novidade {
   /** Identificador que dá a ordem: `AAAA-MM-DD`, com sufixo (`-b`) para um segundo aviso no mesmo dia. */
   id: string
-  /** Título da janela. */
-  titulo: string
   itens: ItemNovidade[]
 }
 
@@ -27,7 +25,6 @@ export interface Novidade {
 export const NOVIDADES: Novidade[] = [
   {
     id: '2026-12-12',
-    titulo: 'Novidades do Pareador',
     itens: [
       { titulo: 'Jogadores lançam o resultado da mesa', texto: 'pela página do evento. O resultado vale na hora; você só decide as mesas contestadas, e o que você lança é a palavra final.' },
       { titulo: 'Telão com a classificação final', texto: 'quando o torneio acaba.' },
