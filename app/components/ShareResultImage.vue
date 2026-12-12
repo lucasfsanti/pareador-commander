@@ -52,9 +52,7 @@ const props = withDefaults(defineProps<{
   url?: string
   label?: string
   variant?: 'solid' | 'outline'
-  /** Na página de organizador: define os premiados. Nas páginas públicas, o organizador vê como qualquer jogador. */
-  manage?: boolean
-}>(), { url: undefined, label: 'Compartilhar resultado', variant: 'solid', manage: false })
+}>(), { url: undefined, label: 'Compartilhar resultado', variant: 'solid' })
 
 const toast = useToast()
 const open = ref(false)
@@ -67,8 +65,8 @@ const standings = computed(() => computeStandings(props.tournament))
 
 // ---------- premiados (torneio sem top cut) ----------
 const hasTopCut = computed(() => finishGroups(props.tournament).size > 0)
-/** Só na página de organizador se definem os premiados. */
-const canSetPrize = computed(() => !hasTopCut.value && props.manage)
+/** A imagem só é gerada na página de organizador; lá ele define os premiados. */
+const canSetPrize = computed(() => !hasTopCut.value)
 const maxPrize = computed(() => Math.max(0, props.tournament.players.length - 1))
 const prizeTop = ref(0)
 

@@ -69,7 +69,7 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
   Vale para as páginas do torneio, a imagem compartilhada, o CSV (com a coluna `posicao_suico`) e o histórico
   online (páginas de jogador e de comandante).
 - **Drop** de jogadores, desfazer pareamento, reabrir torneio.
-- **Compartilhar resultado** (torneio encerrado, na página do organizador e na pública): gera uma imagem
+- **Compartilhar resultado** (torneio encerrado, só na página do organizador): gera uma imagem
   PNG da classificação final, com o campeão, os finalistas, a linha do top cut e as artes dos comandantes,
   desenhada no canvas na identidade da Liga (uma coluna até 20 jogadores, duas acima disso). No celular abre a
   folha de compartilhamento (WhatsApp) com uma legenda e o link; no computador, copia ou baixa a imagem.

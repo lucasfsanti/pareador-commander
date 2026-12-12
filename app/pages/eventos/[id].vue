@@ -15,7 +15,6 @@
         </p>
       </div>
       <div class="cg-hero__acts">
-        <ShareResultImage v-if="t.status === 'finished'" :tournament="t" :url="publicUrl" />
         <UButton size="lg" variant="outline" icon="ic:round-share" :label="t.status === 'finished' ? 'Link' : 'Compartilhar'" @click="share" />
         <!-- Única diferença para o organizador nas páginas públicas: o acesso à página de organizador. -->
         <UButton v-if="cloud.isOrganizer.value" :to="`/torneio/${t.id}`" size="lg" icon="ic:round-settings" label="Gerenciar" />
@@ -586,9 +585,6 @@ function downloadDecklists() {
   downloadFile(`${slugify(t.value!.settings.name)}-${t.value!.settings.date}-listas.txt`, decklistsText(t.value!.players), 'text/plain')
 }
 
-
-/** Endereço da página (sem a aba nem outros parâmetros), para a imagem do resultado. */
-const publicUrl = computed(() => (import.meta.client ? cloud.publicUrl(id.value) : undefined))
 
 async function share() {
   // Links antigos de "Ver página pública" tinham `?publico=1`, que não é mais usado.
