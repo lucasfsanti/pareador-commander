@@ -201,7 +201,7 @@
     </section>
 
     <p v-if="t.status !== 'finished'" class="cg-on-casa-muted note">
-      Atualiza sozinho a cada {{ REFRESH_SECONDS }} s<template v-if="lastLoaded"> · última atualização às {{ lastLoaded }}</template>.
+      {{ isLive(id) ? 'Atualiza sozinho, ao vivo' : `Atualiza sozinho a cada ${POLL_FALLBACK_MS / 1000} s` }}<template v-if="lastLoaded"> · última atualização às {{ lastLoaded }}</template>.
     </p>
 
     <DeckListModal
@@ -235,12 +235,12 @@ import { importableLink, parseDeckLink } from '~~/supabase/functions/_shared/imp
 import { decklistsText } from '~/domain/exporters'
 import { finalCutLine, finalistIds, finalStandings, recordsBeforeRounds } from '~/domain/standings'
 import { effectiveTopCut } from '~/domain/topcut'
+import { coalesce, pollDue, POLL_FALLBACK_MS, type LiveTable } from '~/domain/liveSync'
 import type { ResultReport } from '~/domain/resultReports'
 import { activePlayers, currentRound, resultKindFor } from '~/domain/tournament'
 import type { Pod, PodResult, Tournament } from '~/domain/types'
 
 const DECK_PLACEHOLDER = 'Commander\n1 Kinnan, Bonder Prodigy (IKO) 192\n\nDeck\n1 Arcane Signet (ELD) 331\n1 Sol Ring (C21) 263\n…'
-const REFRESH_SECONDS = 15
 
 interface Registered { player_id: string; name: string; commander: string | null }
 interface MyRegistration { commander: string | null; decklist: string | null; deck_url: string | null }
@@ -280,19 +280,40 @@ const { data, pending, error: fetchError, refresh } = useAsyncData(
 const error = computed(() => fetchError.value?.message)
 const t = computed(() => data.value?.tournament)
 
-// Acompanhamento ao vivo: recarrega enquanto o torneio não termina e a página está visível.
+// Acompanhamento ao vivo, enquanto o torneio não termina: o banco avisa quando algo muda
+// (`domain/liveSync.ts`) e a página busca na hora. A busca periódica fica como rede de
+// segurança (10 s sem o aviso ao vivo, 60 s com ele), só com a página visível.
+const following = computed(() => !!t.value && t.value.status !== 'finished')
+let lastPoll = Date.now()
+function reload() {
+  lastPoll = Date.now()
+  if (!pending.value) void refresh()
+}
+const liveBurst = coalesce((tables: Set<LiveTable>) => {
+  // Só um lançamento: basta a mesa do jogador (o resto muda quando o organizador salvar).
+  if (tables.size === 1 && tables.has('result_reports')) void loadMyTableReports()
+  else reload()
+})
+let stopLive: (() => void) | undefined
+watch([following, id], ([on]) => {
+  stopLive?.()
+  stopLive = on ? listenTournament(id.value, table => liveBurst.push(table)) : undefined
+})
 const onVisible = () => {
-  if (document.visibilityState === 'visible' && t.value && t.value.status !== 'finished') void refresh()
+  if (document.visibilityState === 'visible' && following.value) reload()
 }
 let poll: ReturnType<typeof setInterval> | undefined
 onMounted(() => {
   poll = setInterval(() => {
-    if (document.visibilityState === 'visible' && t.value?.status !== 'finished' && !pending.value) void refresh()
-  }, REFRESH_SECONDS * 1000)
+    if (document.visibilityState !== 'visible' || !following.value) return
+    if (pollDue(lastPoll, Date.now(), isLive(id.value))) reload()
+  }, 2_000)
   document.addEventListener('visibilitychange', onVisible)
 })
 onBeforeUnmount(() => {
   clearInterval(poll)
+  stopLive?.()
+  liveBurst.cancel()
   document.removeEventListener('visibilitychange', onVisible)
 })
 
@@ -332,7 +353,7 @@ async function loadMyTableReports() {
   myTableReports.value = ((rows ?? []) as { round_number: number; table_number: number; entry_id: string; result: PodResult; updated_at: string }[])
     .map(row => ({ round: row.round_number, table: row.table_number, entryId: row.entry_id, result: row.result, updatedAt: row.updated_at }))
 }
-// A cada atualização da página (15 s) e quando o jogador entra na conta.
+// A cada atualização da página e quando o jogador entra na conta.
 watch([data, myEntryId], loadMyTableReports, { immediate: true })
 
 async function sendResult(result: PodResult) {
