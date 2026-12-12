@@ -88,7 +88,7 @@
           <template #hint>
             <PasteButton @paste="pasteDecklist" />
           </template>
-          <UTextarea v-model="form.decklist" :rows="10" class="w-full font-mono text-xs" :placeholder="DECK_PLACEHOLDER" />
+          <DeckTextarea v-model="form.decklist" :issues="deck?.lineIssues" :placeholder="DECK_PLACEHOLDER" />
         </UFormField>
         <DeckCheck v-if="deck" :deck="deck" />
         <UFormField v-if="!deck?.commanders.length" label="Comandante" help="Quando a lista não identifica o comandante. Busque e escolha na lista do Scryfall; para partner ou Background, escolha os dois.">

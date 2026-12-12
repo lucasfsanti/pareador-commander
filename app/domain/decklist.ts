@@ -54,6 +54,13 @@ export interface ParsedDeck {
   companionCount: number
   errors: string[]
   warnings: string[]
+  /** Linhas com problema (a partir de 1) e uma nota curta, para marcar no próprio campo da lista. */
+  lineIssues: LineIssue[]
+}
+
+export interface LineIssue {
+  line: number
+  note: string
 }
 
 type ParseSection = DeckSection | 'about' | 'side'
@@ -137,6 +144,7 @@ export function parseArenaDecklist(text: string): ParsedDeck {
   const side: DeckCard[] = []
   const errors: string[] = []
   const warnings: string[] = []
+  const lineIssues: LineIssue[] = []
   let deckName: string | undefined
   let section: ParseSection | undefined
   let sawHeader = false
@@ -163,11 +171,13 @@ export function parseArenaDecklist(text: string): ParsedDeck {
     const match = marks.line.match(CARD_LINE)
     if (!match) {
       errors.push(`Linha ${i + 1} não reconhecida: “${trimmed}”`)
+      lineIssues.push({ line: i + 1, note: 'linha não reconhecida' })
       return
     }
     const quantity = Number(match[1])
     if (quantity === 0) {
       errors.push(`Linha ${i + 1} com quantidade 0: “${trimmed}”`)
+      lineIssues.push({ line: i + 1, note: 'quantidade 0' })
       return
     }
     let cardSection: DeckSection = section === 'side' ? 'sideboard' : (section ?? 'deck')
@@ -223,5 +233,5 @@ export function parseArenaDecklist(text: string): ParsedDeck {
       : `A lista tem ${mainCount} cartas contando o(s) comandante(s); precisa ter exatamente 100 (101 com companion).`)
   }
 
-  return { name: deckName, cards, commanders, mainCount, companionCount, errors, warnings }
+  return { name: deckName, cards, commanders, mainCount, companionCount, errors, warnings, lineIssues }
 }

@@ -131,6 +131,13 @@ describe('outros formatos de exportação', () => {
     expect(parseArenaDecklist(`${spells(98)}\nSideboard\n1 A`).errors[0]).toMatch(/98 cartas/)
   })
 
+  it('marca as linhas com problema para o campo da lista', () => {
+    expect(parseArenaDecklist('Commander\n1 Kinnan\nSol Ring\nDeck\n0 Mana Crypt').lineIssues).toEqual([
+      { line: 3, note: 'linha não reconhecida' },
+      { line: 5, note: 'quantidade 0' },
+    ])
+  })
+
   it('quantidade 0 é erro', () => {
     expect(parseArenaDecklist(`Commander\n1 Kinnan\nDeck\n0 Sol Ring\n${spells(99)}`).errors).toEqual(['Linha 4 com quantidade 0: “0 Sol Ring”'])
   })

@@ -56,6 +56,10 @@ describe('nomes das cartas', () => {
       'Linha 5: “Sol Rign” não encontrada no Scryfall, em português ou inglês. Confira o nome.',
       'Linha 6: “Anel Solr” não encontrada no Scryfall, em português ou inglês. Confira o nome.',
     ])
+    expect(withNameCheck(deck, { status: 'done', unknown: ['Anel Solr', 'Sol Rign'] }).lineIssues).toEqual([
+      { line: 5, note: 'carta não encontrada' },
+      { line: 6, note: 'carta não encontrada' },
+    ])
     expect(withNameCheck(deck, { status: 'checking' })).toMatchObject({ errors: [], warnings: ['Conferindo os nomes das cartas no Scryfall…'] })
     expect(withNameCheck(deck, { status: 'failed' }).errors).toEqual([])
     expect(withNameCheck(deck, { status: 'failed' }).warnings[0]).toMatch(/Não foi possível conferir/)

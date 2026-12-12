@@ -66,7 +66,7 @@
             <template #hint>
               <PasteButton @paste="pasteDecklist" />
             </template>
-            <UTextarea v-model="form.decklist" :rows="10" class="w-full font-mono text-xs" :placeholder="DECK_PLACEHOLDER" />
+            <DeckTextarea v-model="form.decklist" :issues="deck?.lineIssues" :placeholder="DECK_PLACEHOLDER" />
           </UFormField>
 
           <DeckCheck v-if="deck" :deck="deck" />

@@ -120,11 +120,14 @@ export function withNameCheck(deck: ParsedDeck, check: NameCheck): ParsedDeck {
   }
   if (check.status === 'done' && check.unknown.length) {
     const unknown = new Set(check.unknown.map(nameKey))
-    const messages = deck.cards
+    const missing = deck.cards
       .filter(c => c.section !== 'sideboard' && unknown.has(nameKey(frontFace(c.name).replace(/"/g, ''))))
       .sort((a, b) => (a.line ?? 0) - (b.line ?? 0))
-      .map(c => `${c.line ? `Linha ${c.line}: ` : ''}“${c.name}” não encontrada no Scryfall, em português ou inglês. Confira o nome.`)
-    return { ...deck, errors: [...deck.errors, ...messages] }
+    return {
+      ...deck,
+      errors: [...deck.errors, ...missing.map(c => `${c.line ? `Linha ${c.line}: ` : ''}“${c.name}” não encontrada no Scryfall, em português ou inglês. Confira o nome.`)],
+      lineIssues: [...deck.lineIssues, ...missing.filter(c => c.line).map(c => ({ line: c.line!, note: 'carta não encontrada' }))],
+    }
   }
   return deck
 }
