@@ -189,9 +189,9 @@ Build estático (GitHub Pages, Netlify, etc.):
 npm run generate
 ```
 
-O CI publica em `lucasfsanti.github.io/pareador-commander/` ou, com a variável `PAGES_BASE_URL` = `/`, na
-raiz do domínio próprio `commander.countergamehouse.com.br`. A troca (DNS, GitHub Pages, Supabase) está em
-[docs/DOMINIO.md](docs/DOMINIO.md).
+O CI publica na raiz do domínio próprio `commander.countergamehouse.com.br` (DNS, GitHub Pages e Supabase em
+[docs/DOMINIO.md](docs/DOMINIO.md)). Para voltar a `lucasfsanti.github.io/pareador-commander/`, crie a
+variável do repositório `PAGES_BASE_URL` = `/pareador-commander/`.
 
 Atualizar o Time Walk para a versão mais recente:
 
