@@ -132,6 +132,12 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
   conta como vitória e, na pontuação por colocação, só o 1º lugar é vitória. Sai como `source: "emp"`, porque a
   liga só aceita `emp` e `eventlink`; o id do evento é o do torneio, para a liga avisar se ele já foi lançado. Se o
   navegador não deixar copiar, baixa o mesmo JSON num arquivo.
+- **Aviso de novidades para organizadores:** quando o site publicado traz um aviso novo, a janela
+  *Novidades do Pareador* abre sozinha para o organizador (ou para quem usa o app sem histórico online)
+  na primeira visita, uma vez por navegador. Jogadores e o telão não veem. O link **Novidades** no rodapé
+  reabre os avisos mais recentes. Os avisos ficam em `app/domain/novidades.ts`, do mais recente para o
+  mais antigo, com id `AAAA-MM-DD` (sufixo `-b` para um segundo no mesmo dia); publicar sem aviso novo
+  não abre nada. Quem ficou muito tempo sem abrir vê no máximo os 3 últimos; na primeira visita, só o último.
 
 ## Integração com o Counter-Time-Walk
 
