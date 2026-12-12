@@ -211,8 +211,10 @@ Organizador:
    resultado, com as versões e quem lançou cada uma: **Confirmar** escolhe uma, e os controles de sempre
    lançam outra. O que você lança não muda mais com os lançamentos dos jogadores. Desfazer o pareamento
    apaga os lançamentos daquela rodada.
-5. O botão do canto superior direito mostra o envio: *Salvo online*, *A enviar*, *Offline* ou
-   *Erro ao salvar*. O login fica guardado e continua valendo se o app abrir sem internet.
+5. No canto superior direito ficam dois botões: o do envio (*Salvo online*, *Salvar online*, *Salvando…*,
+   *Offline* ou *Erro ao salvar*), que envia na hora o que estiver pendente, e o da conta (seu nome, ou
+   *Entrar*), que abre o menu do usuário. Jogadores só veem o da conta. No celular, os dois mostram só o
+   ícone. O login fica guardado e continua valendo se o app abrir sem internet.
 
 Jogador: **Eventos** (menu) → evento → **Entrar ou criar conta** → colar a lista → **Inscrever-me**.
 Durante o torneio, a mesma página mostra a mesa dele e o botão **Lançar resultado** (ou **Concordo**

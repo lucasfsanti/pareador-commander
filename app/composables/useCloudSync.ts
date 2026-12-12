@@ -596,7 +596,7 @@ export function useCloudSync() {
     changePassword,
     updateProfile,
     removeRegistration,
-    /** Resultados lançados pelos jogadores neste torneio (pendentes até o organizador confirmar). */
+    /** Resultados lançados pelos jogadores neste torneio (sem contestação, já aplicados ao torneio). */
     reportsFor: (id: string) => resultReports.value[id] ?? [],
     clearRoundReports,
     publicUrl,

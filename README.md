@@ -107,6 +107,9 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
     as rodadas; **listas só ficam públicas com o torneio encerrado** (antes disso, só o próprio jogador vê
     a dele, na página de jogador). No celular o topo fica enxuto (só o nome do torneio e os botões, em
     ícone) para o card "Sua mesa" caber inteiro na tela, com as abas logo abaixo;
+  - **cabeçalho**: dois botões separados, **Salvar online** (só organizadores: mostra o envio ao histórico
+    online e envia na hora o que estiver pendente) e a **conta** (nome do usuário ou *Entrar*, abre o menu
+    do usuário em `/conta`). No celular, só os ícones;
   - **jogadores lançam o resultado da mesa**: no card "Sua mesa", o jogador logado lança o resultado
     (vencedor, empate ou, na pontuação por colocação, a ordem da mesa) da rodada em andamento. Enquanto
     ninguém lançou, o card já abre no lançamento; depois, mostra o resultado lançado com **Confirmar** e
