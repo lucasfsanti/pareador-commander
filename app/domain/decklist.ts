@@ -18,14 +18,17 @@
  * `{noDeck}` (Maybeboard/Sideboard do Archidekt) tira a carta da contagem.
  * Sem seção Commander, o comandante também é reconhecido sozinho no fim da
  * lista ou, no formato MTGO, no Sideboard (1 ou 2 cartas que completam 100).
- * A validação confere só o formato: erro numa linha que não é cabeçalho,
- * comentário (// ou #) nem carta ("N Nome", com coleção e número
- * opcionais), numa quantidade 0 ou num texto sem nenhuma carta. O número de
- * cartas, o singleton e o companion não são conferidos (o total aparece só
- * como informação). Comandante não identificado é só aviso. Sem lista
- * nenhuma (campo em branco) também vale.
+ * Quantidade 0 é erro. A quantidade de cada carta (singleton) não é conferida.
+ *
+ * Tamanho aceito (erro fora disso): exatamente 100 cartas contando o(s)
+ * comandante(s) — partner e Background incluídos —, ou 101 com um companion.
+ * Sideboard/maybeboard não conta. Sem lista nenhuma (0 cartas) também vale:
+ * é o campo em branco, para informar só o comandante ou nada.
+ *
+ * Os nomes das cartas (em português ou inglês) são conferidos no Scryfall à
+ * parte, em `cardNames.ts`, porque dependem da internet.
  * O banco confere a mesma regra nas inscrições online
- * (`decklist_error`, supabase/migrations/20261216000000_lista_so_formato.sql):
+ * (`decklist_error`, supabase/migrations/20261215000000_validacao_das_listas.sql):
  * mudou aqui, mude lá.
  */
 
@@ -122,7 +125,7 @@ function stripMarks(line: string): { line: string; commander: boolean; outsideDe
 }
 
 /** Nome sem a face de trás de cartas dupla-face ("A // B" → "A"). */
-function frontFace(name: string): string {
+export function frontFace(name: string): string {
   return name.split(/\s*\/\/\s*/)[0]!.trim()
 }
 
@@ -204,12 +207,18 @@ export function parseArenaDecklist(text: string): ParsedDeck {
   }
 
   const commanders = cards.filter(c => c.section === 'commander').map(c => frontFace(c.name))
-  const main = cards.filter(c => c.section === 'commander' || c.section === 'deck')
-  const mainCount = main.reduce((sum, c) => sum + c.quantity, 0)
+  const mainCount = cards.filter(c => c.section === 'commander' || c.section === 'deck').reduce((sum, c) => sum + c.quantity, 0)
   const companionCount = cards.filter(c => c.section === 'companion').reduce((sum, c) => sum + c.quantity, 0)
 
   if (cards.length === 0 && errors.length === 0) errors.push('Nenhuma carta na lista. Para se inscrever sem lista, deixe o campo em branco.')
   if (cards.length && commanders.length === 0) warnings.push('Comandante não identificado: inclua a seção “Commander”.')
+  if (commanders.length > 2) warnings.push(`${commanders.length} cartas na seção Commander (o normal é 1, ou 2 com Partner/Background).`)
+  if (companionCount > 1) errors.push(`${companionCount} cartas na seção Companion; só pode haver um companion.`)
+  else if (cards.length && mainCount !== 100) {
+    errors.push(companionCount
+      ? `A lista tem ${mainCount + companionCount} cartas contando o(s) comandante(s) e o companion; precisa ter exatamente 101.`
+      : `A lista tem ${mainCount} cartas contando o(s) comandante(s); precisa ter exatamente 100 (101 com companion).`)
+  }
 
   return { name: deckName, cards, commanders, mainCount, companionCount, errors, warnings }
 }

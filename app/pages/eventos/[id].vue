@@ -84,7 +84,7 @@
           help="Opcional: o endereço do seu deck no site onde ele está cadastrado (Moxfield, Archidekt, LigaMagic…), para os outros jogadores verem o deck com as cartas. Como a lista, só fica público quando o torneio terminar. Do Moxfield e do Archidekt, “Importar lista” preenche a lista abaixo."
           @imported="form.decklist = $event"
         />
-        <UFormField label="Lista do deck (MTG Arena ou texto simples)" help="Importe pelo link acima (Moxfield, Archidekt) ou cole a lista exportada: no Moxfield/Archidekt, Export → MTG Arena ou texto simples; na LigaMagic, abra o deck, clique em Exportar → Magic Arena (MTGA) e copie o texto. Uma carta por linha (“1 Sol Ring”); inclua a seção “Commander” para o comandante ser reconhecido. Em branco: sem lista. A lista só fica pública quando o torneio terminar.">
+        <UFormField label="Lista do deck (MTG Arena ou texto simples)" help="Importe pelo link acima (Moxfield, Archidekt) ou cole a lista exportada: no Moxfield/Archidekt, Export → MTG Arena ou texto simples; na LigaMagic, abra o deck, clique em Exportar → Magic Arena (MTGA) e copie o texto. Uma carta por linha (“1 Sol Ring”), com o nome em português ou inglês; inclua a seção “Commander”. Exatamente 100 cartas contando o(s) comandante(s), ou 101 com companion. Em branco: sem lista. A lista só fica pública quando o torneio terminar.">
           <template #hint>
             <PasteButton @paste="pasteDecklist" />
           </template>
@@ -105,7 +105,7 @@
             :icon="myRegistration ? 'ic:round-save' : 'ic:round-how-to-reg'"
             :label="myRegistration ? 'Atualizar inscrição' : 'Inscrever-me'"
             :loading="saving"
-            :disabled="!!deck?.errors.length || !deckUrlCheck.ok || !cloud.profile.value"
+            :disabled="!!deck?.errors.length || checkingNames || !deckUrlCheck.ok || !cloud.profile.value"
           />
         </div>
       </form>
@@ -210,6 +210,7 @@ import { canonicalCommander } from '~/composables/useScryfallCommanders'
 import { commanderLabel, splitCommanders } from '~/domain/commanders'
 import { deckKey, savedDecks, type DeckUse, type SavedDeck } from '~/domain/deckHistory'
 import { parseArenaDecklist } from '~/domain/decklist'
+import { useDeckNameCheck } from '~/composables/useCardNames'
 import { checkDeckUrl, looksLikeDeckUrl, normalizeDeckUrl } from '~/domain/deckUrl'
 import { importableLink, parseDeckLink } from '~~/supabase/functions/_shared/importar-deck'
 import { decklistsText } from '~/domain/exporters'
@@ -296,7 +297,9 @@ const sortedPods = computed(() => {
 const myRegistration = ref<MyRegistration | null>(null)
 const form = reactive({ decklist: '', deckUrl: '', commander: '' })
 const saving = ref(false)
-const deck = computed(() => (form.decklist.trim() ? parseArenaDecklist(form.decklist) : null))
+const parsedDeck = computed(() => (form.decklist.trim() ? parseArenaDecklist(form.decklist) : null))
+// A lista com os nomes das cartas conferidos no Scryfall (português ou inglês).
+const { deck, checking: checkingNames } = useDeckNameCheck(parsedDeck)
 const deckUrlCheck = computed(() => checkDeckUrl(form.deckUrl))
 
 const deckUrlField = ref<{ importDeck: (url?: string) => Promise<void> } | null>(null)
