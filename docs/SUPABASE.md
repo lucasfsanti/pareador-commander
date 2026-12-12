@@ -105,6 +105,11 @@ navegador sozinhas (continuam no site e são baixadas de novo ao abrir).
        que o site (outras seções, marcas como `*F*` e `[Maybeboard{noDeck}]`, comandante no Sideboard do
        MTGO) e recusa quantidade 0. **Rode antes de publicar o site novo**: sem ela, o banco recusa listas
        que o site aceita
+   16. [`supabase/migrations/20261216000000_resultados_dos_jogadores.sql`](../supabase/migrations/20261216000000_resultados_dos_jogadores.sql) —
+       jogadores lançam o resultado da própria mesa (`result_reports`, `report_result`,
+       `withdraw_result_report`); fica pendente até o organizador confirmar. **Rode antes de publicar o site
+       novo**: sem ela, o botão "Lançar resultado" da página do evento falha (o app do organizador segue
+       normal, só sem os lançamentos)
 
    (Ou, com a [CLI do Supabase](https://supabase.com/docs/guides/cli): `supabase link` e `supabase db push`.)
 3. Autenticação, em **Authentication**:
@@ -188,11 +193,17 @@ Organizador:
    inscrição dele no site (precisa de internet).
 3. Ao parear a 1ª rodada as inscrições online se encerram. Inscrições que chegarem até o organizador
    sincronizar entram no suíço como inscrição atrasada.
-4. O botão do canto superior direito mostra o envio: *Salvo online*, *A enviar*, *Offline* ou
+4. Durante a rodada, os jogadores podem lançar o resultado da própria mesa pela página do evento. O
+   lançamento chega em até 15 s, com um aviso, e a mesa mostra **Lançado pelos jogadores** com quem
+   lançou e quem concordou. **Confirmar** lança o resultado como se fosse digitado; os controles de
+   sempre continuam valendo para corrigir. Versões diferentes aparecem juntas para você escolher.
+   Desfazer o pareamento apaga os lançamentos daquela rodada.
+5. O botão do canto superior direito mostra o envio: *Salvo online*, *A enviar*, *Offline* ou
    *Erro ao salvar*. O login fica guardado e continua valendo se o app abrir sem internet.
 
 Jogador: **Eventos** (menu) → evento → **Entrar ou criar conta** → colar a lista → **Inscrever-me**.
-Durante o torneio, a mesma página mostra a mesa dele. **Minha conta** lista as inscrições e leva ao
+Durante o torneio, a mesma página mostra a mesa dele e o botão **Lançar resultado** (ou **Concordo**
+com o que um colega de mesa já lançou). O resultado só vale quando o organizador confirma. **Minha conta** lista as inscrições e leva ao
 histórico pessoal, onde ele vê as próprias listas mesmo antes de o torneio terminar.
 
 - **Excluir torneios** (torneios de teste ou criados por engano): botão **Excluir** na aba Regras do

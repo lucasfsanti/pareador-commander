@@ -101,6 +101,14 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
   - **acompanhamento ao vivo**: a mesma página mostra a mesa e o assento do jogador, a classificação e
     as rodadas; **listas só ficam públicas com o torneio encerrado** (antes disso, só o próprio jogador vê
     a dele, na página de jogador);
+  - **jogadores lançam o resultado da mesa**: no card "Sua mesa", o jogador logado lança o resultado
+    (vencedor, empate ou, na pontuação por colocação, a ordem da mesa) da rodada em andamento. Os outros
+    jogadores da mesa veem o lançamento e tocam **Concordo** ou lançam outro; cada um pode desfazer o
+    seu. **Nada vale sozinho**: o app do organizador recebe os lançamentos a cada 15 s, avisa e mostra
+    na mesa "Lançado pelos jogadores" (quem lançou e quem concordou) com o botão **Confirmar**; com
+    versões diferentes, mostra todas e o organizador escolhe uma ou lança outra. Um lançamento diferente
+    do que o organizador já lançou aparece como aviso, com **Usar este**. Sem internet, o organizador
+    lança como sempre (`domain/resultReports.ts`, `report_result` no banco);
   - **histórico**: com um organizador logado, os torneios — jogadores, listas, mesas e resultados — são
     enviados ao banco (local-first: sem internet, envia quando a conexão voltar); páginas de eventos
     (`/eventos`: abertos, ao vivo, encerrados, jogadores, comandantes) e de cada **jogador** (`/jogador/:id`).
@@ -185,10 +193,11 @@ app/
     commanders.ts  parceiros, cores da identidade, foco por rosto e posição da arte no nome
     cloud.ts       torneio → linhas do Supabase (sem e-mails, e sem listas antes do fim) e impressão digital
     registrations.ts  inscrições online aplicadas ao torneio local
+    resultReports.ts  resultados lançados pelos jogadores: quais valem para a mesa, versões e quem concordou
   composables/   useTournaments (persistência local), useCloudSync (envio ao Supabase, contas, inscrições online),
                  useRoundTimer (ponte com o Time Walk),
                  useCommanderArt (Scryfall, detecção de rosto, smartcrop e cache)
-  components/    PlayerName (nome com a arte), PodCard, StandingsTable, TickerBar, ArtFocusEditor,
+  components/    PlayerName (nome com a arte), PodCard, MyTableReport (jogador lança o resultado), StandingsTable, TickerBar, ArtFocusEditor,
                  TournamentSettingsForm, PlayerImportModal, EventLinkExportModal
   assets/        identidade visual (tokens, estampa C, logos)
   pages/         organizador: torneios, novo torneio, inscrição, gestão do torneio, telão
