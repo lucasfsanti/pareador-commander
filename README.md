@@ -99,7 +99,9 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
     ela foi inscrita; a lista escolhida aparece no campo da lista para conferir ou editar
     (a mesma lista exportada de novo, com outras coleções ou outra ordem, conta como uma só);
     o link público abre essa página para todo mundo, **organizador também**, que pode se inscrever como
-    qualquer jogador (o botão "Página do organizador" leva à página dele);
+    qualquer jogador (o botão "Página do organizador" leva à página dele). Na tela de inscrição do
+    torneio, o botão **Inscrever-me** faz o mesmo: preenche o nome e o e-mail do cadastro do organizador e
+    liga a inscrição à conta dele (sem precisar de internet na hora);
   - **acompanhamento ao vivo**: a mesma página mostra a mesa e o assento do jogador, a classificação e
     as rodadas; **listas só ficam públicas com o torneio encerrado** (antes disso, só o próprio jogador vê
     a dele, na página de jogador);

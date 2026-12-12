@@ -43,17 +43,28 @@
       <!-- Formulário -->
       <section class="cg-block">
         <div class="cg-block__head">
-          <h2 class="cg-h2">{{ editingId ? 'Editar inscrição' : 'Nova inscrição' }}</h2>
+          <h2 class="cg-h2">{{ editingId ? 'Editar inscrição' : selfRegistering ? 'Sua inscrição' : 'Nova inscrição' }}</h2>
+          <UButton
+            v-if="canSelfRegister && !editingId && !selfRegistering"
+            variant="outline"
+            icon="ic:round-how-to-reg"
+            label="Inscrever-me"
+            @click="startSelfRegistration"
+          />
         </div>
         <form class="cg-block__body space-y-4" @submit.prevent="save">
-          <p v-if="editingLinked" class="cg-muted">
+          <p v-if="selfRegistering" class="cg-muted">
+            Você vai jogar este torneio, com o nome e o e-mail do seu cadastro, como qualquer jogador.
+            <NuxtLink to="/conta" class="underline">Alterar nome</NuxtLink>
+          </p>
+          <p v-else-if="editingLinked" class="cg-muted">
             Inscrito pela conta no site: nome e e-mail vêm do cadastro do jogador e só ele pode alterá-los.
           </p>
           <UFormField label="Nome" required>
-            <UInput ref="nameInput" v-model="form.name" size="lg" class="w-full" placeholder="Nome do jogador" autocomplete="off" :disabled="editingLinked" />
+            <UInput ref="nameInput" v-model="form.name" size="lg" class="w-full" placeholder="Nome do jogador" autocomplete="off" :disabled="nameLocked" />
           </UFormField>
           <UFormField label="E-mail (Wizards Account)" help="Use o e-mail da conta Wizards para o jogador ser reconhecido no EventLink.">
-            <UInput v-model="form.email" size="lg" type="email" class="w-full" placeholder="jogador@email.com" autocomplete="off" :disabled="editingLinked" />
+            <UInput v-model="form.email" size="lg" type="email" class="w-full" placeholder="jogador@email.com" autocomplete="off" :disabled="nameLocked" />
           </UFormField>
           <DeckUrlField
             ref="deckUrlField"
@@ -82,13 +93,13 @@
           <ArtFocusEditor v-if="previewCommander" :commander="previewCommander" @change="rememberFocus" />
 
           <div class="flex justify-end gap-2 pt-2">
-            <UButton v-if="editingId" variant="outline" label="Cancelar edição" @click="resetForm" />
+            <UButton v-if="editingId || selfRegistering" variant="outline" :label="editingId ? 'Cancelar edição' : 'Cancelar'" @click="resetForm" />
             <UButton
               :loading="saving"
               type="submit"
               size="lg"
               :icon="editingId ? 'ic:round-save' : 'ic:round-person-add'"
-              :label="editingId ? 'Salvar alterações' : 'Inscrever'"
+              :label="editingId ? 'Salvar alterações' : selfRegistering ? 'Inscrever-me' : 'Inscrever'"
               :disabled="!form.name.trim() || !!deck?.errors.length || checkingNames || !deckUrlCheck.ok || (!editingId && !canRegister)"
             />
           </div>
@@ -202,6 +213,23 @@ function deckStatus(p: Player): { kind: 'ok' | 'warn' | 'none'; count: number } 
 const previewCommander = computed(() => commanderFromForm())
 const editingLinked = computed(() => !!t.value?.players.find(p => p.id === editingId.value)?.playerId)
 
+// ---------- organizador se inscreve ----------
+/** O organizador preenchendo a própria inscrição (ligada à conta dele no site). */
+const selfRegistering = ref(false)
+const nameLocked = computed(() => editingLinked.value || selfRegistering.value)
+/** Logado, com cadastro, inscrições abertas e ainda fora do torneio. */
+const canSelfRegister = computed(() => {
+  const me = cloud.profile.value?.id
+  return !!me && !!t.value && canRegister.value && !t.value.players.some(p => p.playerId === me)
+})
+
+function startSelfRegistration() {
+  resetForm()
+  selfRegistering.value = true
+  form.name = cloud.profile.value?.name ?? ''
+  form.email = cloud.session.value?.user.email ?? ''
+}
+
 async function sharePublic() {
   const url = cloud.publicUrl(t.value!.id)
   if (navigator.share) {
@@ -277,7 +305,9 @@ async function save() {
       toast.add({ title: 'Inscrição atualizada', description: player.name, color: 'success' })
     }
     else {
-      const added = addPlayer(tournament, { ...data, source: 'manual' })
+      // Na inscrição do próprio organizador, a ligação com a conta (como a de quem se inscreve pelo celular).
+      const playerId = selfRegistering.value ? cloud.profile.value?.id : undefined
+      const added = addPlayer(tournament, { ...data, source: 'manual', playerId })
       if (!added) throw new Error('Jogador já inscrito (mesmo e-mail ou nome).')
       toast.add({ title: 'Inscrito!', description: `${added.name}${added.commander ? ` — ${added.commander}` : ''}`, color: 'success' })
     }
@@ -293,6 +323,7 @@ async function save() {
 
 function resetForm() {
   editingId.value = null
+  selfRegistering.value = false
   form.name = ''
   form.email = ''
   form.decklist = ''
@@ -302,6 +333,7 @@ function resetForm() {
 }
 
 function edit(p: Player) {
+  selfRegistering.value = false
   editingId.value = p.id
   form.name = p.name
   form.email = p.email ?? ''

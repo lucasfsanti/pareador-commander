@@ -60,7 +60,9 @@ A lista de torneios é uma só, **Eventos**. Por ela, o organizador abre a pági
 torneio (`/torneio/:id`): se o torneio não está naquele navegador, ele é baixado do histórico na hora.
 O **link público** (`/eventos/:id`) abre a página pública para todo mundo, organizador também, que
 pode se inscrever nela como qualquer jogador; o botão **Página do organizador** leva à página dele.
-**Ver página pública**, na página de organizador, abre o mesmo link. Para o organizador, Eventos
+**Ver página pública**, na página de organizador, abre o mesmo link. Na tela de inscrição do torneio,
+**Inscrever-me** inscreve o organizador logado com o nome e o e-mail do cadastro, ligado à conta dele
+(`playerId`), como se tivesse se inscrito pelo link. Para o organizador, Eventos
 também lista os torneios deste navegador ainda não enviados ao site (sem internet, por exemplo).
 Cópias de torneios encerrados, sem mudanças a enviar e paradas há mais de um dia saem do
 navegador sozinhas (continuam no site e são baixadas de novo ao abrir).
