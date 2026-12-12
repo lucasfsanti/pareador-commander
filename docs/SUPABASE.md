@@ -56,11 +56,15 @@ nome do próprio cadastro).
 
 Se o mesmo torneio for alterado em dois computadores ao mesmo tempo, vale o último envio.
 
-A lista de torneios é uma só, **Eventos**. Por ela, o organizador abre a página de organizador do
-torneio (`/torneio/:id`): se o torneio não está naquele navegador, ele é baixado do histórico na hora.
-O **link público** (`/eventos/:id`) abre a página pública para todo mundo, organizador também, que
-pode se inscrever nela como qualquer jogador; o botão **Página do organizador** leva à página dele.
-**Ver página pública**, na página de organizador, abre o mesmo link. Na tela de inscrição do torneio,
+A lista de torneios é uma só, **Eventos**. A página pública e a de organizador são separadas: nas
+páginas públicas (Eventos, `/eventos/:id`, jogador, comandante) o organizador vê e pode o mesmo que
+qualquer jogador — inscreve só a si mesmo, lança só a própria mesa e, antes do fim, vê só a própria
+lista —, com um botão **Gerenciar** a mais (em Eventos, a engrenagem de cada cartão), que abre a
+página de organizador (`/torneio/:id`). Se o torneio não está naquele navegador, ele é baixado do
+histórico na hora. O banco continua deixando o organizador ler tudo (a página de organizador precisa);
+quem filtra nas páginas públicas é o app. Torneio que ainda não foi para o site não tem página
+pública: o cartão abre direto a página de organizador.
+**Ver página pública**, na página de organizador, abre o link público. Na tela de inscrição do torneio,
 **Inscrever-me** inscreve o organizador logado com o nome e o e-mail do cadastro, ligado à conta dele
 (`playerId`), como se tivesse se inscrito pelo link. Para o organizador, Eventos
 também lista os torneios deste navegador ainda não enviados ao site (sem internet, por exemplo).
@@ -209,9 +213,8 @@ Durante o torneio, a mesma página mostra a mesa dele e o botão **Lançar resul
 com o que um colega de mesa já lançou). O resultado só vale quando o organizador confirma. **Minha conta** lista as inscrições e leva ao
 histórico pessoal, onde ele vê as próprias listas mesmo antes de o torneio terminar.
 
-- **Excluir torneios** (torneios de teste ou criados por engano): botão **Excluir** na aba Regras do
-  torneio, na página pública do evento (organizadores) ou na lixeira de cada cartão em **Eventos**
-  (organizadores). É uma ação só: o torneio some na hora deste navegador e do banco — página pública,
+- **Excluir torneios** (torneios de teste ou criados por engano): botão **Excluir** na aba Regras da
+  página de organizador. É uma ação só: o torneio some na hora deste navegador e do banco — página pública,
   inscrições online, **todas as listas enviadas para ele** (na inscrição, no torneio e na cópia do
   organizador), mesas e resultados. Jogadores sem conta que só tinham esse torneio saem do cadastro;
   contas de jogador continuam.

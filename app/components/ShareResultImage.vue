@@ -52,7 +52,9 @@ const props = withDefaults(defineProps<{
   url?: string
   label?: string
   variant?: 'solid' | 'outline'
-}>(), { url: undefined, label: 'Compartilhar resultado', variant: 'solid' })
+  /** Na página de organizador: define os premiados. Nas páginas públicas, o organizador vê como qualquer jogador. */
+  manage?: boolean
+}>(), { url: undefined, label: 'Compartilhar resultado', variant: 'solid', manage: false })
 
 const toast = useToast()
 const open = ref(false)
@@ -64,10 +66,9 @@ const previewUrl = ref('')
 const standings = computed(() => computeStandings(props.tournament))
 
 // ---------- premiados (torneio sem top cut) ----------
-const cloud = useCloudSync()
 const hasTopCut = computed(() => finishGroups(props.tournament).size > 0)
-/** Só organizadores definem os premiados (sem o histórico online, o app é só do organizador). */
-const canSetPrize = computed(() => !hasTopCut.value && (!cloud.enabled.value || cloud.isOrganizer.value))
+/** Só na página de organizador se definem os premiados. */
+const canSetPrize = computed(() => !hasTopCut.value && props.manage)
 const maxPrize = computed(() => Math.max(0, props.tournament.players.length - 1))
 const prizeTop = ref(0)
 

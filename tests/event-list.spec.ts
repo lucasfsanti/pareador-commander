@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { eventRowFromLocal, mergeEventRows, type EventRow } from '../app/domain/eventList'
+import { eventCardLinks, eventRowFromLocal, mergeEventRows, type EventRow } from '../app/domain/eventList'
 import { createTournament } from '../app/domain/tournament'
 
 function row(id: string, date: string | null, createdAt = '2026-01-01T00:00:00Z'): EventRow {
@@ -58,5 +58,16 @@ describe('lista de eventos (site + este navegador)', () => {
     // Datas sempre em ordem decrescente (sem data no fim).
     const dates = rows.map(r => r.date).filter(Boolean) as string[]
     expect(dates).toEqual([...dates].sort().reverse())
+  })
+})
+
+describe('cartão do torneio em Eventos', () => {
+  it('todo mundo abre a página pública; só o organizador tem "Gerenciar"', () => {
+    expect(eventCardLinks('a', { onSite: true, organizer: false })).toEqual({ open: '/eventos/a', manage: undefined })
+    expect(eventCardLinks('a', { onSite: true, organizer: true })).toEqual({ open: '/eventos/a', manage: '/torneio/a' })
+  })
+
+  it('torneio só deste navegador (sem página pública) abre a página de organizador', () => {
+    expect(eventCardLinks('a', { onSite: false, organizer: true })).toEqual({ open: '/torneio/a' })
   })
 })
