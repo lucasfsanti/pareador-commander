@@ -1,5 +1,5 @@
 <template>
-  <UModal v-model:open="open" :title="titulo" :description="descricao" :ui="{ content: 'sm:max-w-xl' }">
+  <UModal v-model:open="open" :title="titulo" :description="descricao" :ui="{ content: 'sm:max-w-xl', description: 'pe-12' }">
     <template #body>
       <div class="novidades">
         <section v-for="n in avisos" :key="n.id" :class="{ 'is-lido': lida(n.id) }">
