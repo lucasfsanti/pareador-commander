@@ -7,7 +7,19 @@
             <h3>Novidades de {{ dataCurta(n.id) }}</h3>
             <span v-if="lida(n.id)" class="novidades__lido"><UIcon name="ic:round-check" class="size-4" /> Lido</span>
             <!-- Com um aviso só, o botão do rodapé basta. -->
-            <UButton v-else-if="avisos.length > 1" size="sm" variant="outline" icon="ic:round-done" label="Marcar como lido" @click="marcarLidas([n.id])" />
+            <!-- No celular, só o ícone, para caber ao lado da data. -->
+            <UButton
+              v-else-if="avisos.length > 1"
+              size="sm"
+              variant="outline"
+              icon="ic:round-done"
+              class="novidades__marcar"
+              title="Marcar como lido"
+              aria-label="Marcar como lido"
+              @click="marcarLidas([n.id])"
+            >
+              <span class="novidades__rotulo">Marcar como lido</span>
+            </UButton>
           </header>
           <ul>
             <li v-for="(item, i) in n.itens" :key="i"><strong>{{ item.titulo }}</strong> {{ item.texto }}</li>
@@ -77,4 +89,9 @@ onMounted(async () => {
 .novidades li::marker { color: var(--magia); }
 .novidades__lido { display: inline-flex; align-items: center; gap: 4px; font: 600 12px/1 var(--f-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--verde); }
 .is-lido ul { opacity: .6; }
+@media (max-width: 720px) {
+  .novidades header { flex-wrap: nowrap; }
+  .novidades__marcar { flex-shrink: 0; justify-content: center; width: 40px; height: 40px; padding: 0; border-radius: 999px; }
+  .novidades__rotulo { display: none; }
+}
 </style>
