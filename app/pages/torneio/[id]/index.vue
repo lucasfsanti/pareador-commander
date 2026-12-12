@@ -88,13 +88,16 @@
           <div class="round__pods">
             <div class="pods-head">
               <h2 class="cg-h2">{{ round.label }}<span v-if="t.status !== 'finished'">{{ round.stage === 'swiss' ? 'clique no troféu para lançar a vitória' : 'só o vencedor da mesa avança' }}</span></h2>
+              <span v-if="pendingCount" class="cg-chip cg-chip--y">
+                <UIcon name="ic:round-smartphone" />{{ pendingCount }} {{ pendingCount === 1 ? 'mesa lançada' : 'mesas lançadas' }} pelos jogadores · confirme
+              </span>
               <UButton
                 v-if="!hasReportedResults(round)"
                 size="sm"
                 variant="outline"
                 icon="ic:round-undo"
                 label="Desfazer pareamento"
-                @click="guard(() => undoCurrentRound(t!))"
+                @click="undoRound"
               />
             </div>
             <div v-if="round.advancedIds?.length" class="cg-block cg-block--md advanced">
@@ -110,6 +113,7 @@
                 :result-kind="resultKindFor(t, round)"
                 :records="records.get(round.number)"
                 :editable="t.status !== 'finished'"
+                :reports="t.status !== 'finished' ? podReports(t, round, pod, playerReports) : undefined"
                 @report="result => guard(() => reportResult(t!, round!.number, pod.table, result))"
               />
             </div>
@@ -230,6 +234,7 @@
 
 <script setup lang="ts">
 import { commanderLabel, splitCommanders } from '~/domain/commanders'
+import { pendingTables, podReports } from '~/domain/resultReports'
 import { finalCutLine, finalistIds, finalStandings, recordsBeforeRounds } from '~/domain/standings'
 import { PAIRING_METHOD_OPTIONS, SCORING_TYPE_OPTIONS, TOP_CUT_OPTIONS } from '~/domain/settings'
 import { effectiveTopCut } from '~/domain/topcut'
@@ -292,6 +297,9 @@ const tab = ref(t.value?.rounds.length ? 'round' : 'players')
 const round = computed(() => (t.value ? currentRound(t.value) : undefined))
 const pastRounds = computed(() => (t.value ? t.value.rounds.slice(0, -1).reverse() : []))
 const records = computed(() => (t.value ? recordsBeforeRounds(t.value) : new Map()))
+/** Resultados lançados pelos jogadores pela página do evento (pendentes até confirmar). */
+const playerReports = computed(() => (t.value ? cloud.reportsFor(t.value.id) : []))
+const pendingCount = computed(() => (t.value ? pendingTables(t.value, playerReports.value).length : 0))
 const reported = computed(() => round.value?.pods.filter(p => p.result && !p.bye).length ?? 0)
 const playablePods = computed(() => round.value?.pods.filter(p => !p.bye).length ?? 0)
 const anyResults = computed(() => t.value?.rounds.some(hasReportedResults) ?? false)
@@ -336,6 +344,13 @@ const stepLabel = computed(() => {
 function guard(action: () => void) {
   try { action() }
   catch (e) { toast.add({ title: (e as Error).message, color: 'error' }) }
+}
+
+/** Desfaz o pareamento e apaga os resultados que os jogadores lançaram nele. */
+function undoRound() {
+  const number = round.value?.number
+  guard(() => undoCurrentRound(t.value!))
+  if (number !== undefined && round.value?.number !== number) void cloud.clearRoundReports(t.value!.id, number).catch(() => {})
 }
 
 function runNextStep() {

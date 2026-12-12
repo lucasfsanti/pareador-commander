@@ -28,6 +28,19 @@
         <b class="mine__table cg-num">{{ myPod.bye ? 'Bye' : `Mesa ${myPod.table}` }}</b>
         <span v-if="!myPod.bye" class="mine__seat">Você joga em {{ mySeat }}º</span>
       </div>
+      <!-- Os jogadores lançam o resultado da mesa; vale quando o organizador confirma. -->
+      <MyTableReport
+        v-if="live && !myPod.bye && myEntryId"
+        :tournament="t"
+        :round="round"
+        :pod="myPod"
+        :my-entry-id="myEntryId"
+        :reports="myTableReports"
+        :result-kind="resultKindFor(t, round)"
+        :busy="reporting"
+        @submit="sendResult"
+        @withdraw="withdrawResult"
+      />
     </section>
 
     <!-- Campeão -->
@@ -216,8 +229,9 @@ import { importableLink, parseDeckLink } from '~~/supabase/functions/_shared/imp
 import { decklistsText } from '~/domain/exporters'
 import { finalCutLine, finalistIds, finalStandings, recordsBeforeRounds } from '~/domain/standings'
 import { effectiveTopCut } from '~/domain/topcut'
-import { activePlayers, currentRound } from '~/domain/tournament'
-import type { Pod, Tournament } from '~/domain/types'
+import type { ResultReport } from '~/domain/resultReports'
+import { activePlayers, currentRound, resultKindFor } from '~/domain/tournament'
+import type { Pod, PodResult, Tournament } from '~/domain/types'
 
 const DECK_PLACEHOLDER = 'Commander\n1 Kinnan, Bonder Prodigy (IKO) 192\n\nDeck\n1 Arcane Signet (ELD) 331\n1 Sol Ring (C21) 263\n…'
 const REFRESH_SECONDS = 15
@@ -292,6 +306,61 @@ const sortedPods = computed(() => {
   const pods = round.value?.pods ?? []
   return myPod.value ? [myPod.value, ...pods.filter(p => p !== myPod.value)] : pods
 })
+
+// ---------- resultado da minha mesa ----------
+/** Lançamentos da mesa do jogador logado na rodada atual (o banco só devolve os da mesa dele). */
+const myTableReports = ref<ResultReport[]>([])
+const reporting = ref(false)
+
+async function loadMyTableReports() {
+  const r = round.value
+  if (!sb || !myEntryId.value || !r || !live.value || !myPod.value || myPod.value.bye) {
+    myTableReports.value = []
+    return
+  }
+  const { data: rows, error: e } = await sb.from('result_reports')
+    .select('round_number, table_number, entry_id, result, updated_at')
+    .eq('tournament_id', id.value).eq('round_number', r.number)
+  if (e) return
+  myTableReports.value = ((rows ?? []) as { round_number: number; table_number: number; entry_id: string; result: PodResult; updated_at: string }[])
+    .map(row => ({ round: row.round_number, table: row.table_number, entryId: row.entry_id, result: row.result, updatedAt: row.updated_at }))
+}
+// A cada atualização da página (15 s) e quando o jogador entra na conta.
+watch([data, myEntryId], loadMyTableReports, { immediate: true })
+
+async function sendResult(result: PodResult) {
+  if (!sb || !round.value) return
+  reporting.value = true
+  try {
+    const { error: e } = await sb.rpc('report_result', { tid: id.value, round_no: round.value.number, report: result })
+    if (e) throw new Error(e.message)
+    toast.add({ title: 'Resultado enviado', description: 'Vale depois que o organizador confirmar.', color: 'success' })
+    await loadMyTableReports()
+  }
+  catch (e) {
+    toast.add({ title: 'Não foi possível enviar o resultado', description: (e as Error).message, color: 'error' })
+    await refresh()
+  }
+  finally {
+    reporting.value = false
+  }
+}
+
+async function withdrawResult() {
+  if (!sb || !round.value) return
+  reporting.value = true
+  try {
+    const { error: e } = await sb.rpc('withdraw_result_report', { tid: id.value, round_no: round.value.number })
+    if (e) throw new Error(e.message)
+    await loadMyTableReports()
+  }
+  catch (e) {
+    toast.add({ title: 'Não foi possível desfazer', description: (e as Error).message, color: 'error' })
+  }
+  finally {
+    reporting.value = false
+  }
+}
 
 // ---------- inscrição ----------
 const myRegistration = ref<MyRegistration | null>(null)

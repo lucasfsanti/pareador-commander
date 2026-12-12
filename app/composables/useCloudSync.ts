@@ -11,6 +11,10 @@
  * - inscrições que os jogadores fazem pela página pública do evento são
  *   baixadas periodicamente e aplicadas ao torneio local (`applyRegistrations`).
  *
+ * - resultados que os jogadores lançam pela página do evento (`result_reports`)
+ *   são baixados no mesmo ritmo, mas **não** mudam o torneio: ficam à parte,
+ *   pendentes, até o organizador confirmar na mesa (`domain/resultReports.ts`).
+ *
  * - excluir um torneio é uma ação só: some daqui na hora e a exclusão vai
  *   para o histórico online como os envios (sem internet, fica pendente e
  *   vai depois); excluído em outro computador, some daqui sem aviso. Um
@@ -25,6 +29,7 @@ import type { Session } from '@supabase/supabase-js'
 import { contentHash, toCloudPayload } from '~/domain/cloud'
 import { splitCommanders } from '~/domain/commanders'
 import { applyRegistrations, type OnlineRegistration } from '~/domain/registrations'
+import { pendingTables, type ResultReport } from '~/domain/resultReports'
 import type { Tournament } from '~/domain/types'
 
 /** player: logado sem ser organizador (jogador). */
@@ -46,6 +51,10 @@ const lastError = ref<string>()
 const pendingIds = ref<string[]>([])
 /** Exclusões feitas aqui que ainda não chegaram ao histórico online. */
 const pendingDeleteIds = ref<string[]>([])
+/** Resultados lançados pelos jogadores, por torneio (só os dos torneios em andamento deste navegador). */
+const resultReports = ref<Record<string, ResultReport[]>>({})
+/** Lançamentos já vistos (para avisar só os novos). */
+const seenReports = new Set<string>()
 const online = ref(typeof navigator === 'undefined' ? true : navigator.onLine)
 const enabled = ref(false)
 
@@ -308,6 +317,51 @@ async function pullRegistrations() {
   }
 }
 
+/** Torneios deste navegador em andamento e já no site: os jogadores podem lançar resultados neles. */
+function liveInCloud(): Tournament[] {
+  const state = readSyncState()
+  return store().tournaments.value.filter(t => (t.status === 'swiss' || t.status === 'top') && state[t.id])
+}
+
+/** Baixa os resultados lançados pelos jogadores nos torneios em andamento deste navegador. */
+async function pullResultReports() {
+  if (!canWrite.value) return
+  const live = liveInCloud()
+  if (!live.length) {
+    resultReports.value = {}
+    return
+  }
+  const { data, error } = await client()
+    .from('result_reports')
+    .select('tournament_id, round_number, table_number, entry_id, result, updated_at')
+    .in('tournament_id', live.map(t => t.id))
+  // Sem a migração `resultados_dos_jogadores` a consulta falha: segue sem os lançamentos.
+  if (error) return
+  type Row = { tournament_id: string; round_number: number; table_number: number; entry_id: string; result: ResultReport['result']; updated_at: string }
+  const byTournament: Record<string, ResultReport[]> = {}
+  for (const row of (data ?? []) as Row[]) {
+    (byTournament[row.tournament_id] ??= []).push({
+      round: row.round_number,
+      table: row.table_number,
+      entryId: row.entry_id,
+      result: row.result,
+      updatedAt: row.updated_at,
+    })
+  }
+  const firstLoad = seenReports.size === 0
+  for (const t of live) {
+    const reports = byTournament[t.id] ?? []
+    const pending = new Set(pendingTables(t, reports))
+    const fresh = reports.filter(r => !seenReports.has(`${t.id}|${r.round}|${r.entryId}|${r.updatedAt}`) && pending.has(r.table))
+    for (const r of reports) seenReports.add(`${t.id}|${r.round}|${r.entryId}|${r.updatedAt}`)
+    if (firstLoad) continue
+    for (const table of new Set(fresh.map(r => r.table))) {
+      notify?.(`Mesa ${table}: resultado lançado pelos jogadores`, `${t.settings.name} · confirme na aba Rodada`, 'ic:round-emoji-events')
+    }
+  }
+  resultReports.value = byTournament
+}
+
 let notify: ((title: string, description?: string, icon?: string) => void) | undefined
 
 async function refreshRole() {
@@ -341,6 +395,7 @@ async function refreshRole() {
   await flush()
   pruneCachedCopies()
   await pullRegistrations()
+  await pullResultReports()
 }
 
 /** Liga a sincronização (uma vez, pelo plugin `cloud-sync.client`). */
@@ -383,7 +438,9 @@ export function startCloudSync() {
   }, 60_000)
   // Inscrições online chegando enquanto o organizador está com o app aberto.
   setInterval(() => {
-    if (document.visibilityState === 'visible') void pullRegistrations()
+    if (document.visibilityState !== 'visible') return
+    void pullRegistrations()
+    void pullResultReports()
   }, 15_000)
 }
 
@@ -439,6 +496,18 @@ export function useCloudSync() {
   async function removeRegistration(tournamentId: string, playerId: string) {
     const { error } = await client().from('registrations').delete().eq('tournament_id', tournamentId).eq('player_id', playerId)
     if (error) throw new Error(`Não foi possível cancelar a inscrição online: ${error.message}`)
+  }
+
+  /**
+   * Apaga os lançamentos dos jogadores numa rodada (ao desfazer o pareamento,
+   * para não reaparecerem num pareamento novo). Sem internet, fica como está:
+   * lançamentos que não batem com as mesas novas são ignorados.
+   */
+  async function clearRoundReports(tournamentId: string, round: number) {
+    const list = resultReports.value[tournamentId]
+    if (list) resultReports.value = { ...resultReports.value, [tournamentId]: list.filter(r => r.round !== round) }
+    if (!canWrite.value) return
+    await client().from('result_reports').delete().eq('tournament_id', tournamentId).eq('round_number', round)
   }
 
   /** Endereço da página pública do evento (inscrição e acompanhamento). */
@@ -515,6 +584,9 @@ export function useCloudSync() {
     changePassword,
     updateProfile,
     removeRegistration,
+    /** Resultados lançados pelos jogadores neste torneio (pendentes até o organizador confirmar). */
+    reportsFor: (id: string) => resultReports.value[id] ?? [],
+    clearRoundReports,
     publicUrl,
     whenReady,
     openFromCloud,

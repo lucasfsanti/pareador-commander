@@ -198,15 +198,28 @@ export function reportResult(t: Tournament, roundNumber: number, table: number, 
   if (!pod) throw new Error(`Mesa ${table} não existe.`)
   if (pod.bye) throw new Error('Mesas de bye não recebem resultado.')
   if (result) {
-    const expected = resultKindFor(t, round)
-    if (expected === 'ranking' && result.kind !== 'ranking') throw new Error('Este torneio pontua por colocação: informe a ordem da mesa.')
-    if (expected !== 'ranking' && (result.kind === 'ranking' || result.kind === 'bye')) throw new Error('Informe vencedor ou empate.')
-    const ids = result.kind === 'win' ? [result.winnerId] : result.kind === 'draw' ? result.drawIds : result.kind === 'ranking' ? result.order : []
-    if (ids.length === 0 || ids.some(id => !pod.playerIds.includes(id))) throw new Error('Resultado com jogador fora da mesa.')
-    if (result.kind === 'draw' && result.drawIds.length < 2) throw new Error('Um empate precisa de pelo menos 2 jogadores.')
-    if (result.kind === 'ranking' && new Set(result.order).size !== pod.playerIds.length) throw new Error('A colocação precisa incluir todos os jogadores da mesa, uma vez cada.')
+    const problem = resultProblem(t, round, pod, result)
+    if (problem) throw new Error(problem)
   }
   pod.result = result
+}
+
+/**
+ * O que impede este resultado de valer nesta mesa, ou `undefined` se ele pode
+ * ser lançado. Mesma regra de `report_result` no banco (migração
+ * `resultados_dos_jogadores`): mudou num lugar, mude no outro.
+ */
+export function resultProblem(t: Tournament, round: Round, pod: Pod, result: PodResult): string | undefined {
+  const expected = resultKindFor(t, round)
+  if (expected === 'ranking' && result.kind !== 'ranking') return 'Este torneio pontua por colocação: informe a ordem da mesa.'
+  if (expected !== 'ranking' && (result.kind === 'ranking' || result.kind === 'bye')) return 'Informe vencedor ou empate.'
+  const ids = result.kind === 'win' ? [result.winnerId] : result.kind === 'draw' ? result.drawIds : result.kind === 'ranking' ? result.order : []
+  if (ids.length === 0 || ids.some(id => !pod.playerIds.includes(id))) return 'Resultado com jogador fora da mesa.'
+  if (result.kind === 'draw' && new Set(result.drawIds).size < 2) return 'Um empate precisa de pelo menos 2 jogadores.'
+  if (result.kind === 'ranking' && (new Set(result.order).size !== pod.playerIds.length || result.order.length !== pod.playerIds.length)) {
+    return 'A colocação precisa incluir todos os jogadores da mesa, uma vez cada.'
+  }
+  return undefined
 }
 
 /** Como os resultados desta rodada são lançados: colocação (suíço por colocação) ou vencedor/empate. */
