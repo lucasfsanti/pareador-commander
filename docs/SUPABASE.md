@@ -129,6 +129,9 @@ navegador sozinhas (continuam no site e são baixadas de novo ao abrir).
        sincronização ao vivo: o banco avisa pelo Realtime quando um torneio, uma inscrição ou um lançamento
        muda (veja [Sincronização ao vivo](#sincronização-ao-vivo)). Sem ela, o site funciona igual, só com a
        busca periódica (a cada 10 s)
+   19. [`supabase/migrations/20261219000000_novidades_lidas.sql`](../supabase/migrations/20261219000000_novidades_lidas.sql) —
+       avisos de novidades lidos por organizador (`news_reads`): cada conta marca os seus, e o que um marca
+       continua aparecendo para os outros, em qualquer computador. Sem ela, os lidos ficam só no navegador
 
    (Ou, com a [CLI do Supabase](https://supabase.com/docs/guides/cli): `supabase link` e `supabase db push`.)
 3. Autenticação, em **Authentication**:

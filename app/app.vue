@@ -43,9 +43,15 @@
         <NuxtPage />
       </main>
 
+      <!-- Abre sozinha para o organizador quando há um aviso de novidades que ele ainda não viu. -->
+      <NovidadesModal />
+
       <footer v-if="!isDisplay" class="cg-foot no-print">
         <div class="cg-foot__in">
-          <span><b>Counter Game House</b> · Commander v{{ config.public.version }}</span>
+          <span>
+            <b>Counter Game House</b> · Commander v{{ config.public.version }}
+            <template v-if="showOrganizerNav"> · <button type="button" class="cg-foot__link" @click="novidades.mostrar()">Novidades</button></template>
+          </span>
           <span>
             timer por
             <a href="https://github.com/lucasfsanti/Counter-Time-Walk" target="_blank" rel="noopener">Time Walk</a>
@@ -94,6 +100,8 @@ const syncStatus = computed(() => {
 const account = computed(() => (cloud.session.value
   ? { icon: 'ic:round-account-circle', label: cloud.profile.value?.name ?? 'Minha conta', title: 'Minha conta' }
   : { icon: 'ic:round-login', label: 'Entrar', title: 'Entre ou crie sua conta para se inscrever nos torneios' }))
+
+const novidades = useNovidades()
 
 const toast = useToast()
 /** Envia agora o que estiver pendente (sem esperar os segundos depois da última mudança). */
@@ -170,4 +178,6 @@ useHead({
 .cg-foot b { color: var(--branco); font-weight: 600; }
 .cg-foot a { color: var(--branco); text-decoration: underline; text-underline-offset: 2px; }
 .cg-foot a:hover { color: var(--amarelo); }
+.cg-foot__link { color: var(--branco); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.cg-foot__link:hover { color: var(--amarelo); }
 </style>
