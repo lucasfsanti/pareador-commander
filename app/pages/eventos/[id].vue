@@ -84,7 +84,7 @@
           help="Opcional: o endereço do seu deck no site onde ele está cadastrado (Moxfield, Archidekt, LigaMagic…), para os outros jogadores verem o deck com as cartas. Como a lista, só fica público quando o torneio terminar. Do Moxfield e do Archidekt, “Importar lista” preenche a lista abaixo."
           @imported="form.decklist = $event"
         />
-        <UFormField label="Lista do deck (formato MTG Arena)" help="Importe pelo link acima (Moxfield, Archidekt) ou cole a lista exportada: no Moxfield/Archidekt, Export → MTG Arena; na LigaMagic, abra o deck, clique em Exportar → Magic Arena (MTGA) e copie o texto. Inclua a seção “Commander”. Exatamente 100 cartas contando o(s) comandante(s), ou 101 com companion. Em branco: sem lista. A lista só fica pública quando o torneio terminar.">
+        <UFormField label="Lista do deck (MTG Arena ou texto simples)" help="Importe pelo link acima (Moxfield, Archidekt) ou cole a lista exportada: no Moxfield/Archidekt, Export → MTG Arena ou texto simples; na LigaMagic, abra o deck, clique em Exportar → Magic Arena (MTGA) e copie o texto. Uma carta por linha (“1 Sol Ring”); inclua a seção “Commander” para o comandante ser reconhecido. Em branco: sem lista. A lista só fica pública quando o torneio terminar.">
           <template #hint>
             <PasteButton @paste="pasteDecklist" />
           </template>

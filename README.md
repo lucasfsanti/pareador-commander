@@ -30,11 +30,12 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
     banco). O seletor carrega as tags sob demanda, 25 por vez: a primeira página ao abrir o formulário,
     as demais conforme se rola a lista (e busca no banco ao digitar).
 - **Página de inscrição** (`/torneio/:id/inscricao`): nome, e-mail e **lista do deck no formato
-  MTG Arena**, com validação na hora. Só são aceitas listas com **exatamente 100 cartas** contando
-  o(s) comandante(s) (partner e Background incluídos), **101 com companion**, ou o campo em branco (só o
-  comandante, ou nada). Comandante não identificado e cópias repetidas (singleton, com as exceções de
-  básicos, em inglês ou português, e cartas como Relentless Rats/Seven Dwarves) são só avisos. Além do
-  formato MTG Arena, a validação entende as outras exportações comuns: seções como `Commanders`,
+  MTG Arena** ou em texto simples (exportações do Moxfield, Archidekt, LigaMagic…), com validação na hora.
+  A validação confere **só o formato**: cada linha precisa ser uma carta (“1 Sol Ring”, “1x Sol Ring (C21)
+  263”), um cabeçalho de seção ou um comentário. O número de cartas, o singleton e o companion não são
+  conferidos; o total aparece só como informação. O campo em branco vale (só o comandante, ou nada).
+  Comandante não identificado é só aviso. Além do MTG Arena, a leitura entende as outras exportações
+  comuns: seções como `Commanders`,
   `Mainboard`, `Maybeboard`, `Tokens`, `Commander (1)` ou `//Main`; marcas no fim da linha (`*F*`,
   `*CMDR*`, as categorias `[…]` do Archidekt, em que `{noDeck}` não conta); e o formato MTGO, com o
   comandante no Sideboard. Edição, busca, visualização e download das listas.

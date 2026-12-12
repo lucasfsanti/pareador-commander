@@ -1,6 +1,6 @@
 /**
- * Leitura de listas no formato de exportação do MTG Arena (também gerado por
- * Moxfield, Archidekt, LigaMagic etc. na exportação para MTG Arena):
+ * Leitura de listas no formato de exportação do MTG Arena ou em texto simples
+ * (exportações do Moxfield, Archidekt, LigaMagic etc.):
  *
  *   Commander
  *   1 Kinnan, Bonder Prodigy (IKO) 192
@@ -18,14 +18,14 @@
  * `{noDeck}` (Maybeboard/Sideboard do Archidekt) tira a carta da contagem.
  * Sem seção Commander, o comandante também é reconhecido sozinho no fim da
  * lista ou, no formato MTGO, no Sideboard (1 ou 2 cartas que completam 100).
- * Quantidade 0 é erro.
- *
- * Tamanho aceito (erro fora disso): exatamente 100 cartas contando o(s)
- * comandante(s) — partner e Background incluídos —, ou 101 com um companion.
- * Sideboard/maybeboard não conta. Sem lista nenhuma (0 cartas) também vale:
- * é o campo em branco, para informar só o comandante ou nada.
+ * A validação confere só o formato: erro numa linha que não é cabeçalho,
+ * comentário (// ou #) nem carta ("N Nome", com coleção e número
+ * opcionais), numa quantidade 0 ou num texto sem nenhuma carta. O número de
+ * cartas, o singleton e o companion não são conferidos (o total aparece só
+ * como informação). Comandante não identificado é só aviso. Sem lista
+ * nenhuma (campo em branco) também vale.
  * O banco confere a mesma regra nas inscrições online
- * (`decklist_error`, supabase/migrations/20261215000000_validacao_das_listas.sql):
+ * (`decklist_error`, supabase/migrations/20261216000000_lista_so_formato.sql):
  * mudou aqui, mude lá.
  */
 
@@ -121,42 +121,6 @@ function stripMarks(line: string): { line: string; commander: boolean; outsideDe
   return { line: rest, commander, outsideDeck }
 }
 
-/** Terrenos básicos (em inglês e em português, sem acentos: veja `plainName`) e cartas que permitem qualquer número de cópias (com limite, quando houver). */
-const BASICS = new Set([
-  'plains', 'island', 'swamp', 'mountain', 'forest', 'wastes',
-  'snow-covered plains', 'snow-covered island', 'snow-covered swamp', 'snow-covered mountain', 'snow-covered forest', 'snow-covered wastes',
-  'planicie', 'ilha', 'pantano', 'montanha', 'floresta', 'ermo',
-  'planicie nevada', 'ilha nevada', 'pantano nevado', 'montanha nevada', 'floresta nevada', 'ermos nevados',
-  'planicie da neve', 'ilha da neve', 'pantano da neve', 'montanha da neve', 'floresta da neve',
-])
-/** "A deck can have any number of cards named…" (Scryfall: `fo:"a deck can have"`). */
-const ANY_NUMBER: Record<string, number> = {
-  'relentless rats': Infinity,
-  'shadowborn apostle': Infinity,
-  'persistent petitioners': Infinity,
-  'rat colony': Infinity,
-  'dragon\'s approach': Infinity,
-  'sphinx\'s approach': Infinity,
-  'slime against humanity': Infinity,
-  'templar knight': Infinity,
-  'hare apparent': Infinity,
-  'cid, timeless artificer': Infinity,
-  'tempest hawk': Infinity,
-  'seven dwarves': 7,
-  'nazgul': 9,
-}
-
-/** Nome para comparar: minúsculas e sem acentos ("Planície" = "Planicie", "Nazgûl" = "Nazgul"). */
-function plainName(name: string): string {
-  return name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
-}
-
-function copyLimit(name: string): number {
-  const key = plainName(name)
-  if (BASICS.has(key)) return Infinity
-  return ANY_NUMBER[key] ?? 1
-}
-
 /** Nome sem a face de trás de cartas dupla-face ("A // B" → "A"). */
 function frontFace(name: string): string {
   return name.split(/\s*\/\/\s*/)[0]!.trim()
@@ -246,23 +210,6 @@ export function parseArenaDecklist(text: string): ParsedDeck {
 
   if (cards.length === 0 && errors.length === 0) errors.push('Nenhuma carta na lista. Para se inscrever sem lista, deixe o campo em branco.')
   if (cards.length && commanders.length === 0) warnings.push('Comandante não identificado: inclua a seção “Commander”.')
-  if (commanders.length > 2) warnings.push(`${commanders.length} cartas na seção Commander (o normal é 1, ou 2 com Partner/Background).`)
-  if (companionCount > 1) errors.push(`${companionCount} cartas na seção Companion; só pode haver um companion.`)
-  else if (cards.length && mainCount !== 100) {
-    errors.push(companionCount
-      ? `A lista tem ${mainCount + companionCount} cartas contando o(s) comandante(s) e o companion; precisa ter exatamente 101.`
-      : `A lista tem ${mainCount} cartas contando o(s) comandante(s); precisa ter exatamente 100 (101 com companion).`)
-  }
-
-  const copies = new Map<string, number>()
-  for (const c of main) {
-    const key = frontFace(c.name)
-    copies.set(key, (copies.get(key) ?? 0) + c.quantity)
-  }
-  for (const [name, count] of copies) {
-    const limit = copyLimit(name)
-    if (count > limit) warnings.push(`${count} cópias de “${name}” (singleton${limit > 1 ? `, máximo ${limit}` : ''}).`)
-  }
 
   return { name: deckName, cards, commanders, mainCount, companionCount, errors, warnings }
 }

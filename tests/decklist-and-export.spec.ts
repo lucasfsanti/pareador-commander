@@ -24,13 +24,11 @@ describe('parseArenaDecklist', () => {
     expect(deck.commanders).toEqual(['Tymna the Weaver', 'Esika, God of the Tree'])
   })
 
-  it('avisa sobre cópias repetidas, mas libera básicos e Relentless Rats; tamanho errado é erro', () => {
+  it('confere só o formato: cópias repetidas e tamanho fora de 100 não geram erro nem aviso', () => {
     const deck = parseArenaDecklist('Commander\n1 Najeela, the Blade-Blossom\nDeck\n2 Sol Ring\n20 Relentless Rats\n8 Seven Dwarves\n10 Mountain')
-    expect(deck.warnings.some(w => w.includes('Sol Ring'))).toBe(true)
-    expect(deck.warnings.some(w => w.includes('Seven Dwarves') && w.includes('máximo 7'))).toBe(true)
-    expect(deck.warnings.some(w => w.includes('Relentless Rats'))).toBe(false)
-    expect(deck.warnings.some(w => w.includes('Mountain'))).toBe(false)
-    expect(deck.errors).toEqual(['A lista tem 41 cartas contando o(s) comandante(s); precisa ter exatamente 100 (101 com companion).'])
+    expect(deck.mainCount).toBe(41)
+    expect(deck.errors).toEqual([])
+    expect(deck.warnings).toEqual([])
   })
 
   it('identifica o comandante isolado no fim quando não há seções', () => {
@@ -44,7 +42,7 @@ describe('parseArenaDecklist', () => {
   })
 })
 
-describe('tamanho da lista', () => {
+describe('tamanho da lista (só informativo)', () => {
   const deckOf = (main: number, extra = '') =>
     `Commander\n1 Tymna the Weaver\n1 Thrasios, Triton Hero\n${extra}\nDeck\n${main - 2} Island\n`
 
@@ -52,17 +50,16 @@ describe('tamanho da lista', () => {
     expect(parseArenaDecklist(deckOf(100)).errors).toEqual([])
   })
 
-  it('recusa 99 e 101 sem companion', () => {
-    expect(parseArenaDecklist(deckOf(99)).errors[0]).toMatch(/99 cartas.*exatamente 100/)
-    expect(parseArenaDecklist(deckOf(101)).errors[0]).toMatch(/101 cartas.*exatamente 100/)
+  it('aceita 99 e 101 cartas, contando o total', () => {
+    expect(parseArenaDecklist(deckOf(99))).toMatchObject({ mainCount: 99, errors: [] })
+    expect(parseArenaDecklist(deckOf(101))).toMatchObject({ mainCount: 101, errors: [] })
   })
 
-  it('com companion, aceita 101 (100 + companion) e recusa o resto', () => {
+  it('conta o companion à parte, sem limite', () => {
     const ok = parseArenaDecklist(deckOf(100, 'Companion\n1 Jegantha, the Wellspring'))
     expect(ok.errors).toEqual([])
     expect(ok.companionCount).toBe(1)
-    expect(parseArenaDecklist(deckOf(99, 'Companion\n1 Jegantha, the Wellspring')).errors[0]).toMatch(/100 cartas.*exatamente 101/)
-    expect(parseArenaDecklist(deckOf(100, 'Companion\n1 Jegantha, the Wellspring\n1 Lurrus of the Dream-Den')).errors[0]).toMatch(/só pode haver um companion/)
+    expect(parseArenaDecklist(deckOf(100, 'Companion\n1 Jegantha, the Wellspring\n1 Lurrus of the Dream-Den')).errors).toEqual([])
   })
 
   it('sideboard não conta', () => {
@@ -81,8 +78,8 @@ describe('outros formatos de exportação', () => {
     const deck = parseArenaDecklist(`Commander\n1 Kinnan, Bonder Prodigy (IKO) 192 *F*\n\nDeck\n${spells(97)}\n2 Sol Ring (C21) 263 *E*`)
     expect(deck.commanders).toEqual(['Kinnan, Bonder Prodigy'])
     expect(deck.cards[0]).toMatchObject({ name: 'Kinnan, Bonder Prodigy', set: 'IKO', collectorNumber: '192' })
+    expect(deck.cards.at(-1)).toMatchObject({ quantity: 2, name: 'Sol Ring' })
     expect(deck.errors).toEqual([])
-    expect(deck.warnings).toEqual(['2 cópias de “Sol Ring” (singleton).'])
   })
 
   it('Archidekt com categorias: [Commander] é o comandante e {noDeck} não conta', () => {
@@ -128,26 +125,20 @@ describe('outros formatos de exportação', () => {
     expect(two.errors).toEqual([])
   })
 
-  it('formato MTGO: não vale com seção Commander, com mais de 2 cartas no Sideboard ou sem completar 100', () => {
-    expect(parseArenaDecklist(`Commander\n1 Kinnan\nDeck\n${spells(98)}\nSideboard\n1 Outra`).errors[0]).toMatch(/99 cartas/)
-    expect(parseArenaDecklist(`${spells(97)}\nSideboard\n1 A\n1 B\n1 C`).errors[0]).toMatch(/97 cartas/)
-    expect(parseArenaDecklist(`${spells(98)}\nSideboard\n1 A`).errors[0]).toMatch(/98 cartas/)
+  it('formato MTGO: o Sideboard não vira comandante com seção Commander, com mais de 2 cartas ou sem completar 100', () => {
+    expect(parseArenaDecklist(`Commander\n1 Kinnan\nDeck\n${spells(98)}\nSideboard\n1 Outra`).commanders).toEqual(['Kinnan'])
+    expect(parseArenaDecklist(`${spells(97)}\nSideboard\n1 A\n1 B\n1 C`).commanders).toEqual([])
+    expect(parseArenaDecklist(`${spells(98)}\nSideboard\n1 A`).commanders).toEqual([])
+  })
+
+  it('texto simples sem seções é aceito; texto fora do formato é erro', () => {
+    expect(parseArenaDecklist('1 Kinnan, Bonder Prodigy\n1 Sol Ring\n1x Mana Crypt\n30 Island').errors).toEqual([])
+    expect(parseArenaDecklist('Meu deck do Kinnan\n1 Sol Ring').errors).toEqual(['Linha 1 não reconhecida: “Meu deck do Kinnan”'])
+    expect(parseArenaDecklist('https://moxfield.com/decks/abc').errors[0]).toMatch(/Linha 1 não reconhecida/)
   })
 
   it('quantidade 0 é erro', () => {
     expect(parseArenaDecklist(`Commander\n1 Kinnan\nDeck\n0 Sol Ring\n${spells(99)}`).errors).toEqual(['Linha 4 com quantidade 0: “0 Sol Ring”'])
-  })
-
-  it('libera Sphinx\'s Approach e os básicos em português', () => {
-    const deck = parseArenaDecklist(`Commander\n1 Kinnan\nDeck\n5 Sphinx's Approach\n10 Ilha\n10 Floresta Nevada\n${spells(74)}`)
-    expect(deck.errors).toEqual([])
-    expect(deck.warnings).toEqual([])
-  })
-
-  it('básicos com marcas, sem acento ou com acento decomposto não são cópias repetidas', () => {
-    for (const line of ['5 Plains (FDN) 272 *F*', '5x Plains (fdn) 272 [Land]', '5 Planície', '5 Planicie', '5 Planície'.normalize('NFD'), '9 Nazgul']) {
-      expect(parseArenaDecklist(`Commander\n1 Kinnan\nDeck\n${line}`).warnings).toEqual([])
-    }
   })
 })
 

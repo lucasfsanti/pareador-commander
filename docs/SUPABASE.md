@@ -41,9 +41,10 @@ Só organizadores gravam torneios; jogadores só mexem na própria inscrição e
 funções `register_for_tournament`, `withdraw_registration` e `update_profile`. A função `my_decklists`
 devolve ao jogador logado as próprias listas de torneios ainda não encerrados.
 
-O banco também confere o **tamanho da lista** das inscrições online (`decklist_error`, usada por
-`register_for_tournament` e por uma regra na tabela `registrations`): exatamente 100 cartas contando
-o(s) comandante(s), 101 com um companion, ou sem lista. É a mesma regra do site
+O banco também confere o **formato da lista** das inscrições online (`decklist_error`, usada por
+`register_for_tournament` e pela regra `registrations_tamanho_da_lista`, cujo nome é histórico): cada
+linha precisa ser uma carta, um cabeçalho de seção ou um comentário, ou a lista fica em branco. O número
+de cartas não é conferido. É a mesma regra do site
 (`app/domain/decklist.ts`); mudou num lugar, mude no outro. Inscrições que já existiam não são
 conferidas de novo. Os torneios salvos pelo organizador não são recusados por isso.
 
@@ -104,6 +105,10 @@ navegador sozinhas (continuam no site e são baixadas de novo ao abrir).
        que o site (outras seções, marcas como `*F*` e `[Maybeboard{noDeck}]`, comandante no Sideboard do
        MTGO) e recusa quantidade 0. **Rode antes de publicar o site novo**: sem ela, o banco recusa listas
        que o site aceita
+   16. [`supabase/migrations/20261216000000_lista_so_formato.sql`](../supabase/migrations/20261216000000_lista_so_formato.sql) —
+       o banco passa a conferir só o formato da lista, sem o tamanho (100 cartas, ou 101 com companion).
+       **Rode antes de publicar o site novo**: sem ela, o banco recusa listas fora de 100 cartas que o
+       site aceita
 
    (Ou, com a [CLI do Supabase](https://supabase.com/docs/guides/cli): `supabase link` e `supabase db push`.)
 3. Autenticação, em **Authentication**:
