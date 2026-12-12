@@ -14,10 +14,26 @@
             <NuxtLink to="/eventos" :class="{ on: eventsActive }">Eventos</NuxtLink>
             <NuxtLink v-if="showOrganizerNav" to="/novo" :class="{ on: route.path === '/novo' }">Novo torneio</NuxtLink>
           </nav>
-          <NuxtLink v-if="cloud.enabled.value" to="/conta" class="cg-top__cloud" :class="`cg-top__cloud--${cloud.status.value}`" :title="cloudStatus.title">
-            <UIcon :name="cloudStatus.icon" class="size-5" />
-            <span class="cg-top__cloud-label">{{ cloudStatus.label }}</span>
-          </NuxtLink>
+          <!-- Dois botões: o envio ao histórico online (só organizador) e a conta. No celular, só os ícones. -->
+          <div v-if="cloud.enabled.value" class="cg-top__acts">
+            <button
+              v-if="syncStatus"
+              type="button"
+              class="cg-top__btn cg-top__sync"
+              :class="`cg-top__sync--${cloud.status.value}`"
+              :title="syncStatus.title"
+              :aria-label="`${syncStatus.label}: ${syncStatus.title}`"
+              :disabled="cloud.status.value === 'syncing'"
+              @click="saveOnline"
+            >
+              <UIcon :name="syncStatus.icon" class="size-5" />
+              <span class="cg-top__label">{{ syncStatus.label }}</span>
+            </button>
+            <NuxtLink to="/conta" class="cg-top__btn cg-top__user" :class="{ on: route.path === '/conta' }" :title="account.title" :aria-label="account.title">
+              <UIcon :name="account.icon" class="size-5" />
+              <span class="cg-top__label">{{ account.label }}</span>
+            </NuxtLink>
+          </div>
         </div>
       </header>
 
@@ -59,19 +75,37 @@ const { tournaments } = useTournaments()
 // Sem histórico online, o app é só do organizador. Com ele, jogadores veem só os eventos e a própria conta.
 const showOrganizerNav = computed(() => !cloud.enabled.value || cloud.isOrganizer.value || tournaments.value.length > 0)
 const eventsActive = computed(() => ['/eventos', '/torneio', '/jogador', '/comandante'].some(p => route.path.startsWith(p)))
-const cloudStatus = computed(() => {
+/** Botão do envio ao histórico online: só para organizadores (jogadores não salvam torneios). */
+const syncStatus = computed(() => {
   const n = cloud.pendingCount.value
   const pending = `${n} ${n === 1 ? 'torneio' : 'torneios'} a enviar`
   switch (cloud.status.value) {
-    case 'signed-out': return { icon: 'ic:round-login', label: 'Entrar', title: 'Entre ou crie sua conta para se inscrever nos torneios' }
-    case 'player': return { icon: 'ic:round-account-circle', label: cloud.profile.value?.name ?? 'Minha conta', title: 'Minha conta' }
+    case 'disabled':
+    case 'signed-out':
+    case 'player': return undefined
     case 'syncing': return { icon: 'ic:round-cloud-sync', label: 'Salvando…', title: 'Enviando ao histórico online' }
     case 'offline': return { icon: 'ic:round-cloud-off', label: 'Offline', title: `Sem internet: ${pending} quando a conexão voltar` }
-    case 'error': return { icon: 'ic:round-error-outline', label: 'Erro ao salvar', title: cloud.lastError.value ?? '' }
-    case 'pending': return { icon: 'ic:round-cloud-upload', label: 'A enviar', title: pending }
+    case 'error': return { icon: 'ic:round-error-outline', label: 'Erro ao salvar', title: `${cloud.lastError.value ?? 'Erro ao salvar'} · toque para tentar de novo` }
+    case 'pending': return { icon: 'ic:round-cloud-upload', label: 'Salvar online', title: `${pending} · toque para enviar agora` }
     default: return { icon: 'ic:round-cloud-done', label: 'Salvo online', title: 'Todos os torneios deste navegador estão no histórico online' }
   }
 })
+/** Botão da conta: entrar, ou o menu do usuário (`/conta`). */
+const account = computed(() => (cloud.session.value
+  ? { icon: 'ic:round-account-circle', label: cloud.profile.value?.name ?? 'Minha conta', title: 'Minha conta' }
+  : { icon: 'ic:round-login', label: 'Entrar', title: 'Entre ou crie sua conta para se inscrever nos torneios' }))
+
+const toast = useToast()
+/** Envia agora o que estiver pendente (sem esperar os segundos depois da última mudança). */
+async function saveOnline() {
+  if (cloud.status.value === 'offline') {
+    toast.add({ title: 'Sem internet', description: 'Os torneios vão para o histórico online quando a conexão voltar.', color: 'warning', icon: 'ic:round-cloud-off' })
+    return
+  }
+  await cloud.syncNow()
+  if (cloud.status.value === 'error') toast.add({ title: 'Não foi possível salvar online', description: cloud.lastError.value, color: 'error' })
+  else if (cloud.status.value === 'synced') toast.add({ title: 'Tudo salvo online', color: 'success', icon: 'ic:round-cloud-done' })
+}
 
 useHead({
   meta: [
@@ -99,14 +133,17 @@ useHead({
   font: 600 13px/1 var(--f-sans); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
 .cg-top__nav a:hover { background: rgba(255, 255, 255, .08); }
 .cg-top__nav a.on { background: var(--amarelo); color: var(--dark); }
-.cg-top__cloud { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: 999px;
-  border: 2px solid rgba(255, 255, 255, .25); color: var(--branco); font: 600 12px/1 var(--f-sans); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
-.cg-top__cloud:hover { border-color: var(--amarelo); }
-.cg-top__cloud--synced { color: var(--claro-2); }
-.cg-top__cloud .iconify { flex-shrink: 0; }
-.cg-top__cloud-label { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
-.cg-top__cloud--error, .cg-top__cloud--offline, .cg-top__cloud--pending { border-color: var(--amarelo); color: var(--amarelo); }
-/* Celular: marca + conta na primeira linha (o nome da conta encurta com "…"); as abas numa segunda linha só delas, sem quebrar. */
+.cg-top__acts { margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cg-top__btn { display: inline-flex; align-items: center; gap: 8px; min-width: 0; min-height: 40px; padding: 0 14px; border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, .25); color: var(--branco); font: 600 12px/1 var(--f-sans); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; cursor: pointer; }
+.cg-top__btn:hover { border-color: var(--amarelo); }
+.cg-top__btn .iconify { flex-shrink: 0; }
+.cg-top__label { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.cg-top__sync:disabled { cursor: progress; }
+.cg-top__sync--synced { color: var(--claro-2); }
+.cg-top__sync--error, .cg-top__sync--offline, .cg-top__sync--pending { border-color: var(--amarelo); color: var(--amarelo); }
+.cg-top__user.on { border-color: var(--amarelo); }
+/* Celular: marca + botões de envio e conta (só ícones) na primeira linha; as abas numa segunda linha só delas, sem quebrar. */
 @media (max-width: 720px) {
   /* Ao rolar, a primeira linha (padding 8 + selo 44 + gap 8 = 60px) sai da tela e só as abas ficam presas no topo. */
   .cg-top { top: -60px; }
@@ -116,8 +153,10 @@ useHead({
   .cg-top__app img { width: 30px; height: 30px; }
   .cg-top__app small { font-size: 9px; letter-spacing: .12em; margin-bottom: 3px; }
   .cg-top__app b { font-size: 17px; }
-  .cg-top__cloud { grid-column: 2; grid-row: 1; justify-self: end; max-width: 100%; min-height: 40px; padding: 0 12px; gap: 6px; }
-  .cg-top__cloud-label { max-width: none; min-width: 0; }
+  /* Só os ícones, em botões redondos. */
+  .cg-top__acts { grid-column: 2; grid-row: 1; justify-self: end; gap: 6px; }
+  .cg-top__btn { justify-content: center; width: 44px; min-height: 44px; padding: 0; }
+  .cg-top__label { display: none; }
   .cg-top__nav { grid-column: 1 / -1; flex-wrap: nowrap; gap: 4px; overflow-x: auto; scrollbar-width: none; }
   .cg-top__nav::-webkit-scrollbar { display: none; }
   .cg-top__nav:empty { display: none; }
