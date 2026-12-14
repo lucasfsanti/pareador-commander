@@ -169,10 +169,40 @@ mesmo site.
   distância (seção 5) fica possível, com a permissão checada pela RLS;
 - um só plano gratuito para acompanhar (limites de conexões ao vivo e mensagens somados).
 
-Cuidados: as migrações hoje moram no `pareador-commander`. Com vários pareadores no mesmo banco,
-elas precisam de um lugar só (um repositório do banco, ou o do Commander com um schema por jogo),
-para dois projetos não mudarem a mesma tabela. E **o Supabase não substitui a ponte**: ele depende
-de internet, e o Wi-Fi do evento é o ponto fraco. O desenho fica:
+**Um schema por módulo** (sugestão do Lucas, 2026-12-14): cada projeto cria e altera só as
+próprias tabelas e lê as dos outros. No Postgres isso vira um *schema* por módulo, com as
+migrações no repositório do dono:
+
+| Schema | Dono | Exemplos |
+|---|---|---|
+| `public` (hoje) | `pareador-commander` | Torneios, inscrições, resultados e, por enquanto, as contas |
+| `telao` | `counter-telao` | `telao.feeds` |
+| `pokemon`, `riftbound`… | cada pareador novo | As tabelas do jogo |
+| `core` (depois) | um dono só | Contas e perfis, quando o 2º pareador precisar deles |
+
+- **Não mover o que já existe.** As tabelas do Commander ficam em `public`; mudar de schema
+  quebraria o site e as regras de RLS sem ganho imediato. Só os módulos novos nascem no próprio
+  schema. As contas passam para `core` quando outro jogo precisar delas, numa migração planejada.
+- **"Enxerga todas" pela RLS e por visões.** Ler a tabela de outro módulo direto prende um ao
+  formato interno do outro. O melhor é o dono publicar uma visão ou função de leitura (o mesmo
+  papel do `TelaoFeed`), que ele mantém estável.
+- **A regra "só mexe nas suas" é combinada, não travada:** todas as migrações rodam com o mesmo
+  usuário do banco. Para garantir, o nome da migração leva o módulo
+  (`AAAAMMDDhhmmss_pokemon_descricao.sql`) e o CI de cada repositório confere que as migrações
+  só citam o próprio schema.
+- **Histórico de migrações único.** O Supabase guarda todas as migrações aplicadas numa tabela só,
+  pela versão (o número do começo do nome). Dois repositórios com a mesma versão fazem uma
+  delas ser pulada. Hoje o Commander usa datas inventadas em sequência (`20261219000000`…); com
+  vários repositórios, cada migração passa a usar a data e hora reais. E as migrações continuam
+  sendo aplicadas uma a uma pelo conector, com aprovação, porque o `supabase db push` de um
+  repositório reclama das migrações que só existem no outro.
+- **Configuração:** cada schema novo precisa entrar em "Exposed schemas" (Data API) e ter as
+  permissões dos papéis do site dadas na migração, como já é feito em `public`.
+- **Plano gratuito somado:** banco, conexões ao vivo e mensagens passam a ser divididos entre os
+  projetos. Para uma loja, sobra; vale acompanhar o painel de uso.
+
+**O Supabase não substitui a ponte**: ele depende de internet, e o Wi-Fi do evento é o ponto
+fraco. O desenho fica:
 
 | Situação | Caminho |
 |---|---|
@@ -457,7 +487,41 @@ O estudo de 2 jogadores (`docs/ESTUDO-2-JOGADORES.md`, branch `claude/clever-bab
 previa uma `layers/core` com "timer e telão". Este estudo tira o telão dessa core e o põe num
 projeto próprio.
 
-## 10. Recomendação, riscos e plano
+## 10. Um app desktop libera mais?
+
+Avaliado a pedido do Lucas (2026-12-14): empacotar o telão (e os pareadores) num app instalado
+no computador da loja, com Electron ou Tauri, em vez de só sites.
+
+**O que um app desktop libera de verdade:**
+
+| Ganho | Por quê | Peso para a loja |
+|---|---|---|
+| **Janelas sob controle** | O app cria a janela da TV sozinho, sem bordas, em tela cheia na 2ª tela, sempre por cima se precisar, e reabre igual no dia seguinte | Alto |
+| **Premiere e Prime dentro do layout** | O app pode mostrar o site oficial numa área da própria janela (uma "vista" de navegador, que não é um `iframe` e não sofre o bloqueio). Só com o Electron da castLabs, que traz o DRM Widevine e é assinado pelo serviço gratuito deles. **Não há garantia de que Globoplay e Prime Video aceitem tocar nele**, e a qualidade pode ficar limitada a 720p ou menos. Mostrar o site inteiro, sem esconder partes dele nem injetar código, fica dentro da regra de não contornar bloqueios. | Alto, mas incerto |
+| **Sem barreira entre os apps** | Pareadores e telão no mesmo app conversam direto; não precisa de ponte nem de service worker | Médio (a ponte resolve) |
+| **Rede local sem internet** | O app pode servir o telão na rede da loja: uma TV com navegador ou um 2º notebook segue os torneios pelo Wi-Fi mesmo com a internet fora | Médio |
+| **Arquivos do computador** | Ler os arquivos do TOM (Pokémon) e salvar backups automáticos em pasta, sem pedir permissão a cada vez | Médio, quando houver o pareador de Pokémon |
+
+**O que custa:**
+
+- **Instalar e atualizar** em cada computador, com atualização automática para não ficar gente em
+  versão velha. Os jogadores continuam no site: o app é uma casca em volta dos mesmos sites, não
+  uma reescrita.
+- **Certificado de assinatura do Windows** (sem ele, o Windows avisa que o app "pode ser
+  perigoso"), pago por ano, e outro para o macOS, se houver Mac.
+- **Tamanho e manutenção:** o Electron pesa ~150 MB e precisa acompanhar as versões do Chromium
+  (segurança). O Tauri é leve, mas usa o navegador do sistema e **não toca Premiere/Prime dentro
+  do app**, o que tira o principal motivo.
+- **Termos dos serviços de streaming** para um app que não é um navegador comum: não encontrei
+  regra clara, e a licença comercial (seção 7) continua igual.
+
+**Recomendação:** ainda não. Os sites com a ponte já cobrem vários torneios, sem internet, e o
+modo moldura cobre o Premiere/Prime do jeito que a loja já usa. O app desktop vira o **plano B
+da etapa 0**: se no computador da loja a janela posicionada ficar ruim, testamos o Electron da
+castLabs com o Premiere e o Prime Video (1–2 dias). Se tocarem bem, uma casca desktop só para o
+telão custa uns **4–6 dias**, mais o certificado, sem mexer nos sites.
+
+## 11. Recomendação, riscos e plano
 
 **Recomendação:** opção B, começando pelos dois pontos que ainda não sabemos se funcionam: a
 **ponte** entre subdomínios e a **janela posicionada** do Premiere/Prime no computador da loja.
@@ -484,7 +548,7 @@ endereço), decidida antes do merge dos PRs de domínio.
 
 | Etapa | O que entrega | Esforço |
 |---|---|---|
-| 0. Protótipos | Ponte entre `commander.` e `telao.` (ou nos endereços de hoje) e janela posicionada do Premiere/Prime **testada no computador da loja** | 1–2 dias |
+| 0. Protótipos | Ponte entre `commander.` e `telao.` (ou nos endereços de hoje) e janela posicionada do Premiere/Prime **testada no computador da loja**. Se a janela ficar ruim, teste do Electron da castLabs (seção 10) | 1–2 dias (+1–2) |
 | 1. Repositório e contrato | `counter-telao` com a layer, `types.ts`, componentes generalizados (N assentos, colunas), `telaoFeed.ts` no pareador, timer por `endsAt` salvo. **O telão do Commander fica igual por fora.** | 3–4 dias |
 | 2. App do telão, cenas e vídeo | `/tela` e `/central`, layouts, rotação, automático, aviso, QR code, imagens; YouTube, Twitch, Kick, Vimeo e arquivos; conteúdo reserva | 4–5 dias |
 | 3. Vários torneios | Ponte nos pareadores, escolha de até 3 torneios, barra de timers, colunas, paginação e vista por nome | 3–4 dias |
@@ -515,4 +579,7 @@ telão); 5 a 7 podem vir depois.
 - [Chrome: Storage Partitioning (iframes do mesmo site não são separados)](https://privacysandbox.google.com/cookies/storage-partitioning)
 - [Chrome: Window Management API (posicionar janelas em outra tela)](https://developer.chrome.com/articles/window-management)
 - [Chrome: Document Picture-in-Picture (sempre por cima; o site não escolhe a posição)](https://developer.chrome.com/docs/web-platform/document-picture-in-picture)
+- [Supabase: Database Migrations (histórico único de migrações por projeto)](https://supabase.com/docs/guides/deployment/database-migrations)
+- [Electron: Testing Widevine CDM (aponta para o Electron for Content Security da castLabs)](https://electronjs.org/pt/docs/latest/tutorial/testing-widevine-cdm)
+- [castLabs EVS: assinatura VMP do Electron for Content Security](https://pypi.org/project/castlabs-evs)
 - [Netflix: exibição pública ou uso comercial (contas são de uso pessoal)](https://help.netflix.com/pt/node/633853347904100)
