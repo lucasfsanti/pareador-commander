@@ -90,7 +90,7 @@ counter-telao/                      o app do telão (telao.countergamehouse.com.
   pages/central.vue                 controle: fontes, cenas, timers e ações
 
 pareador-commander/                 (e cada pareador futuro)
-  package.json                      @counter/components, @counter/libs, @counter/time-walk
+  package.json                      @countergamehouse/components, @countergamehouse/libs, @countergamehouse/time-walk
   app/domain/telaoFeed.ts           Tournament → TelaoFeed e ações disponíveis (TS puro, com testes)
   app/pages/telao-ponte.vue         a ponte (página sem tela, pronta no counter-libs)
   app/pages/torneio/[id]/telao.vue  continua existindo: telão de 1 torneio, como hoje
@@ -442,8 +442,7 @@ bibliotecas (ex.: o cabeçalho visual recebendo o estado da nuvem).
 
 **O app do telão** fica num repositório próprio, `counter-telao`, só com as páginas `/tela` e
 `/central`: a parte visual vem do `counter-components` e a funcional do `counter-libs`, como em
-qualquer pareador. (Leitura minha: o pedido nomeou os repositórios das bibliotecas, e um app
-dentro de uma biblioteca misturaria as duas coisas.)
+qualquer pareador. (Confirmado pelo Lucas.)
 
 Quem usa o quê:
 
@@ -463,14 +462,14 @@ pareador acabaria com duas cópias do `counter-components`.
 
 | | A. Submódulos | B. Dependência do npm apontando para o GitHub (recomendada) | C. Pacotes publicados no npm |
 |---|---|---|---|
-| Como entra | `libs/`, `components/`, `layers/time-walk` | `"@counter/components": "github:lucasfsanti/counter-components#v1.4.0"` no `package.json` | `"@counter/components": "^1.4.0"` |
+| Como entra | `libs/`, `components/`, `layers/time-walk` | `"@countergamehouse/components": "github:lucasfsanti/counter-components#v1.4.0"` no `package.json` | `"@countergamehouse/components": "^1.4.0"` |
 | Cópias duplicadas | Sim, sem cuidado extra | Não: cada biblioteca declara as outras como `peerDependencies` e o npm instala uma vez | Não |
 | Conta e publicação | Não | Não: a versão é uma tag no GitHub | Conta de organização no npm, token no CI, publicar a cada versão |
 | Atualizar no pareador | `git submodule update --remote` e commit | Trocar a tag e `npm install` | `npm update` |
 
 **Recomendação: B.** Cada repositório é uma Nuxt layer, e o Nuxt aceita uma layer vinda do
-`node_modules` (`extends: ['@counter/components', '@counter/libs', '@counter/time-walk']`). O
-`@counter/time-walk` e o `@counter/libs` declaram o `@counter/components` como
+`node_modules` (`extends: ['@countergamehouse/components', '@countergamehouse/libs', '@countergamehouse/time-walk']`). O
+`@countergamehouse/time-walk` e o `@countergamehouse/libs` declaram o `@countergamehouse/components` como
 `peerDependencies`: quem monta o app instala uma vez só. Para testar uma mudança antes da tag,
 o pareador aponta para a branch (`#claude/minha-branch`) ou usa `npm link`. O CI dos pareadores e
 do GitHub Pages já baixa do GitHub, então nada muda na publicação. Se um dia as versões ficarem
@@ -589,11 +588,17 @@ do merge dos PRs de domínio. Em seguida, as bibliotecas, porque o telão novo j
 Total das etapas 0 a 6: **21–28 dias**. As etapas 0 a 3 já entregam o telão com vários torneios;
 4 a 6 podem vir depois.
 
+**Decidido (Lucas, 2026-12-14)**
+
+- Vídeo no telão fica para depois (seção 11).
+- Bibliotecas `counter-components` (visual) e `counter-libs` (funcional); o `Counter-Time-Walk`
+  fica só com o timer.
+- O app do telão num repositório próprio, `counter-telao`.
+- Pacotes com o escopo `@countergamehouse/` (`@countergamehouse/components`,
+  `@countergamehouse/libs`, `@countergamehouse/time-walk`).
+
 **Para decidir**
 
-- Se o app do telão fica mesmo num repositório próprio (`counter-telao`).
-- O nome do escopo dos pacotes (`@counter/…` ou `@countergamehouse/…`). Sem npm, é só o nome no
-  `package.json`.
 - O subdomínio do telão (`telao.countergamehouse.com.br`, mais um CNAME na Cloudflare).
 - Se a central deve ter as ações do nível 2 (parear, iniciar rodada) ou só o timer e a TV.
 
