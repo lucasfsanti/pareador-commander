@@ -13,7 +13,7 @@
 </template>
 
 <script setup lang="ts">
-import iconeC from '~/assets/img/brand/icone-c.png'
+import iconeC from '@countergamehouse/components/app/assets/img/brand/icone-c.png'
 
 defineProps<{ items: string[]; label?: string }>()
 </script>

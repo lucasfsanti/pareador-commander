@@ -157,6 +157,17 @@ timer, dá nome a ele ("Rodada 2", "Final"...) e sincroniza o estado entre abas 
 O timer da rodada tem a duração configurada no torneio (`duration` do Time Walk), então o
 botão/atalho de reiniciar volta para o tempo da rodada (ex.: 60 min), ou do top cut.
 
+## Identidade visual (`@countergamehouse/components`)
+
+Fontes, cores, tema dos componentes do Nuxt UI, fundo da página, classes `cg-*` e imagens da
+marca vêm do layer **`@countergamehouse/components`**, comum a todos os apps da Counter
+(pareadores, timer e telão). O app entra com `extends: ['@countergamehouse/components']` e importa
+as imagens pelo caminho do pacote (`@countergamehouse/components/app/assets/img/brand/icone-c.png`).
+
+Por enquanto o pacote fica em `pacotes/counter-components` (dependência `file:`). Quando o repositório
+`counter-components` existir, ele vai para lá e o `package.json` passa a apontar para uma tag do GitHub;
+o código do app não muda. Detalhes em `pacotes/counter-components/README.md`.
+
 ## Desenvolvimento
 
 ```bash
@@ -219,10 +230,11 @@ app/
                  useCommanderArt (Scryfall, detecção de rosto, smartcrop e cache)
   components/    PlayerName (nome com a arte), PodCard, MyTableReport (jogador lança o resultado), StandingsTable, TickerBar, ArtFocusEditor,
                  TournamentSettingsForm, PlayerImportModal, EventLinkExportModal
-  assets/        identidade visual (tokens, estampa C, logos)
+  assets/css/    só o que é do pareador (a identidade vem de @countergamehouse/components)
   pages/         organizador: torneios, novo torneio, inscrição, gestão do torneio, telão
                  público: eventos (lista e página do evento), jogador, conta
 layers/time-walk/  Counter-Time-Walk (submódulo)
+pacotes/counter-components/  @countergamehouse/components: identidade visual comum (vai para repositório próprio)
 supabase/          migrações do banco (tabelas, regras de acesso, contas, inscrições, save_tournament)
   functions/       Edge Functions: importar-moxfield, importar-archidekt; _shared/importar-deck.ts (genérica)
 docs/              estudo do EventLink, configuração do Supabase

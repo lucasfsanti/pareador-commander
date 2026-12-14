@@ -74,7 +74,7 @@
 </template>
 
 <script setup lang="ts">
-import submarca from '~/assets/img/brand/submarca-escura.png'
+import submarca from '@countergamehouse/components/app/assets/img/brand/submarca-escura.png'
 import { PAIRING_METHOD_OPTIONS } from '~/domain/settings'
 import { outcomeFor, recordsBeforeRounds } from '~/domain/standings'
 import { currentRound } from '~/domain/tournament'
@@ -158,7 +158,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 </script>
 
 <style scoped>
-.tv { min-height: 100vh; display: flex; flex-direction: column; background: var(--dark) url('~/assets/img/brand/estampa-dark.svg'); background-size: 74px 81px; color: var(--branco); }
+.tv { min-height: 100vh; display: flex; flex-direction: column; background: var(--dark) url('@countergamehouse/components/app/assets/img/brand/estampa-dark.svg'); background-size: 74px 81px; color: var(--branco); }
 .tv--empty { display: grid; place-items: center; }
 .tv__top { display: flex; align-items: center; gap: 22px; padding: 18px 36px; background: var(--dark); border-bottom: 3px solid #000; }
 .tv__logo { height: 44px; width: auto; }
