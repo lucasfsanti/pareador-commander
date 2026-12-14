@@ -1,0 +1,23 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Pareador (aba do organizador)</title>
+<pre id="estado"></pre>
+<script type="module">
+// Simula a aba do organizador de um pareador: dona do torneio, aplica os comandos que chegam.
+import { CANAL, lerTorneios, salvarTorneios, aplicarComando } from './comum.js'
+const canal = new BroadcastChannel(CANAL)
+const mostrar = () => { document.getElementById('estado').textContent = JSON.stringify(lerTorneios(), null, 1) }
+window.criar = (id, nome) => { const l = lerTorneios().filter(t => t.id !== id); l.push({ id, nome, rodada: 1, mesas: ['1', '2'], resultados: {}, timer: { running: false }, atualizado: Date.now() }); salvarTorneios(l); canal.postMessage({ type: 'mudou' }); mostrar() }
+window.mudarRodada = (id) => { const l = lerTorneios(); const t = l.find(x => x.id === id); t.rodada++; t.atualizado = Date.now(); salvarTorneios(l); canal.postMessage({ type: 'mudou' }); mostrar() }
+window.aplicadosAqui = 0
+canal.onmessage = ({ data }) => {
+  if (data.type !== 'comando') return
+  const l = lerTorneios()
+  const resposta = aplicarComando(l, data.cmd)
+  if (resposta.ok) salvarTorneios(l)
+  window.aplicadosAqui++
+  canal.postMessage({ type: 'aplicado', reqId: data.reqId, resposta })
+  canal.postMessage({ type: 'mudou' })
+  mostrar()
+}
+addEventListener('storage', mostrar)
+mostrar()
+</script>

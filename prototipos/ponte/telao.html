@@ -1,0 +1,23 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Telão</title>
+<pre id="saida"></pre>
+<script type="module">
+// O telão: abre uma ponte escondida por pareador e junta os feeds.
+const fontes = (new URLSearchParams(location.search).get('fontes') || '').split(',').filter(Boolean)
+const diag = new URLSearchParams(location.search).has('diagnostico')
+window.feeds = {}; window.respostas = []; window.diagnosticos = []; window.recebidoEm = {}
+const iframes = {}
+for (const f of fontes) {
+  const i = document.createElement('iframe')
+  i.src = `${f}/ponte.html${diag ? '?diagnostico' : ''}`; i.hidden = true
+  document.body.append(i); iframes[new URL(f).origin] = i
+}
+addEventListener('message', (e) => {
+  if (e.data?.type === 'diagnostico') { window.diagnosticos.push(e.data); return }
+  if (!iframes[e.origin] || e.source !== iframes[e.origin].contentWindow) return
+  if (e.data.type === 'feeds') { window.feeds[e.origin] = e.data.feeds; window.recebidoEm[e.origin] = performance.now() }
+  if (e.data.type === 'resposta') window.respostas.push(e.data)
+  document.getElementById('saida').textContent = JSON.stringify(window.feeds, null, 1)
+})
+let n = 0
+window.comando = (origem, cmd) => { const id = ++n; iframes[origem].contentWindow.postMessage({ type: 'comando', id, cmd }, origem); return id }
+</script>

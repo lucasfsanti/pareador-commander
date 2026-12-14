@@ -131,7 +131,12 @@ telao.countergamehouse.com.br/tela
   site**, mas não de subdomínios do **mesmo site**. `commander.` e `telao.countergamehouse.com.br`
   são o mesmo site, então a ponte vê o mesmo `localStorage` do pareador. Isso vale enquanto
   todos ficarem em `countergamehouse.com.br` (ou todos em `lucasfsanti.github.io`, como hoje).
-  É o ponto a confirmar primeiro, com um protótipo de um dia.
+- **Protótipo (2026-12-14): funcionou no Chromium 158**, com o particionamento do Chrome ligado
+  e os subdomínios reais apontados para a máquina de teste: dois pareadores no mesmo telão, sem
+  internet, comandos aplicados pela aba do organizador ou pela ponte (com a aba fechada), regra do
+  pareador recusando com a mensagem dele, telão fora da lista sem dados e, como controle, um telão
+  de outro site sem enxergar nada. Código e resultado em `prototipos/ponte/`. Falta conferir no
+  Firefox e no endereço real com HTTPS.
 - **A ponte também lista os torneios abertos** daquele pareador. Na central, o organizador
   marca até 3 torneios (de um ou mais pareadores) em vez de digitar códigos.
 
@@ -616,7 +621,7 @@ do merge dos PRs de domínio. Em seguida, as bibliotecas, porque o telão novo j
 
 | Etapa | O que entrega | Esforço |
 |---|---|---|
-| 0. Protótipo da ponte | Ponte entre `commander.` e `telao.` (ou nos endereços de hoje) | 1 dia |
+| 0. Protótipo da ponte | Ponte entre `commander.` e `telao.` (ou nos endereços de hoje). **Feito em 2026-12-14: funcionou no Chromium** (`prototipos/ponte/`) | 1 dia |
 | 1. Bibliotecas | `counter-components` (identidade, moldura do app, jogador, tabelas, imagem), `counter-libs` (`nuvem`, `evento`, `arte`), Time Walk como dependência; pareador e Time Walk usando as duas, **sem mudar nada por fora** | 7–9 dias |
 | 2. Telão: contrato e app | Módulos `telao` nas duas bibliotecas, repositório `counter-telao`, `telaoFeed.ts` no pareador, timer por `endsAt` salvo, `/tela` e `/central`, cenas (rodada, classificação, inscritos, aviso, QR code, imagens), rotação e automático. O telão de 1 torneio continua igual | 5–6 dias |
 | 3. Vários torneios | Ponte nos pareadores, escolha de até 3 torneios, barra de timers, colunas, paginação e vista por nome | 3–4 dias |
