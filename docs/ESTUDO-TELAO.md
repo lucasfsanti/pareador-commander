@@ -147,6 +147,41 @@ grava; leitura pública, porque o feed já é público). O aviso ao vivo que já
 mesmos 3 torneios, só mostrando, sem controle. Se os pareadores futuros usarem outro projeto do
 Supabase, o telão guarda o endereço público de cada um.
 
+### Subdomínios nossos e Supabase compartilhado
+
+**Ser dono de todos os subdomínios não junta o armazenamento.** O navegador separa
+`localStorage`, `BroadcastChannel` e IndexedDB por endereço exato, seja quem for o dono, e não
+há configuração do DNS ou do site que mude isso. O antigo `document.domain` só juntava o acesso
+entre páginas, nunca o armazenamento, e o Chrome já o desligou por padrão. Cookies com
+`Domain=.countergamehouse.com.br` são compartilhados, mas têm ~4 KB e não avisam quando mudam,
+então não servem para o feed. O que ser dono permite é **abrir a comunicação de propósito**: cada
+pareador aceita conversar com o telão por `postMessage`, e os dois lados conferem a origem. Essa
+é exatamente a ponte, e ela só é possível e segura porque todos os endereços são nossos e do
+mesmo site.
+
+**Um Supabase compartilhado por todos os projetos é uma boa ideia**, e vale além do telão:
+
+- uma conta de jogador para todos os jogos (o mesmo login no Commander e no Pokémon) e um
+  histórico só;
+- uma tabela `telao_feeds` e um canal ao vivo para todos os pareadores, e o telão não precisa
+  guardar o endereço de cada projeto;
+- o organizador entra uma vez no telão com a mesma conta dos pareadores, e aí o controle à
+  distância (seção 5) fica possível, com a permissão checada pela RLS;
+- um só plano gratuito para acompanhar (limites de conexões ao vivo e mensagens somados).
+
+Cuidados: as migrações hoje moram no `pareador-commander`. Com vários pareadores no mesmo banco,
+elas precisam de um lugar só (um repositório do banco, ou o do Commander com um schema por jogo),
+para dois projetos não mudarem a mesma tabela. E **o Supabase não substitui a ponte**: ele depende
+de internet, e o Wi-Fi do evento é o ponto fraco. O desenho fica:
+
+| Situação | Caminho |
+|---|---|
+| Com internet, qualquer aparelho | Supabase compartilhado (feed, aviso ao vivo e, com login, controle) |
+| Sem internet, mesmo computador | Ponte (feed e controle) |
+
+O telão usa os dois ao mesmo tempo e fica com o feed mais recente (`updatedAt`), então a queda
+da internet não muda nada na tela do mesmo computador.
+
 ### Timer pelo horário de término
 
 No contrato, o timer vai como `{ running, endsAt }` (horário de término, quando corre) ou
