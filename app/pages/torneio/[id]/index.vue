@@ -444,10 +444,11 @@ async function deleteTournament() {
 .timer-block { padding: 8px 8px 20px; }
 .timer-wrap { container-type: inline-size; }
 .timer-wrap :deep([data-slot="root"]) { width: 100%; max-width: none; background: transparent; border: 0; box-shadow: none; }
-.timer-wrap :deep(.timer-display) { font-family: var(--f-display); font-size: 27cqw; line-height: 1; text-align: center; color: var(--branco); text-shadow: none; margin: 6px 0 16px; letter-spacing: .01em; }
-.timer-wrap :deep(.timer-name-label), .timer-wrap :deep(.timer-name-input) { font: 400 26px/1 var(--f-display); letter-spacing: .05em; text-transform: uppercase; color: var(--amarelo) !important; text-shadow: none; }
+/* Fonte, cores das pílulas e bloco escuro vêm do Timer do Time Walk; aqui só o tamanho e o branco do relógio. */
+.timer-wrap :deep(.timer-display) { font-size: 27cqw; color: var(--branco); margin: 6px 0 16px; }
+.timer-wrap :deep(.timer-name-label), .timer-wrap :deep(.timer-name-input) { font-size: 26px; line-height: 1; color: var(--amarelo) !important; }
 .timer-wrap :deep(.timer-adjustments) { gap: 6px; }
-.timer-wrap :deep(.timer-adjustments button) { padding: 5px 10px; font-size: 11px; gap: 4px; background: rgba(255, 255, 255, .08); border: 2px solid rgba(255, 255, 255, .25); box-shadow: none; color: var(--branco) !important; transform: none; }
+.timer-wrap :deep(.timer-adjustments button) { padding: 5px 10px; color: var(--branco) !important; }
 .timer-wrap :deep(.timer-adjustments button:hover) { border-color: var(--amarelo); }
 .timer-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 0 12px; }
 
