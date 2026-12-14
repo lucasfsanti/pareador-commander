@@ -434,7 +434,11 @@ play. "Reposicionar" reabre a janela no lugar certo.
   por cima dele.
 - Pontos a testar no computador da loja:
   - se o player do Premiere (Globoplay) e do Prime Video ocupa a janela inteira sem usar a tela
-    cheia (que cobriria o layout);
+    cheia (que cobriria o layout). O telão não muda o botão de tela cheia do site deles. No
+    Firefox, a configuração `full-screen-api.ignore-widgets = true` (em `about:config`) faz a
+    tela cheia ocupar só a janela, sem extensão: testar se ainda funciona e se os dois serviços
+    tocam no Firefox. O Chrome não tem essa opção; as extensões que fazem isso injetam código na
+    página do serviço, e o telão não deve depender delas;
   - a barra fina de título que a janela do navegador sempre tem;
   - o que acontece quando alguém clica no telão (ele vem para a frente; a central ganha "Trazer
     o jogo para a frente").
