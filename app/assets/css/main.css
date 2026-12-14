@@ -1,7 +1,7 @@
 /*
  * A identidade visual da Counter Game House (fontes, cores, tema do Nuxt UI,
  * fundo da página e classes cg-*) vem do layer @countergamehouse/components
- * (pacotes/counter-components). Aqui fica só o que é do pareador.
+ * (repositório counter-components). Aqui fica só o que é do pareador.
  */
 :root,
 :root.dark,

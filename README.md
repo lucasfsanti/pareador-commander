@@ -164,15 +164,17 @@ marca vêm do layer **`@countergamehouse/components`**, comum a todos os apps da
 (pareadores, timer e telão). O app entra com `extends: ['@countergamehouse/components']` e importa
 as imagens pelo caminho do pacote (`@countergamehouse/components/app/assets/img/brand/icone-c.png`).
 
-Por enquanto o pacote fica em `pacotes/counter-components` (dependência `file:`). Quando o repositório
-`counter-components` existir, ele vai para lá e o `package.json` passa a apontar para uma tag do GitHub;
-o código do app não muda. Detalhes em `pacotes/counter-components/README.md`.
+O pacote vem do repositório [counter-components](https://github.com/lucasfsanti/counter-components)
+como dependência do npm apontando para o GitHub (`package.json`). Detalhes no README de lá.
 
-A parte funcional que serve para qualquer jogo vem do layer **`@countergamehouse/libs`**
-(`pacotes/counter-libs`, que vai para o repositório `counter-libs`): cliente do Supabase e canal ao
+A parte funcional que serve para qualquer jogo vem do layer **`@countergamehouse/libs`**, do
+repositório [counter-libs](https://github.com/lucasfsanti/counter-libs): cliente do Supabase e canal ao
 vivo, paginação, tags e filtro por tags, sorteio, regras dos avisos de novidades e o foco da arte pelo
-rosto. Os testes dele rodam junto com o `npm test` do pareador. Detalhes em
-`pacotes/counter-libs/README.md`.
+rosto. Os testes dele ficam lá.
+
+Para usar uma versão nova de uma biblioteca, troque o que vem depois do `#` no `package.json` (tag ou
+commit) e rode `npm install`. Para testar uma mudança antes, aponte para a branch
+(`#claude/minha-branch`) ou use `npm link`.
 
 ## Desenvolvimento
 
@@ -240,8 +242,6 @@ app/
   pages/         organizador: torneios, novo torneio, inscrição, gestão do torneio, telão
                  público: eventos (lista e página do evento), jogador, conta
 layers/time-walk/  Counter-Time-Walk (submódulo)
-pacotes/counter-components/  @countergamehouse/components: identidade visual comum (vai para repositório próprio)
-pacotes/counter-libs/        @countergamehouse/libs: nuvem, evento e arte, comuns a todos os apps (idem)
 supabase/          migrações do banco (tabelas, regras de acesso, contas, inscrições, save_tournament)
   functions/       Edge Functions: importar-moxfield, importar-archidekt; _shared/importar-deck.ts (genérica)
 docs/              estudo do EventLink, configuração do Supabase

@@ -13,7 +13,8 @@ export default defineNuxtConfig({
 
   // Bibliotecas comuns da Counter Game House: a identidade visual (fontes, cores,
   // tema do Nuxt UI, classes cg-*, imagens da marca) e a parte funcional (nuvem,
-  // ao vivo, tags, sorteio, novidades, foco da arte). Ver pacotes/*/README.md.
+  // ao vivo, tags, sorteio, novidades, foco da arte). Repositórios counter-components
+  // e counter-libs; a versão de cada um está no package.json.
   extends: ['@countergamehouse/components', '@countergamehouse/libs'],
 
   modules: ['@nuxt/eslint', '@nuxt/ui', '@nuxt/fonts', '@nuxt/image'],
