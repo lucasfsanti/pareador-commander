@@ -23,18 +23,19 @@ Vídeo no telão (YouTube, lives, Premiere e Prime Video para jogos de futebol) 
   Supabase.
 - O controle pelo telão é viável para o **timer** de cada torneio e para as **ações que o
   próprio pareador oferecer** (por exemplo, "Parear rodada 3"). O resto continua no pareador.
-- Identidade visual, contas, nuvem, timer e telão vão para uma **biblioteca comum** num
-  repositório só (o Time Walk renomeado), que cada pareador usa por um único submódulo.
+- O código comum sai do pareador para duas bibliotecas: **`counter-components`** (só visual) e
+  **`counter-libs`** (só funcional). O **`Counter-Time-Walk`** fica só com o timer. Os pareadores,
+  o Time Walk e o telão as usam como dependências do npm apontando para o GitHub.
 
 | | Hoje | Proposta |
 |---|---|---|
-| Onde mora | `app/pages/torneio/[id]/telao.vue` no pareador | App do telão e pacote `telao` na biblioteca comum |
+| Onde mora | `app/pages/torneio/[id]/telao.vue` no pareador | Repositório `counter-telao` (o app), com as partes reaproveitáveis nas bibliotecas |
 | Torneios | 1, do Commander | Até 3, de qualquer pareador |
 | Conteúdo | Timer + mesas, ou classificação final | Timers + rodadas, classificação, inscritos, aviso, QR code, patrocinadores |
 | Dados | O `Tournament` do Commander, do `localStorage` | `TelaoFeed`, comum a todos os jogos |
 | Timer | Cada janela conta e se acerta pelo `BroadcastChannel` | Horário de término (`endsAt`) salvo pelo pareador; o telão só calcula |
 | Controle | Atalhos do timer no telão | Timer e ações declaradas por cada pareador, numa "central" |
-| Código comum | Só o Time Walk, como submódulo | Biblioteca com `core`, `timer`, `telao`, `magic` e `torneio` |
+| Código comum | Só o Time Walk, como submódulo | `counter-components` (visual), `counter-libs` (funcional) e o Time Walk (timer) |
 
 ## 1. Como o telão funciona hoje
 
@@ -80,20 +81,18 @@ torneios) e muda o plano dos PRs #44 e #16. **Recomendo a B**, que mantém os su
 ### Desenho recomendado (B)
 
 ```
-counter-libs/                       biblioteca comum (seção 7)
-  packages/telao/                   layer: o que os pareadores importam
-    domain/types.ts                 contrato TelaoFeed e comandos (só tipos)
-    domain/ponte.ts                 lado da ponte que roda no pareador
-    components/Telao*.vue           partidas, classificação, timers (também no telão de 1 torneio)
-  apps/telao/                       o app do telão (telao.countergamehouse.com.br)
-    pages/tela.vue                  o que vai na TV
-    pages/central.vue               controle: fontes, cenas, timers e ações
-    telao/scenes.ts                 regras das cenas e da rotação (TS puro, com testes)
+counter-components/                 biblioteca visual (seção 7)
+  telao/                            partidas, classificação, barra de timers, cenas
+counter-libs/                       biblioteca funcional (seção 7)
+  telao/                            contrato TelaoFeed, ponte, transporte, regras das cenas
+counter-telao/                      o app do telão (telao.countergamehouse.com.br)
+  pages/tela.vue                    o que vai na TV
+  pages/central.vue                 controle: fontes, cenas, timers e ações
 
 pareador-commander/                 (e cada pareador futuro)
-  libs/                             submódulo da biblioteca (core, timer, telao, magic)
+  package.json                      @counter/components, @counter/libs, @counter/time-walk
   app/domain/telaoFeed.ts           Tournament → TelaoFeed e ações disponíveis (TS puro, com testes)
-  app/pages/telao-ponte.vue         a ponte (página sem tela, pronta no pacote telao)
+  app/pages/telao-ponte.vue         a ponte (página sem tela, pronta no counter-libs)
   app/pages/torneio/[id]/telao.vue  continua existindo: telão de 1 torneio, como hoje
 ```
 
@@ -172,9 +171,9 @@ migrações no repositório do dono:
 | Schema | Dono | Exemplos |
 |---|---|---|
 | `public` (hoje) | `pareador-commander` | Torneios, inscrições, resultados e, por enquanto, as contas |
-| `telao` | biblioteca comum (seção 7) | `telao.feeds` |
+| `telao` | `counter-libs` | `telao.feeds` |
 | `pokemon`, `riftbound`… | cada pareador novo | As tabelas do jogo |
-| `core` (depois) | biblioteca comum (seção 7) | Contas e perfis, quando o 2º pareador precisar deles |
+| `core` (depois) | `counter-libs` | Contas e perfis, quando o 2º pareador precisar deles |
 
 - **Não mover o que já existe.** As tabelas do Commander ficam em `public`; mudar de schema
   quebraria o site e as regras de RLS sem ganho imediato. Só os módulos novos nascem no próprio
@@ -390,100 +389,134 @@ controle: controlar à distância exigiria login de organizador no telão, e fic
   - torneio encerrado → classificação final (como hoje).
 - A escolha fica salva no navegador, e um padrão por loja vale para os próximos eventos.
 
-## 7. Biblioteca comum (pareadores, timer e telão)
+## 7. Bibliotecas comuns (pareadores, timer e telão)
 
-Pedido do Lucas (2026-12-14): separar numa biblioteca os componentes que vão ser comuns a todos
-os pareadores, ao timer e ao telão. Hoje a única peça compartilhada é o Time Walk; o resto está
-dentro do `pareador-commander`. Contei o que no código do pareador fala de Commander (comandante,
-mesas, listas, Scryfall) para separar o que é de todos do que é de um jogo.
+Pedido do Lucas (2026-12-14): separar numa biblioteca os componentes comuns a todos os
+pareadores, ao timer e ao telão. Decisão do Lucas no mesmo dia:
 
-### O que vai para a biblioteca
+- **`counter-components`**: só componentes visuais;
+- **`counter-libs`**: toda a parte funcional;
+- **`Counter-Time-Walk`** continua existindo e passa a ser **só o timer**.
 
-| Pacote | O que leva | De onde sai hoje |
+Hoje a única peça compartilhada é o Time Walk; o resto está dentro do `pareador-commander`.
+Contei o que no código do pareador fala de Commander (comandante, mesas, listas, Scryfall) para
+separar o que é de todos do que é de um jogo.
+
+### A divisão
+
+**`counter-components` (visual).** Recebe tudo por props e avisa por eventos. Não chama o
+Supabase, não lê o `localStorage`, não sabe de jogo.
+
+| Grupo | O que leva | De onde sai hoje |
 |---|---|---|
-| **`core`** (layer) | **Identidade**: cores, fontes (`@fontsource`), estampa, submarca, ícone C, classes `cg-*`, tema do Nuxt UI e a lista de ícones empacotados. **Moldura do app**: cabeçalho com conta e envio ao site, rodapé com crédito, faixa amarela (`TickerBar`), paginação (`ListPager`, `usePaged`, `useShowMore`, `fetchAllPages`), botão Colar, janela de novidades. **Contas e nuvem**: cliente do Supabase, login e `/conta`, a fila local-first com envio pendente (`syncState`, parte de `useCloudSync`), o aviso ao vivo (`liveSync`, `useLiveUpdates`), tags e filtros (`tags.ts`, `TagFilter`, `useTagCatalog`), lista de Eventos. **Jogador**: nome com arte e foco (`PlayerName`, `ArtFocusEditor`, o recorte por rosto de `useCommanderArt` sem a parte do Scryfall), importação de jogadores por lista/CSV, inscrição online, sorteio (`random.ts`), formatação. **Imagem de resultado**: o desenho em canvas com a identidade (`resultImageCanvas.ts`), recebendo as colunas prontas. | `app/assets`, `app.vue`, ~25 arquivos de `components/`, `composables/`, `domain/` e `utils/` do pareador |
-| **`timer`** (layer) | O Time Walk como biblioteca: `<Timer>`, PiP, `useTimerList`, `useTimer`, `useSound`, mais a ponte de rodada que hoje está no pareador (`useRoundTimer`, nome + duração) e o estado por horário de término (`endsAt`) | `Counter-Time-Walk` e `useRoundTimer.ts` |
-| **`telao`** (layer) | Contrato `TelaoFeed`, componentes de partidas, classificação e timers, a ponte e as cenas (seções 2 a 6) | `telao.vue`, `TvFinalStandings.vue`, `telao.ts` |
-| **`torneio`** (TS puro) | Regras comuns aos jogos de duelo: suíço 1x1 com bye, desempates (OW%, OMW%, GW%, OGW%, OOW%), chave eliminatória, placar em games. Nasce com o primeiro pareador 1x1 (estudo de 2 jogadores). | Novo |
-| **`magic`** (layer) | O que o Commander e um futuro pareador de Magic 1x1 dividem: leitura de listas (`decklist.ts` sem a regra de 100 cartas), nomes de cartas no Scryfall (`cardNames`, `useCardNames`), link e importação de deck (`deckUrl`, Moxfield/Archidekt), arte do Scryfall, exportação para o EventLink | `domain/` e `supabase/functions/_shared` do pareador |
+| Identidade | Cores, fontes (`@fontsource`), estampa, submarca, ícone C, classes `cg-*`, tema do Nuxt UI (incluindo as regras de botão que hoje o Time Walk copia do pareador) e a lista de ícones empacotados | `app/assets`, `app.config.ts`, `nuxt.config.ts` |
+| Moldura do app | Cabeçalho (com os botões de envio e de conta como props), rodapé com crédito, faixa amarela (`TickerBar`), paginação (`ListPager`), botão Colar, janela de novidades (`NovidadesModal`, recebendo os avisos) | `app.vue` e `components/` |
+| Jogador e listas | Nome com arte e foco (`PlayerName`, recebendo a imagem e o foco prontos), editor de foco (`ArtFocusEditor`), tabela de classificação por colunas, filtro e selo de tags | `components/` |
+| Telão | Partidas com N assentos, classificação final, barra de timers, cenas (seções 3 a 6), recebendo o `TelaoFeed` | `telao.vue`, `TvFinalStandings.vue` |
+| Imagem de resultado | O desenho em canvas na identidade, recebendo as colunas prontas | `utils/resultImageCanvas.ts` |
+| Magic (visual) | Campo da lista com avisos na linha, campo do link do deck, janela da lista, seletor de cartas, dividido entre o Commander e um futuro Magic 1x1 | `DeckTextarea`, `DeckCheck`, `DeckUrlField`, `DeckListModal`, `CommanderPicker` (a parte de busca) |
+
+**`counter-libs` (funcional).** Composables e TypeScript puro, sem `.vue` e sem CSS, sempre com
+testes.
+
+| Módulo | O que leva | De onde sai hoje |
+|---|---|---|
+| `nuvem` | Cliente do Supabase, login e conta, a fila local-first com envio pendente (`syncState`, parte de `useCloudSync`), aviso ao vivo (`liveSync`, `useLiveUpdates`), paginação no banco (`fetchAllPages`, `usePaged`, `useShowMore`) | `composables/`, `domain/`, `utils/` |
+| `evento` | Tags e filtros (`tags.ts`, `useTagCatalog`, `useTagFilter`), lista de Eventos, inscrição online, importação de jogadores por lista/CSV, novidades (lidas por conta), sorteio (`random.ts`), formatação | `domain/`, `composables/` |
+| `arte` | Recorte pelo rosto (face-api, smartcrop) e cache das artes, sem saber de onde vem a imagem | `useCommanderArt` sem a parte do Scryfall |
+| `telao` | Contrato `TelaoFeed`, ponte, transporte (ponte e Supabase), regras das cenas e da rotação | Novo |
+| `magic` | Leitura de listas (`decklist.ts` sem a regra de 100 cartas), nomes no Scryfall (`cardNames`, `useCardNames`), link e importação de deck (`deckUrl`, Moxfield/Archidekt), arte do Scryfall, exportação para o EventLink | `domain/`, `supabase/functions/_shared` |
+| `torneio` | Suíço 1x1 com bye, desempates (OW%, OMW%, GW%, OGW%, OOW%), chave eliminatória, placar em games. Nasce com o primeiro pareador 1x1 | Novo |
+| Banco | Migrações do schema `core` (contas, perfis, tags, novidades lidas) | `supabase/migrations` (quando sair de `public`) |
+
+**`Counter-Time-Walk` (só o timer).** `<Timer>`, PiP, `useTimerList`, `useTimer`, `useSound`, o
+estado por horário de término (`endsAt`) e a sincronização entre janelas que hoje está no
+`useRoundTimer` do pareador. Usa a identidade do `counter-components` (o visual do pareador que
+acabou de entrar no Time Walk passa a vir de lá, sem cópia). Continua publicado sozinho em
+`timer.countergamehouse.com.br`.
 
 **Fica em cada pareador** só o que é do formato: no Commander, as mesas de 3–4 (`pods.ts`,
 `PodCard`), a pontuação por colocação, o top cut em mesas, o comandante (`commanders.ts`,
-`CommanderPicker`, `commanderStats`), a regra das 100 cartas e o `telaoFeed.ts`.
+`commanderStats`), a regra das 100 cartas, o `telaoFeed.ts` e a ligação entre as duas
+bibliotecas (ex.: o cabeçalho visual recebendo o estado da nuvem).
+
+**O app do telão** fica num repositório próprio, `counter-telao`, só com as páginas `/tela` e
+`/central`: a parte visual vem do `counter-components` e a funcional do `counter-libs`, como em
+qualquer pareador. (Leitura minha: o pedido nomeou os repositórios das bibliotecas, e um app
+dentro de uma biblioteca misturaria as duas coisas.)
 
 Quem usa o quê:
 
 ```
-Time Walk (app)      = core + timer
-Telão (app)          = core + timer + telao
-Pareador Commander   = core + timer + telao + magic + regras do Commander
-Pareador Magic 1x1   = core + timer + telao + magic + torneio + regras do formato
-Pareador Pokémon     = core + timer + telao + torneio + regras do Pokémon
+Time Walk (timer.)    = components + Time Walk
+Telão (telao.)        = components + libs + Time Walk
+Pareador Commander    = components + libs (nuvem, evento, arte, telao, magic) + Time Walk
+Pareador Magic 1x1    = components + libs (… + magic + torneio) + Time Walk
+Pareador Pokémon      = components + libs (… + torneio) + Time Walk
 ```
 
-O Time Walk deixa de ter identidade própria e passa a usar a do `core`. É o mesmo pedido de
-seguir a identidade do pareador que está em outra frente; feito assim, fica resolvido de vez.
+### Como os repositórios se ligam
 
-### Como organizar e distribuir
+Com três repositórios compartilhados, o submódulo de hoje começa a atrapalhar: o Time Walk
+precisa do `counter-components`, e o pareador também. Com submódulos dentro de submódulos, o
+pareador acabaria com duas cópias do `counter-components`.
 
-| | A. Um repositório por pacote (submódulos, como hoje) | B. Um repositório só com todos os pacotes (recomendada) | C. Pacotes publicados no npm |
+| | A. Submódulos | B. Dependência do npm apontando para o GitHub (recomendada) | C. Pacotes publicados no npm |
 |---|---|---|---|
-| Uma mudança que toca `core` e `timer` | Dois PRs, dois submódulos | Um PR | Um PR e duas versões publicadas |
-| Cópias duplicadas | Sim: o telão traz o Time Walk, que traz o `core`… | Não: um submódulo só por pareador | Não: o npm resolve |
-| Conta e publicação | Não | Não | Conta de organização no npm, token no CI, uma versão a cada mudança |
-| Versão usada pelo pareador | Commit de cada submódulo | Commit de um submódulo | Número de versão |
+| Como entra | `libs/`, `components/`, `layers/time-walk` | `"@counter/components": "github:lucasfsanti/counter-components#v1.4.0"` no `package.json` | `"@counter/components": "^1.4.0"` |
+| Cópias duplicadas | Sim, sem cuidado extra | Não: cada biblioteca declara as outras como `peerDependencies` e o npm instala uma vez | Não |
+| Conta e publicação | Não | Não: a versão é uma tag no GitHub | Conta de organização no npm, token no CI, publicar a cada versão |
+| Atualizar no pareador | `git submodule update --remote` e commit | Trocar a tag e `npm install` | `npm update` |
 
-**Recomendação: B.** Um repositório `counter-libs` (nome a decidir) com:
+**Recomendação: B.** Cada repositório é uma Nuxt layer, e o Nuxt aceita uma layer vinda do
+`node_modules` (`extends: ['@counter/components', '@counter/libs', '@counter/time-walk']`). O
+`@counter/time-walk` e o `@counter/libs` declaram o `@counter/components` como
+`peerDependencies`: quem monta o app instala uma vez só. Para testar uma mudança antes da tag,
+o pareador aponta para a branch (`#claude/minha-branch`) ou usa `npm link`. O CI dos pareadores e
+do GitHub Pages já baixa do GitHub, então nada muda na publicação. Se um dia as versões ficarem
+frequentes ou houver outros usuários, a troca para o npm (C) é só no `package.json`.
 
-```
-counter-libs/
-  packages/core       layer
-  packages/timer      layer
-  packages/telao      layer
-  packages/magic      layer
-  packages/torneio    TS puro (quando houver o 1º pareador 1x1)
-  apps/time-walk      o Time Walk avulso (timer.countergamehouse.com.br)
-  apps/telao          o telão (telao.countergamehouse.com.br)
-  supabase/migrations só o schema `core` (contas, tags, novidades lidas…)
-```
+O submódulo `layers/time-walk` do pareador sai e vira dependência, como os outros. A regra
+"rode `git submodule update --init` antes do `npm install`" deixa de existir. Quando isso for
+adotado, as instruções do projeto e o `contexto-projeto-claude.md` (seção "Como os repositórios se
+ligam") precisam ser atualizados.
 
-- **Cada pareador tem um submódulo só** (`libs/`) e lista as layers que usa no `nuxt.config.ts`
-  (`extends: ['./libs/packages/core', './libs/packages/timer', …]`). Os pacotes entram como
-  workspaces do npm do pareador, então as dependências são instaladas uma vez. O fluxo é o de
-  hoje com o Time Walk: merge na biblioteca, `git submodule update --remote libs` e commit.
-- **O `Counter-Time-Walk` vira esse repositório**, renomeado: o GitHub mantém o histórico, as
-  issues, o Pages e redireciona o nome antigo. O Time Walk avulso passa para `apps/time-walk`.
-  Convém fazer depois do merge do PR de domínio do Time Walk (#16).
-- **Publicar no npm (C) fica para quando houver dois ou mais pareadores em produção** e as
-  mudanças na biblioteca ficarem mais raras. A troca é só no `package.json` dos pareadores.
+### Regras das bibliotecas
 
-### Regras da biblioteca
-
-- **Nenhuma regra de jogo no `core`, no `timer` nem no `telao`.** O teste é simples: o pacote
-  não pode citar comandante, mesa de 4, Pokémon etc.
+- **`counter-components` não tem lógica de negócio nem acesso a dados;** **`counter-libs` não
+  tem tela.** Um componente que hoje faz as duas coisas (o cabeçalho que mostra o envio ao site,
+  a janela de novidades que marca como lido) vira um componente visual + um composable, ligados
+  no app.
+- **Nenhuma regra de jogo fora dos módulos `magic` e `torneio`.** O teste é simples: `nuvem`,
+  `evento`, `arte`, `telao` e os componentes não podem citar comandante, mesa de 4, Pokémon etc.
 - **Nada global sem pedir.** Hoje tudo o que o Time Walk registra (atalhos, CSS, plugins) vale
-  no pareador inteiro. Na biblioteca, atalhos e plugins só ligam quando o app chama (ex.:
-  `useKeyboardShortcuts()` só na página do timer). O CSS global se limita à identidade.
-- **TS puro em `domain/`, sempre com testes**, como no pareador hoje. Os testes vão junto com o
-  código, e o CI da biblioteca roda os testes de todos os pacotes e o build dos dois apps.
-- **Mudança compatível por padrão:** campo novo opcional, função nova em vez de mudar a
-  assinatura. Quando quebrar, a biblioteca ganha uma tag (`v2.0.0`) com uma nota do que mudar, e
-  cada pareador atualiza quando puder (o submódulo fica no commit antigo até lá).
-- **Banco:** o schema `core` (contas, perfis, tags, novidades lidas) tem as migrações na
-  biblioteca; cada pareador, as do seu schema (seção 2). As tabelas de hoje continuam em
-  `public` até uma migração planejada.
+  no pareador inteiro. Nas bibliotecas e no Time Walk, atalhos e plugins só ligam quando o app
+  chama (ex.: `useKeyboardShortcuts()` só na página do timer). O CSS global se limita à
+  identidade, no `counter-components`.
+- **Testes junto do código.** O `counter-libs` testa o TS e os composables (Vitest, como hoje).
+  O `counter-components` testa os componentes com `@vue/test-utils` e tem uma página de vitrine
+  (todos os componentes com dados de exemplo) conferida com Playwright em 1366×768 e 1920×1080.
+- **Versões com tag e mudança compatível por padrão:** campo novo opcional, função nova em vez de
+  mudar a assinatura. Quando quebrar, a versão principal sobe (`v2.0.0`) com uma nota do que
+  mudar, e cada app atualiza quando puder, porque fica preso na tag que usa.
+- **Banco:** o schema `core` tem as migrações no `counter-libs`; cada pareador, as do seu schema
+  (seção 2). As tabelas de hoje continuam em `public` até uma migração planejada.
 
 ### Custo e ordem
 
-A extração não muda nada para o organizador: os testes atuais do pareador garantem que tudo
-continua igual. Ordem sugerida, um PR por passo:
+A extração não muda nada para o organizador: os testes atuais do pareador e do Time Walk
+garantem que tudo continua igual. Ordem sugerida, um PR por passo:
 
-1. repositório (renomear o Time Walk), `apps/time-walk` e `packages/timer`: 1 dia;
-2. `packages/core` com a identidade, e o Time Walk passando a usá-la: 1–2 dias;
-3. `core` com contas, nuvem, tags, paginação, jogador e imagem; o pareador trocando os
-   arquivos dele pelos da biblioteca: 3–4 dias;
-4. `packages/magic`: 1–2 dias (pode esperar o 2º pareador de Magic);
-5. `packages/telao`: junto da etapa do telão (seção 10).
+1. `counter-components` com a identidade; Time Walk e pareador passando a usá-la (sai a cópia das
+   regras de botão): 1–2 dias;
+2. Time Walk como dependência do npm em vez de submódulo, com a sincronização entre janelas e o
+   `endsAt`: 1 dia;
+3. `counter-libs` com `nuvem`, `evento` e `arte`; o pareador trocando os arquivos dele pelos da
+   biblioteca: 2–3 dias;
+4. `counter-components` com a moldura do app, jogador, tabelas e imagem de resultado: 2 dias;
+5. `magic` (visual e funcional): 1–2 dias, pode esperar o 2º pareador de Magic;
+6. `telao` (visual e funcional) e o repositório `counter-telao`: junto da etapa do telão
+   (seção 10).
 
 ## 8. Internet ruim no evento
 
@@ -500,9 +533,9 @@ continua igual. Ordem sugerida, um PR por passo:
 
 Para um pareador novo ganhar o telão:
 
-1. adicionar o submódulo da biblioteca e as layers `core`, `timer` e `telao`;
+1. instalar o `counter-components`, o `counter-libs` e o Time Walk e listá-los no `extends`;
 2. escrever `app/domain/telaoFeed.ts` (torneio → `TelaoFeed` e ações), com testes;
-3. publicar a página `/telao-ponte` (vem pronta do pacote `telao`) e pôr o endereço do pareador na
+3. publicar a página `/telao-ponte` (vem pronta do `counter-libs`) e pôr o endereço do pareador na
    lista do telão.
 
 | Jogo | Partida | Classificação | Extra |
@@ -515,25 +548,26 @@ Para um pareador novo ganhar o telão:
 
 O estudo de 2 jogadores (`docs/ESTUDO-2-JOGADORES.md`, branch `claude/clever-babbage-esd50m`)
 previa uma `layers/core` com "timer e telão" e uma `layers/duel`. Este estudo as detalha como os
-pacotes `core`, `timer`, `telao` e `torneio` da biblioteca (seção 7).
+bibliotecas `counter-components` e `counter-libs` (módulos `telao` e `torneio`) e o Time Walk
+(seção 7).
 
 ## 10. Recomendação, riscos e plano
 
-**Recomendação:** opção B para o telão e a biblioteca no formato de um repositório só. Começar
+**Recomendação:** opção B para o telão, com as bibliotecas da seção 7. Começar
 pelo único ponto que ainda não sabemos se funciona, a **ponte** entre subdomínios (1 dia de
 protótipo). Se ela falhar, a saída é a opção C (todos os apps no mesmo endereço), decidida antes
-do merge dos PRs de domínio. Em seguida, a biblioteca, porque o telão novo já nasce dentro dela.
+do merge dos PRs de domínio. Em seguida, as bibliotecas, porque o telão novo já nasce usando as duas.
 
 **Riscos**
 
 - **A ponte depende de o navegador não separar o armazenamento entre subdomínios do mesmo
   site.** Hoje é assim no Chrome e no Firefox, mas é regra do navegador. Mitigação: protótipo
   primeiro; a opção C como reserva.
-- **Extrair a biblioteca pode quebrar o pareador ou o Time Walk.** Mitigação: um PR por passo,
+- **Extrair as bibliotecas pode quebrar o pareador ou o Time Walk.** Mitigação: um PR por passo,
   os testes atuais e a conferência com Playwright nos dois apps.
-- **Uma mudança na biblioteca afeta todos os apps.** Mitigação: as regras da seção 7 (nada de
-  jogo nem nada global, mudança compatível, CI com os dois apps) e o submódulo fixo em cada
-  pareador até ele atualizar.
+- **Uma mudança numa biblioteca afeta todos os apps.** Mitigação: as regras da seção 7 (visual
+  sem lógica, nada de jogo nem nada global, mudança compatível, vitrine conferida) e cada app
+  preso na tag que usa até atualizar.
 - **Ações pela central** mexem no torneio. Mitigação: só as ações que o pareador declara,
   executadas pelas regras dele, com confirmação nas que não se desfazem.
 - **Regressão no telão do Commander.** Mitigação: testes do `telaoFeed.ts` e conferência com
@@ -544,21 +578,22 @@ do merge dos PRs de domínio. Em seguida, a biblioteca, porque o telão novo já
 | Etapa | O que entrega | Esforço |
 |---|---|---|
 | 0. Protótipo da ponte | Ponte entre `commander.` e `telao.` (ou nos endereços de hoje) | 1 dia |
-| 1. Biblioteca comum | Repositório único (Time Walk renomeado), `timer`, `core` com identidade, contas, nuvem e componentes; pareador e Time Walk usando a biblioteca, **sem mudar nada por fora** | 5–7 dias |
-| 2. Telão: contrato e app | Pacote `telao`, `telaoFeed.ts` no pareador, timer por `endsAt` salvo, `/tela` e `/central`, cenas (rodada, classificação, inscritos, aviso, QR code, imagens), rotação e automático. O telão de 1 torneio continua igual | 5–6 dias |
+| 1. Bibliotecas | `counter-components` (identidade, moldura do app, jogador, tabelas, imagem), `counter-libs` (`nuvem`, `evento`, `arte`), Time Walk como dependência; pareador e Time Walk usando as duas, **sem mudar nada por fora** | 7–9 dias |
+| 2. Telão: contrato e app | Módulos `telao` nas duas bibliotecas, repositório `counter-telao`, `telaoFeed.ts` no pareador, timer por `endsAt` salvo, `/tela` e `/central`, cenas (rodada, classificação, inscritos, aviso, QR code, imagens), rotação e automático. O telão de 1 torneio continua igual | 5–6 dias |
 | 3. Vários torneios | Ponte nos pareadores, escolha de até 3 torneios, barra de timers, colunas, paginação e vista por nome | 3–4 dias |
 | 4. Controle | Timers e ações declaradas pelos pareadores, com confirmação | 2–3 dias |
 | 5. Service worker | Telão e pareador abrindo sem internet | 1–2 dias |
 | 6. Outro aparelho | Supabase compartilhado com schema por módulo, `telao.feeds` e telão remoto só de exibição (migrações precisam de aprovação para produção) | 2–3 dias |
 | Depois | `magic` (com o 2º pareador de Magic), `torneio` (com o 1º pareador 1x1), vídeo (seção 11) | — |
 
-Total das etapas 0 a 6: **19–26 dias**. As etapas 0 a 3 já entregam o telão com vários torneios;
+Total das etapas 0 a 6: **21–28 dias**. As etapas 0 a 3 já entregam o telão com vários torneios;
 4 a 6 podem vir depois.
 
 **Para decidir**
 
-- O nome do repositório da biblioteca (`counter-libs`?) e se o `Counter-Time-Walk` é renomeado
-  para ele.
+- Se o app do telão fica mesmo num repositório próprio (`counter-telao`).
+- O nome do escopo dos pacotes (`@counter/…` ou `@countergamehouse/…`). Sem npm, é só o nome no
+  `package.json`.
 - O subdomínio do telão (`telao.countergamehouse.com.br`, mais um CNAME na Cloudflare).
 - Se a central deve ter as ações do nível 2 (parear, iniciar rodada) ou só o timer e a TV.
 
