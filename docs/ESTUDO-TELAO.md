@@ -456,6 +456,12 @@ Chrome deixa o PiP chegar a 80% da largura ou da altura da tela, mais do que o e
 some atrás do telão se alguém clicar nele; em troca, o encaixe é manual, e o PiP só tem o botão de
 pausa. Entra no teste da etapa 0 junto dos outros dois modos.
 
+Não há como o telão controlar esse PiP. A API de Picture-in-Picture de vídeo só informa o tamanho
+(não deixa mudar nem posicionar) e só pode ser chamada pela página dona do vídeo. O Firefox não
+oferece API de PiP nenhuma, só o botão dele. Uma extensão que abrisse o PiP no site do streaming
+seria um script injetado em página de terceiros, que o projeto descartou. Quem tem tamanho
+controlado é a janela que o telão abre (modo moldura) ou um app desktop (seção 10).
+
 **Direitos:** contas do Premiere e do Prime Video são de uso pessoal, e exibir em loja aberta
 ao público em geral pede licença comercial (a Globo já restringiu a exibição de jogos em
 bares sem autorização). O telão não muda essa situação, que já existe hoje; fica registrada como
