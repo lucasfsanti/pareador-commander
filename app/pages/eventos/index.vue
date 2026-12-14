@@ -180,7 +180,7 @@
 import { commanderPath } from '~/domain/commanderStats'
 import { commanderLabel } from '~/domain/commanders'
 import { eventCardLinks, mergeEventRows, type EventRow } from '~/domain/eventList'
-import { collectTags } from '~/domain/tags'
+import { collectTags } from '@countergamehouse/libs/evento/tags'
 interface PlayerStats {
   id: string
   name: string

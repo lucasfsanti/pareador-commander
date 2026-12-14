@@ -112,7 +112,7 @@ export interface TournamentSettings {
   topCut: TopCutSize
   /** Piso aplicado ao aproveitamento de cada oponente no cálculo do OW%. */
   opponentWinFloor: number
-  /** Tags do torneio (ex.: cEDH, Bracket 3, Liga Mensal): separa estatísticas e filtra o histórico. Veja `domain/tags.ts`. */
+  /** Tags do torneio (ex.: cEDH, Bracket 3, Liga Mensal): separa estatísticas e filtra o histórico. Veja `@countergamehouse/libs/evento/tags`. */
   tags?: string[]
 }
 
@@ -152,4 +152,4 @@ export interface Standing {
   dropped: boolean
 }
 
-export type Rng = () => number
+export type { Rng } from '@countergamehouse/libs/evento/random'

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { podPlan } from '../app/domain/pods'
-import { seededRng } from '../app/domain/random'
+import { seededRng } from '@countergamehouse/libs/evento/random'
 import { DEFAULT_SETTINGS, matchingPreset, normalizeSettings, SCORING_PRESETS } from '../app/domain/settings'
 import { computeStandings } from '../app/domain/standings'
 import { addPlayer, advance, createTournament, currentRound, hasReportedResults, reportResult, undoCurrentRound } from '../app/domain/tournament'

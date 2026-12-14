@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { contentHash, publicLinkRedirect, publicTournament, toCloudPayload } from '../app/domain/cloud'
-import { seededRng } from '../app/domain/random'
+import { seededRng } from '@countergamehouse/libs/evento/random'
 import { addPlayer, advance, createTournament, currentRound, dropPlayer, reportResult } from '../app/domain/tournament'
 import type { Tournament } from '../app/domain/types'
 

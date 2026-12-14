@@ -45,7 +45,7 @@
 </template>
 
 <script setup lang="ts">
-import { collectTags, tagKey } from '~/domain/tags'
+import { collectTags, tagKey } from '@countergamehouse/libs/evento/tags'
 
 /**
  * Filtro por tags, para o fundo roxo das páginas: o botão "Tags" abre um

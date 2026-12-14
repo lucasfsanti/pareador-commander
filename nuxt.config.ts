@@ -11,9 +11,10 @@ export default defineNuxtConfig({
   // App 100% no navegador (dados em localStorage), publicável como site estático.
   ssr: false,
 
-  // Identidade visual da Counter Game House (fontes, cores, tema do Nuxt UI,
-  // classes cg-*, imagens da marca). Ver pacotes/counter-components/README.md.
-  extends: ['@countergamehouse/components'],
+  // Bibliotecas comuns da Counter Game House: a identidade visual (fontes, cores,
+  // tema do Nuxt UI, classes cg-*, imagens da marca) e a parte funcional (nuvem,
+  // ao vivo, tags, sorteio, novidades, foco da arte). Ver pacotes/*/README.md.
+  extends: ['@countergamehouse/components', '@countergamehouse/libs'],
 
   modules: ['@nuxt/eslint', '@nuxt/ui', '@nuxt/fonts', '@nuxt/image'],
 
@@ -34,6 +35,7 @@ export default defineNuxtConfig({
       // segurança fica nas regras RLS do banco). Veja docs/SUPABASE.md.
       supabaseUrl: '',
       supabaseKey: '',
+      supabaseAuthKey: 'pareador-commander:auth',
     },
   },
 

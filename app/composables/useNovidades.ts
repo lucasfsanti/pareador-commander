@@ -1,4 +1,5 @@
-import { juntarLidas, lerLidas, NOVIDADES, type Novidade, novidadesNaoLidas, ordenarNovidades } from '~/domain/novidades'
+import { juntarLidas, lerLidas, type Novidade, novidadesNaoLidas, ordenarNovidades } from '@countergamehouse/libs/evento/novidades'
+import { NOVIDADES } from '~/domain/novidades'
 
 /**
  * Avisos de novidades lidos por organizador.

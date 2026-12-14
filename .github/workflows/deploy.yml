@@ -18,7 +18,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npx eslint app tests
+      - run: npx eslint app tests pacotes
       - run: NUXT_APP_BASE_URL=/${{ github.event.repository.name }}/ npx nuxt generate --preset github_pages
         env:
           # Histórico online (opcional): variáveis do repositório, veja docs/SUPABASE.md.

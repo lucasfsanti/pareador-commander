@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { seededRng } from '../app/domain/random'
+import { seededRng } from '@countergamehouse/libs/evento/random'
 import { TV_SINGLE_COLUMN_MAX, tvColumns } from '../app/domain/telao'
 import { addPlayer, advance, createTournament, currentRound, reportResult } from '../app/domain/tournament'
 import { tickerItems } from '../app/utils/ticker'

@@ -1,5 +1,5 @@
 import type { LocationQueryValue, RouteLocationRaw } from 'vue-router'
-import { describeTags, matchesTags, normalizeTags, tagKey, withTagsPhrase, type TagFilterValue } from '~/domain/tags'
+import { describeTags, matchesTags, normalizeTags, tagKey, withTagsPhrase, type TagFilterValue } from '../../evento/tags'
 
 /** Parâmetros da URL: `tag` (uma ou mais vezes) e `modo=todas`; `tipo` é o nome antigo, de links já compartilhados. */
 const PARAM = 'tag'

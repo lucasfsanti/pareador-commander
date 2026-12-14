@@ -1,5 +1,5 @@
 import { computed, onScopeDispose, ref, watch, type Ref } from 'vue'
-import { collectTags, pickTags, TAG_PAGE_SIZE, tagKey } from '~/domain/tags'
+import { collectTags, pickTags, TAG_PAGE_SIZE, tagKey } from '@countergamehouse/libs/evento/tags'
 import { useTournaments } from './useTournaments'
 
 /**

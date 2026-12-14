@@ -1,4 +1,5 @@
-import type { Rng } from './types'
+/** Gerador de números entre 0 e 1 (`Math.random` ou `seededRng`). */
+export type Rng = () => number
 
 /** PRNG determinístico (mulberry32) — útil em testes e para reproduzir sorteios. */
 export function seededRng(seed: number): Rng {

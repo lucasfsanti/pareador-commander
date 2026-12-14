@@ -1,5 +1,5 @@
 import { assignSeats, pairSwiss, pickByes, podPlan } from './pods'
-import { newId, shuffle } from './random'
+import { newId, shuffle } from '@countergamehouse/libs/evento/random'
 import { normalizeSettings, pairDownLimit } from './settings'
 import { byeHistory, computeStandings, opponentHistory, seatHistory } from './standings'
 import { buildFirstTopRound, buildNextTopRound, effectiveTopCut, podAdvancer } from './topcut'

@@ -15,16 +15,15 @@
   },
   "dependencies": {
     "@countergamehouse/components": "file:pacotes/counter-components",
+    "@countergamehouse/libs": "file:pacotes/counter-libs",
     "@nuxt/eslint": "^1.12.1",
     "@nuxt/fonts": "^0.12.1",
     "@nuxt/hints": "^1.0.0-alpha.5",
     "@nuxt/image": "^2.0.0",
     "@nuxt/ui": "^4.3.0",
     "@supabase/supabase-js": "^2.120.0",
-    "@vladmandic/face-api": "^1.7.15",
     "eslint": "^9.39.2",
     "nuxt": "^4.2.2",
-    "smartcrop": "^2.0.5",
     "typescript": "^5.9.3",
     "vue": "^3.5.26",
     "vue-router": "^4.6.4"

@@ -561,6 +561,23 @@ garantem que tudo continua igual. Ordem sugerida, um PR por passo:
 6. `telao` (visual e funcional) e o repositório `counter-telao`: junto da etapa do telão
    (seção 10).
 
+**Andamento (2026-12-14).** Enquanto os repositórios `counter-components` e `counter-libs` não
+existem, os dois pacotes moram em `pacotes/` nesta branch e o pareador os usa como dependência
+`file:` (a troca para `github:…#v0.1.0` é só no `package.json`):
+
+- **Passo 1, parte do pareador:** `@countergamehouse/components` com fontes, cores, tema do Nuxt UI,
+  classes `cg-*` e imagens da marca. O pareador ficou sem `app.config.ts` e com um `main.css` de
+  uma regra. Falta o Time Walk passar a usar o pacote (precisa do repositório publicado).
+- **Passo 3, primeira parte:** `@countergamehouse/libs` com `nuvem` (cliente do Supabase, canal ao
+  vivo genérico, paginação), `evento` (tags, filtro por tags, sorteio, regras das novidades) e
+  `arte` (foco pelo rosto, análise com face-api e smartcrop). Ficaram para um passo próprio a fila
+  de envio e o login (misturados com o Commander no `useCloudSync`), a inscrição online, a
+  importação de jogadores e a lista de Eventos.
+- Conferência: os 654 testes do pareador passam (agora divididos entre o pareador e o pacote, mais
+  4 novos), eslint sem erro, as 8 telas conferidas (início, novo torneio, organizador, telão em
+  1366×768, inscrição, eventos, conta e celular) saem idênticas pixel a pixel, e o foco das artes
+  (rosto e recorte inteligente) dá o mesmo resultado de antes.
+
 ## 8. Internet ruim no evento
 
 - **Sem internet, o essencial continua:** timers, rodadas, classificação, avisos e QR code,

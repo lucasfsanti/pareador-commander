@@ -157,7 +157,7 @@ timer, dá nome a ele ("Rodada 2", "Final"...) e sincroniza o estado entre abas 
 O timer da rodada tem a duração configurada no torneio (`duration` do Time Walk), então o
 botão/atalho de reiniciar volta para o tempo da rodada (ex.: 60 min), ou do top cut.
 
-## Identidade visual (`@countergamehouse/components`)
+## Bibliotecas comuns (`@countergamehouse/components` e `@countergamehouse/libs`)
 
 Fontes, cores, tema dos componentes do Nuxt UI, fundo da página, classes `cg-*` e imagens da
 marca vêm do layer **`@countergamehouse/components`**, comum a todos os apps da Counter
@@ -167,6 +167,12 @@ as imagens pelo caminho do pacote (`@countergamehouse/components/app/assets/img/
 Por enquanto o pacote fica em `pacotes/counter-components` (dependência `file:`). Quando o repositório
 `counter-components` existir, ele vai para lá e o `package.json` passa a apontar para uma tag do GitHub;
 o código do app não muda. Detalhes em `pacotes/counter-components/README.md`.
+
+A parte funcional que serve para qualquer jogo vem do layer **`@countergamehouse/libs`**
+(`pacotes/counter-libs`, que vai para o repositório `counter-libs`): cliente do Supabase e canal ao
+vivo, paginação, tags e filtro por tags, sorteio, regras dos avisos de novidades e o foco da arte pelo
+rosto. Os testes dele rodam junto com o `npm test` do pareador. Detalhes em
+`pacotes/counter-libs/README.md`.
 
 ## Desenvolvimento
 
@@ -235,6 +241,7 @@ app/
                  público: eventos (lista e página do evento), jogador, conta
 layers/time-walk/  Counter-Time-Walk (submódulo)
 pacotes/counter-components/  @countergamehouse/components: identidade visual comum (vai para repositório próprio)
+pacotes/counter-libs/        @countergamehouse/libs: nuvem, evento e arte, comuns a todos os apps (idem)
 supabase/          migrações do banco (tabelas, regras de acesso, contas, inscrições, save_tournament)
   functions/       Edge Functions: importar-moxfield, importar-archidekt; _shared/importar-deck.ts (genérica)
 docs/              estudo do EventLink, configuração do Supabase

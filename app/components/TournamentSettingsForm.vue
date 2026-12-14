@@ -153,7 +153,7 @@
 
 <script setup lang="ts">
 import { suggestedSwissRounds } from '~/domain/pods'
-import { normalizeTag, normalizeTags } from '~/domain/tags'
+import { normalizeTag, normalizeTags } from '@countergamehouse/libs/evento/tags'
 import {
   defaultPairDownGap, INCOMPLETE_POD_OPTIONS, matchingPreset, PAIRING_METHOD_OPTIONS, SCORING_PRESETS, SCORING_TYPE_OPTIONS,
   SEATING_OPTIONS, TOP_CUT_OPTIONS,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { seededRng } from '../app/domain/random'
+import { seededRng } from '@countergamehouse/libs/evento/random'
 import { DEFAULT_SETTINGS } from '../app/domain/settings'
 import { computeStandings } from '../app/domain/standings'
 import { buildFirstTopRound, buildNextTopRound, effectiveTopCut } from '../app/domain/topcut'

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { assignSeats, compareLevels, pairSwiss, podSizes, type OpponentHistory } from '../app/domain/pods'
-import { seededRng } from '../app/domain/random'
+import { seededRng } from '@countergamehouse/libs/evento/random'
 
 describe('podSizes', () => {
   it.each([

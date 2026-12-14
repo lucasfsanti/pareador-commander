@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { seededRng } from '../app/domain/random'
+import { seededRng } from '@countergamehouse/libs/evento/random'
 import { applyRegistrations, type OnlineRegistration } from '../app/domain/registrations'
 import { addPlayer, advance, createTournament, currentRound, reportResult } from '../app/domain/tournament'
 

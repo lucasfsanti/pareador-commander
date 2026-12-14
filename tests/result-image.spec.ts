@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { identityGradient, identityStops } from '../app/domain/commanders'
-import { seededRng } from '../app/domain/random'
+import { seededRng } from '@countergamehouse/libs/evento/random'
 import {
   imageColumns, resultImageData, resultImageFileName, shortUrl, SINGLE_COLUMN_MAX, splitIntoColumns,
 } from '../app/domain/resultImage'
