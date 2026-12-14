@@ -19,8 +19,12 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npx eslint app tests
-      - run: NUXT_APP_BASE_URL=/${{ github.event.repository.name }}/ npx nuxt generate --preset github_pages
+      - run: npx nuxt generate --preset github_pages
         env:
+          # O site fica na raiz do domínio próprio commander.countergamehouse.com.br
+          # (Settings → Pages → Custom domain). Para voltar a lucasfsanti.github.io/pareador-commander/,
+          # crie a variável do repositório PAGES_BASE_URL = /pareador-commander/. Veja docs/DOMINIO.md.
+          NUXT_APP_BASE_URL: ${{ vars.PAGES_BASE_URL || '/' }}
           # Histórico online (opcional): variáveis do repositório, veja docs/SUPABASE.md.
           NUXT_PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           NUXT_PUBLIC_SUPABASE_KEY: ${{ vars.SUPABASE_KEY }}

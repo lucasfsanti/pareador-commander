@@ -140,9 +140,10 @@ navegador sozinhas (continuam no site e são baixadas de novo ao abrir).
      [Limitações atuais](#limitações-atuais-sem-envio-de-e-mails)): a conta entra direto ao ser criada.
    - **URL Configuration → Site URL**: o endereço do site publicado, ex.:
      `https://usuario.github.io/pareador-commander/` — troque `usuario` pelo seu usuário do GitHub
-     (o endereço exato aparece em *Settings → Pages* do repositório; com domínio próprio, use o domínio).
+     (o endereço exato aparece em *Settings → Pages* do repositório). Com o domínio próprio, use
+     `https://commander.countergamehouse.com.br/` (veja [DOMINIO.md](DOMINIO.md)).
      **Redirect URLs** só serão necessárias quando o envio de e-mails for configurado (veja
-     [Planos futuros](#planos-futuros)).
+     [Planos futuros](#planos-futuros)); cadastre já `https://commander.countergamehouse.com.br/**`.
 4. Organizadores: crie a conta deles (pelo próprio site, em `/conta`, ou em **Authentication → Users →
    Add user**) e dê a permissão no **SQL Editor**:
 
@@ -299,8 +300,9 @@ senha"**. Consequências:
    30 e-mails por hora, ajustável em **Authentication → Rate Limits** — num evento, vale aumentar ou
    pedir que os jogadores criem a conta antes do dia.
 2. **Ligar a confirmação de e-mail** (**Confirm email**) e cadastrar em **URL Configuration → Redirect
-   URLs** o endereço da página de conta: `https://usuario.github.io/pareador-commander/conta` (troque
-   só `usuario`; `conta` é a página do app para onde o link leva) e, para testes locais,
+   URLs** o endereço da página de conta: `https://commander.countergamehouse.com.br/conta` (ou
+   `https://usuario.github.io/pareador-commander/conta` sem domínio próprio; `conta` é a página do app para
+   onde o link leva) e, para testes locais,
    `http://localhost:3000/conta`. O app já trata o caso: depois de criar a conta, o jogador vê
    "Confira seu e-mail" e entra depois de confirmar. Com o e-mail confirmado, herdar o histórico passa
    a ser seguro.
