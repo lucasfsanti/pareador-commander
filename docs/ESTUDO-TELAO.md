@@ -4,15 +4,16 @@ O pedido (Lucas, 2026-12-14):
 
 - tirar o telão de dentro do Pareador e fazer dele um **projeto próprio**, integrado ao pareador
   e ao timer (Time Walk);
-- o organizador escolhe o que aparece além do timer: as rodadas, um **vídeo** (YouTube, lives,
-  outros torneios transmitidos) ou outro conteúdo;
-- passar **jogos de futebol pelo Premiere (Globo) e pelo Prime Video**, com a assinatura da loja.
-  Hoje a loja faz isso arrumando janelas na área de trabalho; a ideia é ter um layout bonito;
+- o organizador escolhe o que aparece além do timer: as rodadas ou outro conteúdo;
 - mostrar **até 3 torneios ao mesmo tempo, de jogos diferentes**, e talvez **controlar** esses
   pareadores pelo telão;
+- separar numa **biblioteca** os componentes comuns a todos os pareadores, ao timer e ao telão;
 - servir aos **futuros pareadores** (Pokémon, Riftbound, One Piece e formatos de Magic em duelo).
 
-**Resposta curta: é viável, com uma ressalva no Premiere e no Prime Video.**
+Vídeo no telão (YouTube, lives, Premiere e Prime Video para jogos de futebol) foi estudado e
+**ficou como melhoria futura** (seção 11).
+
+**Resposta curta: é viável.**
 
 - O telão vira um **app próprio** (`telao.countergamehouse.com.br`), que junta até 3 torneios
   de pareadores diferentes. Cada pareador entrega os dados num **formato comum** (`TelaoFeed`)
@@ -20,22 +21,20 @@ O pedido (Lucas, 2026-12-14):
 - No mesmo computador, os dados passam por uma **ponte** (uma página pequena de cada pareador
   aberta escondida dentro do telão). Funciona **sem internet**. Em outro aparelho, passam pelo
   Supabase.
-- YouTube, Twitch, Kick, Vimeo e arquivos de vídeo entram **dentro** do layout.
-- **Premiere e Prime Video não podem ser embutidos** (proteção DRM e bloqueio dos próprios
-  sites). O telão faz o que a loja faz hoje à mão, só que sozinho: desenha o layout com um
-  espaço reservado e abre o site oficial numa janela **já posicionada e do tamanho exato**
-  desse espaço. Precisa de um protótipo no computador da loja.
 - O controle pelo telão é viável para o **timer** de cada torneio e para as **ações que o
   próprio pareador oferecer** (por exemplo, "Parear rodada 3"). O resto continua no pareador.
+- Identidade visual, contas, nuvem, timer e telão vão para uma **biblioteca comum** num
+  repositório só (o Time Walk renomeado), que cada pareador usa por um único submódulo.
 
 | | Hoje | Proposta |
 |---|---|---|
-| Onde mora | `app/pages/torneio/[id]/telao.vue` no pareador | App `counter-telao` (e uma layer com os componentes) |
+| Onde mora | `app/pages/torneio/[id]/telao.vue` no pareador | App do telão e pacote `telao` na biblioteca comum |
 | Torneios | 1, do Commander | Até 3, de qualquer pareador |
-| Conteúdo | Timer + mesas, ou classificação final | Timers + rodadas, classificação, inscritos, vídeo, jogo do Premiere/Prime, aviso, QR code, patrocinadores |
+| Conteúdo | Timer + mesas, ou classificação final | Timers + rodadas, classificação, inscritos, aviso, QR code, patrocinadores |
 | Dados | O `Tournament` do Commander, do `localStorage` | `TelaoFeed`, comum a todos os jogos |
 | Timer | Cada janela conta e se acerta pelo `BroadcastChannel` | Horário de término (`endsAt`) salvo pelo pareador; o telão só calcula |
 | Controle | Atalhos do timer no telão | Timer e ações declaradas por cada pareador, numa "central" |
+| Código comum | Só o Time Walk, como submódulo | Biblioteca com `core`, `timer`, `telao`, `magic` e `torneio` |
 
 ## 1. Como o telão funciona hoje
 
@@ -81,23 +80,20 @@ torneios) e muda o plano dos PRs #44 e #16. **Recomendo a B**, que mantém os su
 ### Desenho recomendado (B)
 
 ```
-counter-telao/                      repositório novo
-  layer/                            Nuxt layer: o que os pareadores importam
-    app/telao/types.ts              contrato TelaoFeed e comandos (só tipos)
-    app/telao/ponte.ts              lado da ponte que roda no pareador
-    app/components/Telao*.vue       partidas, classificação, timer (reaproveitados no telão de 1 torneio)
-  app/                              o app do telão (telao.countergamehouse.com.br)
+counter-libs/                       biblioteca comum (seção 7)
+  packages/telao/                   layer: o que os pareadores importam
+    domain/types.ts                 contrato TelaoFeed e comandos (só tipos)
+    domain/ponte.ts                 lado da ponte que roda no pareador
+    components/Telao*.vue           partidas, classificação, timers (também no telão de 1 torneio)
+  apps/telao/                       o app do telão (telao.countergamehouse.com.br)
     pages/tela.vue                  o que vai na TV
-    pages/central.vue               controle: fontes, cenas, vídeo, timers e ações
+    pages/central.vue               controle: fontes, cenas, timers e ações
     telao/scenes.ts                 regras das cenas e da rotação (TS puro, com testes)
-    telao/videoUrl.ts               reconhece o link do vídeo (TS puro, com testes)
-  layers/time-walk                  submódulo (timers e alarme)
 
 pareador-commander/                 (e cada pareador futuro)
-  layers/time-walk                  (já existe)
-  layers/telao                      submódulo novo (só a pasta layer/ é usada)
+  libs/                             submódulo da biblioteca (core, timer, telao, magic)
   app/domain/telaoFeed.ts           Tournament → TelaoFeed e ações disponíveis (TS puro, com testes)
-  app/pages/telao-ponte.vue         a ponte (página sem tela)
+  app/pages/telao-ponte.vue         a ponte (página sem tela, pronta no pacote telao)
   app/pages/torneio/[id]/telao.vue  continua existindo: telão de 1 torneio, como hoje
 ```
 
@@ -176,9 +172,9 @@ migrações no repositório do dono:
 | Schema | Dono | Exemplos |
 |---|---|---|
 | `public` (hoje) | `pareador-commander` | Torneios, inscrições, resultados e, por enquanto, as contas |
-| `telao` | `counter-telao` | `telao.feeds` |
+| `telao` | biblioteca comum (seção 7) | `telao.feeds` |
 | `pokemon`, `riftbound`… | cada pareador novo | As tabelas do jogo |
-| `core` (depois) | um dono só | Contas e perfis, quando o 2º pareador precisar deles |
+| `core` (depois) | biblioteca comum (seção 7) | Contas e perfis, quando o 2º pareador precisar deles |
 
 - **Não mover o que já existe.** As tabelas do Commander ficam em `public`; mudar de schema
   quebraria o site e as regras de RLS sem ganho imediato. Só os módulos novos nascem no próprio
@@ -340,12 +336,12 @@ o selo do jogo e a cor de cada um. As rodadas e as classificações se revezam n
 Quando um timer zera, o cartão dele pisca e o alarme toca (o mesmo som, com o destaque visual
 dizendo qual torneio).
 
-Layouts propostos, todos cabendo em 1366×768:
+Layouts propostos, todos cabendo em 1366×768 e aproveitando o espaço a mais em 1920×1080 (maquetes
+em `/mnt/project-files/telao/layouts/colunas-*.png`):
 
 | Layout | Como fica | Quando usar |
 |---|---|---|
 | **Colunas** | Uma coluna por torneio: selo do jogo, nome, rodada, timer grande e a rodada paginada (ou por nome, em duelo) | Os 3 torneios no meio das rodadas |
-| **Jogo + torneios** | Vídeo ou janela do Premiere/Prime em 16:9 (~960×540) à esquerda; à direita, os 3 timers empilhados e, embaixo, a rodada de um torneio por vez, em rotação | Dia de jogo de futebol ou de outro torneio transmitido |
 | **Rotação** | Barra com os 3 timers no topo; o resto da tela mostra um torneio por vez (rodada, depois classificação) por N segundos | Muitos jogadores, letras grandes |
 | **Um torneio** | Igual ao telão de hoje | Um só torneio |
 
@@ -362,7 +358,7 @@ comandos pela ponte.
 **Nível 1, recomendado:**
 
 - timer de cada torneio: iniciar/pausar, ±30 s, reiniciar;
-- o que aparece na TV: layout, conteúdo, vídeo, rotação;
+- o que aparece na TV: layout, conteúdo, rotação;
 - "Abrir no pareador": abre a página de organizador daquele torneio numa aba.
 
 **Nível 2, as ações que cada pareador declarar** (`actions` no feed): por exemplo "Parear rodada
@@ -382,8 +378,8 @@ controle: controlar à distância exigiria login de organizador no telão, e fic
 
 ## 6. O que aparece além do timer
 
-- Conteúdos: rodada atual (por mesa ou por nome), classificação, inscritos, **vídeo**, **jogo
-  do Premiere ou do Prime Video** (seção 7), **aviso** (texto curto: "Final às 18h"), **QR code**
+- Conteúdos: rodada atual (por mesa ou por nome), classificação, inscritos, **aviso** (texto
+  curto: "Final às 18h"), **QR code**
   da página do evento (o jogador vê a própria mesa no celular), **imagens** (patrocinadores,
   próxima liga).
 - **Rotação:** uma lista de conteúdos com o tempo de cada um.
@@ -394,7 +390,185 @@ controle: controlar à distância exigiria login de organizador no telão, e fic
   - torneio encerrado → classificação final (como hoje).
 - A escolha fica salva no navegador, e um padrão por loja vale para os próximos eventos.
 
-## 7. Vídeo
+## 7. Biblioteca comum (pareadores, timer e telão)
+
+Pedido do Lucas (2026-12-14): separar numa biblioteca os componentes que vão ser comuns a todos
+os pareadores, ao timer e ao telão. Hoje a única peça compartilhada é o Time Walk; o resto está
+dentro do `pareador-commander`. Contei o que no código do pareador fala de Commander (comandante,
+mesas, listas, Scryfall) para separar o que é de todos do que é de um jogo.
+
+### O que vai para a biblioteca
+
+| Pacote | O que leva | De onde sai hoje |
+|---|---|---|
+| **`core`** (layer) | **Identidade**: cores, fontes (`@fontsource`), estampa, submarca, ícone C, classes `cg-*`, tema do Nuxt UI e a lista de ícones empacotados. **Moldura do app**: cabeçalho com conta e envio ao site, rodapé com crédito, faixa amarela (`TickerBar`), paginação (`ListPager`, `usePaged`, `useShowMore`, `fetchAllPages`), botão Colar, janela de novidades. **Contas e nuvem**: cliente do Supabase, login e `/conta`, a fila local-first com envio pendente (`syncState`, parte de `useCloudSync`), o aviso ao vivo (`liveSync`, `useLiveUpdates`), tags e filtros (`tags.ts`, `TagFilter`, `useTagCatalog`), lista de Eventos. **Jogador**: nome com arte e foco (`PlayerName`, `ArtFocusEditor`, o recorte por rosto de `useCommanderArt` sem a parte do Scryfall), importação de jogadores por lista/CSV, inscrição online, sorteio (`random.ts`), formatação. **Imagem de resultado**: o desenho em canvas com a identidade (`resultImageCanvas.ts`), recebendo as colunas prontas. | `app/assets`, `app.vue`, ~25 arquivos de `components/`, `composables/`, `domain/` e `utils/` do pareador |
+| **`timer`** (layer) | O Time Walk como biblioteca: `<Timer>`, PiP, `useTimerList`, `useTimer`, `useSound`, mais a ponte de rodada que hoje está no pareador (`useRoundTimer`, nome + duração) e o estado por horário de término (`endsAt`) | `Counter-Time-Walk` e `useRoundTimer.ts` |
+| **`telao`** (layer) | Contrato `TelaoFeed`, componentes de partidas, classificação e timers, a ponte e as cenas (seções 2 a 6) | `telao.vue`, `TvFinalStandings.vue`, `telao.ts` |
+| **`torneio`** (TS puro) | Regras comuns aos jogos de duelo: suíço 1x1 com bye, desempates (OW%, OMW%, GW%, OGW%, OOW%), chave eliminatória, placar em games. Nasce com o primeiro pareador 1x1 (estudo de 2 jogadores). | Novo |
+| **`magic`** (layer) | O que o Commander e um futuro pareador de Magic 1x1 dividem: leitura de listas (`decklist.ts` sem a regra de 100 cartas), nomes de cartas no Scryfall (`cardNames`, `useCardNames`), link e importação de deck (`deckUrl`, Moxfield/Archidekt), arte do Scryfall, exportação para o EventLink | `domain/` e `supabase/functions/_shared` do pareador |
+
+**Fica em cada pareador** só o que é do formato: no Commander, as mesas de 3–4 (`pods.ts`,
+`PodCard`), a pontuação por colocação, o top cut em mesas, o comandante (`commanders.ts`,
+`CommanderPicker`, `commanderStats`), a regra das 100 cartas e o `telaoFeed.ts`.
+
+Quem usa o quê:
+
+```
+Time Walk (app)      = core + timer
+Telão (app)          = core + timer + telao
+Pareador Commander   = core + timer + telao + magic + regras do Commander
+Pareador Magic 1x1   = core + timer + telao + magic + torneio + regras do formato
+Pareador Pokémon     = core + timer + telao + torneio + regras do Pokémon
+```
+
+O Time Walk deixa de ter identidade própria e passa a usar a do `core`. É o mesmo pedido de
+seguir a identidade do pareador que está em outra frente; feito assim, fica resolvido de vez.
+
+### Como organizar e distribuir
+
+| | A. Um repositório por pacote (submódulos, como hoje) | B. Um repositório só com todos os pacotes (recomendada) | C. Pacotes publicados no npm |
+|---|---|---|---|
+| Uma mudança que toca `core` e `timer` | Dois PRs, dois submódulos | Um PR | Um PR e duas versões publicadas |
+| Cópias duplicadas | Sim: o telão traz o Time Walk, que traz o `core`… | Não: um submódulo só por pareador | Não: o npm resolve |
+| Conta e publicação | Não | Não | Conta de organização no npm, token no CI, uma versão a cada mudança |
+| Versão usada pelo pareador | Commit de cada submódulo | Commit de um submódulo | Número de versão |
+
+**Recomendação: B.** Um repositório `counter-libs` (nome a decidir) com:
+
+```
+counter-libs/
+  packages/core       layer
+  packages/timer      layer
+  packages/telao      layer
+  packages/magic      layer
+  packages/torneio    TS puro (quando houver o 1º pareador 1x1)
+  apps/time-walk      o Time Walk avulso (timer.countergamehouse.com.br)
+  apps/telao          o telão (telao.countergamehouse.com.br)
+  supabase/migrations só o schema `core` (contas, tags, novidades lidas…)
+```
+
+- **Cada pareador tem um submódulo só** (`libs/`) e lista as layers que usa no `nuxt.config.ts`
+  (`extends: ['./libs/packages/core', './libs/packages/timer', …]`). Os pacotes entram como
+  workspaces do npm do pareador, então as dependências são instaladas uma vez. O fluxo é o de
+  hoje com o Time Walk: merge na biblioteca, `git submodule update --remote libs` e commit.
+- **O `Counter-Time-Walk` vira esse repositório**, renomeado: o GitHub mantém o histórico, as
+  issues, o Pages e redireciona o nome antigo. O Time Walk avulso passa para `apps/time-walk`.
+  Convém fazer depois do merge do PR de domínio do Time Walk (#16).
+- **Publicar no npm (C) fica para quando houver dois ou mais pareadores em produção** e as
+  mudanças na biblioteca ficarem mais raras. A troca é só no `package.json` dos pareadores.
+
+### Regras da biblioteca
+
+- **Nenhuma regra de jogo no `core`, no `timer` nem no `telao`.** O teste é simples: o pacote
+  não pode citar comandante, mesa de 4, Pokémon etc.
+- **Nada global sem pedir.** Hoje tudo o que o Time Walk registra (atalhos, CSS, plugins) vale
+  no pareador inteiro. Na biblioteca, atalhos e plugins só ligam quando o app chama (ex.:
+  `useKeyboardShortcuts()` só na página do timer). O CSS global se limita à identidade.
+- **TS puro em `domain/`, sempre com testes**, como no pareador hoje. Os testes vão junto com o
+  código, e o CI da biblioteca roda os testes de todos os pacotes e o build dos dois apps.
+- **Mudança compatível por padrão:** campo novo opcional, função nova em vez de mudar a
+  assinatura. Quando quebrar, a biblioteca ganha uma tag (`v2.0.0`) com uma nota do que mudar, e
+  cada pareador atualiza quando puder (o submódulo fica no commit antigo até lá).
+- **Banco:** o schema `core` (contas, perfis, tags, novidades lidas) tem as migrações na
+  biblioteca; cada pareador, as do seu schema (seção 2). As tabelas de hoje continuam em
+  `public` até uma migração planejada.
+
+### Custo e ordem
+
+A extração não muda nada para o organizador: os testes atuais do pareador garantem que tudo
+continua igual. Ordem sugerida, um PR por passo:
+
+1. repositório (renomear o Time Walk), `apps/time-walk` e `packages/timer`: 1 dia;
+2. `packages/core` com a identidade, e o Time Walk passando a usá-la: 1–2 dias;
+3. `core` com contas, nuvem, tags, paginação, jogador e imagem; o pareador trocando os
+   arquivos dele pelos da biblioteca: 3–4 dias;
+4. `packages/magic`: 1–2 dias (pode esperar o 2º pareador de Magic);
+5. `packages/telao`: junto da etapa do telão (seção 10).
+
+## 8. Internet ruim no evento
+
+- **Sem internet, o essencial continua:** timers, rodadas, classificação, avisos e QR code,
+  pela ponte.
+- **Service worker passa a ser necessário.** Hoje, um F5 sem internet pode não abrir o site.
+  Com o telão separado, a página do telão e as pontes de cada pareador precisam abrir sem
+  internet, então o telão e cada pareador ganham um service worker (PWA). Também é o que
+  permite instalar o telão como app.
+- **Outro aparelho:** sem internet, o telão remoto continua com o último feed e o timer pelo
+  `endsAt`, com o aviso "Sem conexão".
+
+## 9. Futuros pareadores
+
+Para um pareador novo ganhar o telão:
+
+1. adicionar o submódulo da biblioteca e as layers `core`, `timer` e `telao`;
+2. escrever `app/domain/telaoFeed.ts` (torneio → `TelaoFeed` e ações), com testes;
+3. publicar a página `/telao-ponte` (vem pronta do pacote `telao`) e pôr o endereço do pareador na
+   lista do telão.
+
+| Jogo | Partida | Classificação | Extra |
+|---|---|---|---|
+| Commander (hoje) | Mesas de 3–4, pontos antes da rodada, vencedor ou colocação | OW%, V-E-D, Pts | Arte do comandante |
+| Magic 1x1 (Modern, Pauper, Duel Commander…) | 2 assentos, placar em games | Pts, OMW%, GW%, OGW% | "5 turnos após o tempo"; vista por nome |
+| Pokémon | 2 assentos, por divisão (`group`) | Pts, OW%, OOW% | Divisões alternadas; "3 turnos após o tempo" |
+| One Piece | 2 assentos | Pts, OMW% | Líder como `subtitle` e arte |
+| Riftbound | 2 assentos, ou duplas (`team`) | Conforme o regulamento | Lenda como `subtitle` |
+
+O estudo de 2 jogadores (`docs/ESTUDO-2-JOGADORES.md`, branch `claude/clever-babbage-esd50m`)
+previa uma `layers/core` com "timer e telão" e uma `layers/duel`. Este estudo as detalha como os
+pacotes `core`, `timer`, `telao` e `torneio` da biblioteca (seção 7).
+
+## 10. Recomendação, riscos e plano
+
+**Recomendação:** opção B para o telão e a biblioteca no formato de um repositório só. Começar
+pelo único ponto que ainda não sabemos se funciona, a **ponte** entre subdomínios (1 dia de
+protótipo). Se ela falhar, a saída é a opção C (todos os apps no mesmo endereço), decidida antes
+do merge dos PRs de domínio. Em seguida, a biblioteca, porque o telão novo já nasce dentro dela.
+
+**Riscos**
+
+- **A ponte depende de o navegador não separar o armazenamento entre subdomínios do mesmo
+  site.** Hoje é assim no Chrome e no Firefox, mas é regra do navegador. Mitigação: protótipo
+  primeiro; a opção C como reserva.
+- **Extrair a biblioteca pode quebrar o pareador ou o Time Walk.** Mitigação: um PR por passo,
+  os testes atuais e a conferência com Playwright nos dois apps.
+- **Uma mudança na biblioteca afeta todos os apps.** Mitigação: as regras da seção 7 (nada de
+  jogo nem nada global, mudança compatível, CI com os dois apps) e o submódulo fixo em cada
+  pareador até ele atualizar.
+- **Ações pela central** mexem no torneio. Mitigação: só as ações que o pareador declara,
+  executadas pelas regras dele, com confirmação nas que não se desfazem.
+- **Regressão no telão do Commander.** Mitigação: testes do `telaoFeed.ts` e conferência com
+  Playwright em 1366×768 e 1920×1080.
+
+**Plano**
+
+| Etapa | O que entrega | Esforço |
+|---|---|---|
+| 0. Protótipo da ponte | Ponte entre `commander.` e `telao.` (ou nos endereços de hoje) | 1 dia |
+| 1. Biblioteca comum | Repositório único (Time Walk renomeado), `timer`, `core` com identidade, contas, nuvem e componentes; pareador e Time Walk usando a biblioteca, **sem mudar nada por fora** | 5–7 dias |
+| 2. Telão: contrato e app | Pacote `telao`, `telaoFeed.ts` no pareador, timer por `endsAt` salvo, `/tela` e `/central`, cenas (rodada, classificação, inscritos, aviso, QR code, imagens), rotação e automático. O telão de 1 torneio continua igual | 5–6 dias |
+| 3. Vários torneios | Ponte nos pareadores, escolha de até 3 torneios, barra de timers, colunas, paginação e vista por nome | 3–4 dias |
+| 4. Controle | Timers e ações declaradas pelos pareadores, com confirmação | 2–3 dias |
+| 5. Service worker | Telão e pareador abrindo sem internet | 1–2 dias |
+| 6. Outro aparelho | Supabase compartilhado com schema por módulo, `telao.feeds` e telão remoto só de exibição (migrações precisam de aprovação para produção) | 2–3 dias |
+| Depois | `magic` (com o 2º pareador de Magic), `torneio` (com o 1º pareador 1x1), vídeo (seção 11) | — |
+
+Total das etapas 0 a 6: **19–26 dias**. As etapas 0 a 3 já entregam o telão com vários torneios;
+4 a 6 podem vir depois.
+
+**Para decidir**
+
+- O nome do repositório da biblioteca (`counter-libs`?) e se o `Counter-Time-Walk` é renomeado
+  para ele.
+- O subdomínio do telão (`telao.countergamehouse.com.br`, mais um CNAME na Cloudflare).
+- Se a central deve ter as ações do nível 2 (parear, iniciar rodada) ou só o timer e a TV.
+
+## 11. Melhorias futuras: vídeo no telão
+
+Decisão do Lucas (2026-12-14): **seguir sem o player de vídeo por enquanto**. Esta seção guarda o
+que foi estudado para quando ele voltar. O telão já nasce com o espaço para isso: o contrato e as
+cenas não mudam, só entra mais um tipo de conteúdo. Os layouts que dependem de vídeo ("Jogo +
+torneios" e "faixa por cima") ficam para essa etapa; as maquetes estão em
+`/mnt/project-files/telao/layouts/`.
 
 ### Serviços que entram dentro do layout
 
@@ -458,57 +632,20 @@ moldura "arraste o jogo aqui" em 16:9, e o organizador arrasta e ajusta o PiP po
 Chrome deixa o PiP chegar a 80% da largura ou da altura da tela, mais do que o espaço do layout
 "Jogo + torneios". Comparado ao modo moldura, a imagem fica mais limpa (só o vídeo) e o PiP não
 some atrás do telão se alguém clicar nele; em troca, o encaixe é manual, e o PiP só tem o botão de
-pausa. Entra no teste da etapa 0 junto dos outros dois modos.
+pausa. Entra no teste no computador da loja junto dos outros dois modos, quando o vídeo voltar.
 
 Não há como o telão controlar esse PiP. A API de Picture-in-Picture de vídeo só informa o tamanho
 (não deixa mudar nem posicionar) e só pode ser chamada pela página dona do vídeo. O Firefox não
 oferece API de PiP nenhuma, só o botão dele. Uma extensão que abrisse o PiP no site do streaming
 seria um script injetado em página de terceiros, que o projeto descartou. Quem tem tamanho
-controlado é a janela que o telão abre (modo moldura) ou um app desktop (seção 10).
+controlado é a janela que o telão abre (modo moldura) ou um app desktop (abaixo).
 
 **Direitos:** contas do Premiere e do Prime Video são de uso pessoal, e exibir em loja aberta
 ao público em geral pede licença comercial (a Globo já restringiu a exibição de jogos em
 bares sem autorização). O telão não muda essa situação, que já existe hoje; fica registrada como
 risco para a loja avaliar.
 
-## 8. Internet ruim no evento
-
-- **Sem internet, o essencial continua:** timers, rodadas, classificação, avisos, QR code e
-  vídeo do computador, pela ponte.
-- **Service worker passa a ser necessário.** Hoje, um F5 sem internet pode não abrir o site.
-  Com o telão separado, a página do telão e as pontes de cada pareador precisam abrir sem
-  internet, então o telão e cada pareador ganham um service worker (PWA). Também é o que
-  permite instalar o telão como app.
-- **O vídeo da internet é o primeiro a cair.** O telão detecta erro do player, `offline` ou vídeo
-  parado por ~15 s, troca sozinho para o conteúdo reserva (a rodada) e tenta de novo a cada 30 s.
-  O Premiere e o Prime ficam na janela deles; o telão não tem como saber se caíram.
-- **Banda:** uma transmissão em 1080p gasta ~5 Mbit/s, e o Wi-Fi do evento também carrega os
-  lançamentos dos jogadores e a sincronização. Recomendar cabo no computador do telão.
-- **Outro aparelho:** sem internet, o telão remoto continua com o último feed e o timer pelo
-  `endsAt`, com o aviso "Sem conexão".
-
-## 9. Futuros pareadores
-
-Para um pareador novo ganhar o telão:
-
-1. adicionar os submódulos `layers/telao` e `layers/time-walk`;
-2. escrever `app/domain/telaoFeed.ts` (torneio → `TelaoFeed` e ações), com testes;
-3. publicar a página `/telao-ponte` (vem pronta da layer) e pôr o endereço do pareador na
-   lista do telão.
-
-| Jogo | Partida | Classificação | Extra |
-|---|---|---|---|
-| Commander (hoje) | Mesas de 3–4, pontos antes da rodada, vencedor ou colocação | OW%, V-E-D, Pts | Arte do comandante |
-| Magic 1x1 (Modern, Pauper, Duel Commander…) | 2 assentos, placar em games | Pts, OMW%, GW%, OGW% | "5 turnos após o tempo"; vista por nome |
-| Pokémon | 2 assentos, por divisão (`group`) | Pts, OW%, OOW% | Divisões alternadas; "3 turnos após o tempo" |
-| One Piece | 2 assentos | Pts, OMW% | Líder como `subtitle` e arte |
-| Riftbound | 2 assentos, ou duplas (`team`) | Conforme o regulamento | Lenda como `subtitle` |
-
-O estudo de 2 jogadores (`docs/ESTUDO-2-JOGADORES.md`, branch `claude/clever-babbage-esd50m`)
-previa uma `layers/core` com "timer e telão". Este estudo tira o telão dessa core e o põe num
-projeto próprio.
-
-## 10. Um app desktop libera mais?
+### App desktop
 
 Avaliado a pedido do Lucas (2026-12-14): empacotar o telão (e os pareadores) num app instalado
 no computador da loja, com Electron ou Tauri, em vez de só sites.
@@ -534,60 +671,13 @@ no computador da loja, com Electron ou Tauri, em vez de só sites.
   (segurança). O Tauri é leve, mas usa o navegador do sistema e **não toca Premiere/Prime dentro
   do app**, o que tira o principal motivo.
 - **Termos dos serviços de streaming** para um app que não é um navegador comum: não encontrei
-  regra clara, e a licença comercial (seção 7) continua igual.
+  regra clara, e a licença comercial (acima) continua igual.
 
-**Recomendação:** ainda não. Os sites com a ponte já cobrem vários torneios, sem internet, e o
-modo moldura cobre o Premiere/Prime do jeito que a loja já usa. O app desktop vira o **plano B
-da etapa 0**: se no computador da loja a janela posicionada ficar ruim, testamos o Electron da
-castLabs com o Premiere e o Prime Video (1–2 dias). Se tocarem bem, uma casca desktop só para o
-telão custa uns **4–6 dias**, mais o certificado, sem mexer nos sites.
-
-## 11. Recomendação, riscos e plano
-
-**Recomendação:** opção B, começando pelos dois pontos que ainda não sabemos se funcionam: a
-**ponte** entre subdomínios e a **janela posicionada** do Premiere/Prime no computador da loja.
-Os dois cabem num protótipo de 1–2 dias. Se a ponte falhar, a saída é a opção C (todos no mesmo
-endereço), decidida antes do merge dos PRs de domínio.
-
-**Riscos**
-
-- **A ponte depende de o navegador não separar o armazenamento entre subdomínios do mesmo
-  site.** Hoje é assim no Chrome e no Firefox, mas é regra do navegador. Mitigação: protótipo
-  primeiro; a opção C como reserva.
-- **A janela do Premiere/Prime depende do player deles** caber na janela, e o organizador
-  precisa entrar na conta a cada computador. Mitigação: o modo faixa por cima como alternativa.
-- **Direitos de exibição** do Premiere e do Prime Video em loja: decisão da loja.
-- **Embeds mudam sem aviso** (o erro 153 do YouTube no fim de 2025). Mitigação: um componente
-  por serviço, conteúdo reserva e "Testar link" na central.
-- **Mais um repositório e submódulo.** Mitigação: o mesmo fluxo do Time Walk.
-- **Ações pela central** mexem no torneio. Mitigação: só as ações que o pareador declara,
-  executadas pelas regras dele, com confirmação nas que não se desfazem.
-- **Regressão no telão do Commander.** Mitigação: testes do `telaoFeed.ts` e conferência com
-  Playwright em 1366×768.
-
-**Plano**
-
-| Etapa | O que entrega | Esforço |
-|---|---|---|
-| 0. Protótipos | Ponte entre `commander.` e `telao.` (ou nos endereços de hoje) e janela posicionada do Premiere/Prime **testada no computador da loja**. Se a janela ficar ruim, teste do Electron da castLabs (seção 10) | 1–2 dias (+1–2) |
-| 1. Repositório e contrato | `counter-telao` com a layer, `types.ts`, componentes generalizados (N assentos, colunas), `telaoFeed.ts` no pareador, timer por `endsAt` salvo. **O telão do Commander fica igual por fora.** | 3–4 dias |
-| 2. App do telão, cenas e vídeo | `/tela` e `/central`, layouts, rotação, automático, aviso, QR code, imagens; YouTube, Twitch, Kick, Vimeo e arquivos; conteúdo reserva | 4–5 dias |
-| 3. Vários torneios | Ponte nos pareadores, escolha de até 3 torneios, barra de timers, colunas, paginação e vista por nome | 3–4 dias |
-| 4. Premiere e Prime Video | Modo moldura (e faixa por cima, se o protótipo pedir), app instalável | 2–3 dias |
-| 5. Controle | Timers e ações declaradas pelos pareadores, com confirmação | 2–3 dias |
-| 6. Service worker | Telão e pareador abrindo sem internet | 1–2 dias |
-| 7. Outro aparelho | Tabela `telao_feeds` (migração nova, precisa de aprovação para produção) e telão remoto só de exibição | 2–3 dias |
-
-Total: **18–26 dias**. As etapas 0 a 4 já atendem o uso principal (futebol + torneios no mesmo
-telão); 5 a 7 podem vir depois.
-
-**Para decidir**
-
-- O nome do repositório (`counter-telao`?) e o subdomínio (`telao.countergamehouse.com.br`, mais
-  um CNAME na Cloudflare).
-- O computador do telão: sistema (Windows?), se a TV é uma 2ª tela do notebook do organizador e
-  qual navegador. Isso define o teste da etapa 0.
-- Se a central deve ter as ações do nível 2 (parear, iniciar rodada) ou só o timer e a TV.
+**Recomendação:** ainda não. Os sites com a ponte já cobrem vários torneios, sem internet. Quando
+o vídeo voltar, o primeiro passo é testar no computador da loja a janela posicionada, o PiP e o
+Firefox; se nenhum ficar bom, testamos o Electron da castLabs com o Premiere e o Prime Video (1–2
+dias). Se tocarem bem, uma casca desktop só para o telão custa uns **4–6 dias**, mais o
+certificado, sem mexer nos sites.
 
 ## Fontes
 
