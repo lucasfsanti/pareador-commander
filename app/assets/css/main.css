@@ -3,102 +3,21 @@
  * (liga.boltshorts.com): Roxo Magia com a estampa C, barra Dark, faixa
  * Amarelo Energia, blocos brancos com borda grossa e sombra sólida.
  * Anton nos títulos e nomes, Jost no texto e Montserrat (tabular) nos números.
- * As fontes vêm do npm (@fontsource) e entram no build: funcionam sem internet.
  *
- * O CSS do layer Counter-Time-Walk ainda é importado (Tailwind, Nuxt UI e as
- * fontes do timer), mas os tokens dele são sobrescritos aqui.
+ * As fontes (@fontsource, funcionam sem internet), as cores, os tokens do
+ * Nuxt UI e o fundo da página vêm do CSS do layer Counter-Time-Walk, que usa a
+ * mesma identidade. Aqui ficam só o que é do pareador: a altura do cabeçalho e
+ * as classes cg-* das páginas.
  */
-@import "@fontsource/anton/400.css";
-@import "@fontsource/jost/400.css";
-@import "@fontsource/jost/500.css";
-@import "@fontsource/jost/600.css";
-@import "@fontsource/jost/700.css";
-@import "@fontsource/montserrat/500.css";
-@import "@fontsource/montserrat/600.css";
-@import "@fontsource/montserrat/700.css";
-@import "@fontsource/montserrat/800.css";
 @import "../../../layers/time-walk/app/assets/css/main.css";
 
-@theme static {
-  --font-sans: 'Jost', system-ui, sans-serif;
-  --font-display: 'Anton', Impact, sans-serif;
-  --font-num: 'Montserrat', system-ui, sans-serif;
-
-  --color-magia: #422872;
-  --color-luz: #5E277A;
-  --color-amarelo: #FECF05;
-  --color-mana: #104777;
-  --color-dark: #1E172D;
-  --color-nevoa: #F4F1FA;
-  --color-lilas: #E4DCF2;
-  --color-tinta: #55496B;
-  --color-claro: #C9BFDD;
-  --color-verde: #0F6B3A;
-  --color-vermelho: #B3261E;
-}
-
-/* Tema único (como na Liga): os mesmos tokens com ou sem a classe .dark. */
 :root,
 :root.dark,
 .dark {
-  --magia: #422872;
-  --luz: #5E277A;
-  --amarelo: #FECF05;
-  --mana: #104777;
-  --dark: #1E172D;
-  --branco: #FFFFFF;
-  --nevoa: #F4F1FA;
-  --lilas: #E4DCF2;
-  --tinta-2: #55496B;
-  --claro-2: #C9BFDD;
-  --verde: #0F6B3A;
-  --vermelho: #B3261E;
   --borda: 3px solid var(--dark);
   --sombra: 0 7px 0 var(--dark);
-  --f-display: 'Anton', Impact, sans-serif;
-  --f-sans: 'Jost', system-ui, sans-serif;
-  --f-num: 'Montserrat', system-ui, sans-serif;
-
-  --ui-primary: var(--magia);
-  --ui-secondary: var(--mana);
-  --ui-success: var(--verde);
-  --ui-info: var(--mana);
-  --ui-warning: #8A6100;
-  --ui-error: var(--vermelho);
-
-  --ui-text-dimmed: #7A6E8F;
-  --ui-text-muted: var(--tinta-2);
-  --ui-text-toned: #3B3150;
-  --ui-text: var(--dark);
-  --ui-text-highlighted: var(--dark);
-  --ui-text-inverted: var(--branco);
-
-  --ui-bg: var(--branco);
-  --ui-bg-muted: var(--nevoa);
-  --ui-bg-elevated: var(--nevoa);
-  --ui-bg-accented: var(--lilas);
-  --ui-bg-inverted: var(--dark);
-
-  --ui-border: var(--lilas);
-  --ui-border-muted: var(--lilas);
-  --ui-border-accented: var(--claro-2);
-  --ui-border-inverted: var(--dark);
-
-  --ui-radius: 0.75rem;
   --ui-header-height: 72px;
-  color-scheme: light;
 }
-
-html,
-body {
-  background: var(--magia) url('../img/brand/estampa-magia.svg');
-  background-size: 74px 81px;
-  color: var(--dark);
-  font-family: var(--f-sans);
-  -webkit-font-smoothing: antialiased;
-}
-
-:focus-visible { outline: 4px solid var(--amarelo); outline-offset: 2px; }
 
 /* ---------------- tipografia ---------------- */
 .cg-kicker { font: 600 13px/1.1 var(--f-sans); letter-spacing: .22em; text-transform: uppercase; }
