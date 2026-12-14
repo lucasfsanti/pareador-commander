@@ -445,6 +445,17 @@ uma janela Picture-in-Picture (a mesma API que o Time Walk já usa), **sempre po
 caber na janela. Limites: o navegador decide o tamanho máximo, o site não escolhe a posição (o
 organizador arrasta uma vez), uma janela dessas por vez e só no Chrome/Edge.
 
+**Modo PiP do próprio vídeo (pergunta do Lucas, 2026-12-14).** O Chrome tem um botão de
+Picture-in-Picture nos controles de mídia que tira o vídeo da página e o põe numa janela só dele,
+sem barra de endereço e sempre por cima. Ele aparece para o Prime Video; no site do Globoplay, a
+confirmar. O telão **não consegue abrir nem posicionar esse PiP**: só a página dona do vídeo ou o
+próprio usuário abrem, e quem posiciona é o usuário. O que o telão faz é reservar o espaço com uma
+moldura "arraste o jogo aqui" em 16:9, e o organizador arrasta e ajusta o PiP por cima dela. O
+Chrome deixa o PiP chegar a 80% da largura ou da altura da tela, mais do que o espaço do layout
+"Jogo + torneios". Comparado ao modo moldura, a imagem fica mais limpa (só o vídeo) e o PiP não
+some atrás do telão se alguém clicar nele; em troca, o encaixe é manual, e o PiP só tem o botão de
+pausa. Entra no teste da etapa 0 junto dos outros dois modos.
+
 **Direitos:** contas do Premiere e do Prime Video são de uso pessoal, e exibir em loja aberta
 ao público em geral pede licença comercial (a Globo já restringiu a exibição de jogos em
 bares sem autorização). O telão não muda essa situação, que já existe hoje; fica registrada como
@@ -578,6 +589,7 @@ telão); 5 a 7 podem vir depois.
 - [Chrome: Autoplay policy](https://developer.chrome.com/blog/autoplay)
 - [Chrome: Storage Partitioning (iframes do mesmo site não são separados)](https://privacysandbox.google.com/cookies/storage-partitioning)
 - [Chrome: Window Management API (posicionar janelas em outra tela)](https://developer.chrome.com/articles/window-management)
+- [Chromium: PiP de vídeo pode ter até 80% da tela](https://chromium.googlesource.com/chromium/src/+/67df4c338d22f5d9f3e16d7a9e78187eba17fcbb%5E%21)
 - [Chrome: Document Picture-in-Picture (sempre por cima; o site não escolhe a posição)](https://developer.chrome.com/docs/web-platform/document-picture-in-picture)
 - [Supabase: Database Migrations (histórico único de migrações por projeto)](https://supabase.com/docs/guides/deployment/database-migrations)
 - [Electron: Testing Widevine CDM (aponta para o Electron for Content Security da castLabs)](https://electronjs.org/pt/docs/latest/tutorial/testing-widevine-cdm)
