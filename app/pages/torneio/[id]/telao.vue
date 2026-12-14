@@ -177,7 +177,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 .tv__clock :deep([data-slot="root"]) { width: 100%; max-width: none; background: transparent; border: 0; box-shadow: none; }
 .tv__clock :deep([data-slot="body"]) { padding: 0; }
 .tv__clock :deep(.timer-name-row) { display: none; }
-.tv__clock :deep(.timer-display) { font-family: var(--f-display); font-size: 36cqw; line-height: .95; color: var(--branco); text-shadow: none; text-align: left; margin: 10px 0 18px; letter-spacing: .01em; }
+.tv__clock :deep(.timer-display) { font-size: 36cqw; line-height: .95; color: var(--branco); text-align: left; margin: 10px 0 18px; }
 .tv__clock :deep(.timer-adjustments) { display: none; }
 .tv__clock :deep(.flex) { justify-content: flex-start; opacity: .2; transition: opacity .2s; }
 .tv__clock :deep(.flex:hover) { opacity: 1; }
