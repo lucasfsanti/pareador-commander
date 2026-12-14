@@ -21,8 +21,9 @@ Vídeo no telão (YouTube, lives, Premiere e Prime Video para jogos de futebol) 
 - No mesmo computador, os dados passam por uma **ponte** (uma página pequena de cada pareador
   aberta escondida dentro do telão). Funciona **sem internet**. Em outro aparelho, passam pelo
   Supabase.
-- O controle pelo telão é viável para o **timer** de cada torneio e para as **ações que o
-  próprio pareador oferecer** (por exemplo, "Parear rodada 3"). O resto continua no pareador.
+- Uma **central** controla os 3 torneios: timer, parear, iniciar, lançar resultados, drop. Cada
+  pareador diz no feed o que pode ser feito e como se lança um resultado; quem valida e grava é
+  ele. Inscrições, configurações e exportações continuam no pareador.
 - O código comum sai do pareador para duas bibliotecas: **`counter-components`** (só visual) e
   **`counter-libs`** (só funcional). O **`Counter-Time-Walk`** fica só com o timer. Os pareadores,
   o Time Walk e o telão as usam como dependências do npm apontando para o GitHub.
@@ -34,7 +35,7 @@ Vídeo no telão (YouTube, lives, Premiere e Prime Video para jogos de futebol) 
 | Conteúdo | Timer + mesas, ou classificação final | Timers + rodadas, classificação, inscritos, aviso, QR code, patrocinadores |
 | Dados | O `Tournament` do Commander, do `localStorage` | `TelaoFeed`, comum a todos os jogos |
 | Timer | Cada janela conta e se acerta pelo `BroadcastChannel` | Horário de término (`endsAt`) salvo pelo pareador; o telão só calcula |
-| Controle | Atalhos do timer no telão | Timer e ações declaradas por cada pareador, numa "central" |
+| Controle | Atalhos do timer no telão | Central com timer, rodadas e resultados dos 3 torneios, declarados por cada pareador |
 | Código comum | Só o Time Walk, como submódulo | `counter-components` (visual), `counter-libs` (funcional) e o Time Walk (timer) |
 
 ## 1. Como o telão funciona hoje
@@ -279,7 +280,15 @@ export interface Match {
   status: 'playing' | 'done' | 'bye' | 'waiting'
   label?: string                  // "Aguardando na final"
   seats: Seat[]                   // 1 (bye), 2 (duelo), 3–4 (Commander), 4 em 2 times
+  resultForm?: ResultForm         // como lançar o resultado desta partida na central
+  reported?: string               // "Lançado pelos jogadores", "Contestado"
 }
+
+// O pareador diz quais resultados valem; a central só desenha as opções.
+export type ResultForm =
+  | { kind: 'choose'; options: { value: string; label: string }[] }   // "Vitória de Ana", "Empate", "Bye"…
+  | { kind: 'order'; seats: string[] }                                // colocação (1º a 4º)
+  | { kind: 'score'; maxGames: number; draws: boolean }               // placar em games (2-1, 1-1-1…)
 
 export interface Seat {
   participantId: string
@@ -304,16 +313,23 @@ export interface Standings {
 }
 
 export interface Action {
-  id: string                      // 'pair-next', 'start-round'…
+  id: string                      // 'pair-next', 'start-round', 'drop', 'undo-pairing'…
   label: string                   // "Parear rodada 3"
+  group?: string                  // "Rodada", "Jogadores", "Torneio" (para agrupar os botões)
   enabled: boolean
   reason?: string                 // "Faltam 2 resultados"
   confirm?: string                // texto da confirmação, para ações que não dá para desfazer
+  params?: { key: string; label: string; type: 'participant' | 'match' | 'number' | 'text' }[]
 }
 
 export type Command =
   | { type: 'timer'; action: 'toggle' | 'add' | 'reset'; seconds?: number }
-  | { type: 'action'; id: string }
+  | { type: 'action'; id: string; params?: Record<string, string | number> }
+  | { type: 'result'; matchId: string; value: unknown }   // valor no formato do ResultForm
+  | { type: 'clear-result'; matchId: string }
+
+// Resposta do pareador a cada comando: a central mostra o erro com as palavras dele.
+export type CommandReply = { ok: true } | { ok: false; message: string }
 ```
 
 Decisões por trás do formato:
@@ -354,26 +370,49 @@ O app do telão tem duas telas: **`/tela`**, que vai na TV, e **`/central`**, qu
 organizador (no notebook, na outra tela). A central mostra os 3 torneios lado a lado e manda os
 comandos pela ponte.
 
-**Nível 1, recomendado:**
+**Decisão do Lucas (2026-12-14): a central controla o torneio de verdade**, não só o timer e a
+TV. Para cada um dos 3 torneios:
 
-- timer de cada torneio: iniciar/pausar, ±30 s, reiniciar;
-- o que aparece na TV: layout, conteúdo, rotação;
-- "Abrir no pareador": abre a página de organizador daquele torneio numa aba.
+- **timer:** iniciar/pausar, ±30 s, reiniciar;
+- **rodada:** parear a próxima, iniciar, desfazer o pareamento, passar para o top cut, encerrar;
+- **resultados:** lançar, corrigir e limpar o resultado de cada mesa ou partida, ver os
+  lançamentos dos jogadores e resolver as contestações;
+- **jogadores:** drop e outras ações que o pareador oferecer;
+- **TV:** layout, conteúdo, rotação;
+- **"Abrir no pareador"** para o que não está na central (inscrições, configurações, listas,
+  exportações).
 
-**Nível 2, as ações que cada pareador declarar** (`actions` no feed): por exemplo "Parear rodada
-3" (só quando todos os resultados foram lançados), "Iniciar rodada" e "Encerrar torneio". A
-central desenha um botão por ação, com o motivo quando estiver desativada ("Faltam 2
-resultados") e a confirmação quando for algo que não se desfaz. Quem executa é o pareador, com
-as próprias regras: o telão continua sem saber nada do jogo.
+**Como isso fica genérico.** A central não sabe as regras de nenhum jogo. Cada pareador diz no
+feed:
 
-**Fica no pareador:** lançar e corrigir resultados, inscrições, drop, top cut. Repetir essas
-telas na central dobraria o trabalho a cada pareador novo e criaria dois lugares mexendo no
-mesmo torneio (hoje vale o último envio). Na central, o atalho é "Abrir no pareador".
+- **quais ações estão disponíveis agora** (`actions`): "Parear rodada 3" só aparece ativa quando
+  todos os resultados foram lançados; desativada, mostra o motivo ("Faltam 2 resultados"). Ações
+  que não se desfazem trazem o texto da confirmação. Ações com parâmetros (ex.: drop) dizem o que
+  pedir (um jogador, uma partida, um número);
+- **como lançar o resultado de cada partida** (`resultForm`): no Commander, "vencedor", "empate
+  entre…" ou a ordem de colocação; num duelo, o placar em games. A central desenha as opções e
+  manda o valor; quem valida é o pareador (no Commander, `resultProblem`) e, se recusar, a central
+  mostra a mensagem dele.
+
+Com isso, a central é a mesma para todos os jogos, e um pareador novo só preenche o feed. Quem
+grava continua sendo o pareador, com as regras de domínio de sempre (`app/domain/`), então a regra
+de "nada de jogo no telão" se mantém.
+
+**Um torneio, um lugar que grava.** O organizador pode estar com a central e a página do pareador
+abertas ao mesmo tempo. Para não haver duas versões do torneio:
+
+- os comandos da central vão para o pareador pela ponte e são aplicados **por uma aba só**: a do
+  organizador, se estiver aberta (a ponte repassa pelo `BroadcastChannel`); senão, a própria
+  ponte aplica e salva no `localStorage`;
+- toda aba do pareador relê o torneio quando o `localStorage` muda (evento `storage`), então a
+  página do organizador mostra na hora o que a central fez, e vice-versa;
+- o envio ao site e o aviso ao vivo continuam como hoje.
 
 Como o comando chega: central → ponte do pareador (`postMessage`) → o pareador aplica. Se a aba
 do organizador estiver aberta, ela aplica e salva; se não, a própria ponte aplica e salva no
-`localStorage`, e a aba lê quando abrir. Pelo Supabase (outro aparelho), o telão só mostra, sem
-controle: controlar à distância exigiria login de organizador no telão, e fica para depois.
+`localStorage`, e a aba lê quando abrir. Pelo Supabase (outro aparelho), a 1ª versão só mostra;
+com o Supabase compartilhado e o organizador entrando na central com a mesma conta, os mesmos
+comandos podem passar por lá depois, com a permissão checada pela RLS.
 
 ## 6. O que aparece além do timer
 
@@ -567,8 +606,9 @@ do merge dos PRs de domínio. Em seguida, as bibliotecas, porque o telão novo j
 - **Uma mudança numa biblioteca afeta todos os apps.** Mitigação: as regras da seção 7 (visual
   sem lógica, nada de jogo nem nada global, mudança compatível, vitrine conferida) e cada app
   preso na tag que usa até atualizar.
-- **Ações pela central** mexem no torneio. Mitigação: só as ações que o pareador declara,
-  executadas pelas regras dele, com confirmação nas que não se desfazem.
+- **A central mexe no torneio inteiro.** Mitigação: só as ações e resultados que o pareador
+  declara, validados e gravados pelas regras dele, com confirmação nas que não se desfazem e um
+  só lugar gravando por vez.
 - **Regressão no telão do Commander.** Mitigação: testes do `telaoFeed.ts` e conferência com
   Playwright em 1366×768 e 1920×1080.
 
@@ -580,12 +620,12 @@ do merge dos PRs de domínio. Em seguida, as bibliotecas, porque o telão novo j
 | 1. Bibliotecas | `counter-components` (identidade, moldura do app, jogador, tabelas, imagem), `counter-libs` (`nuvem`, `evento`, `arte`), Time Walk como dependência; pareador e Time Walk usando as duas, **sem mudar nada por fora** | 7–9 dias |
 | 2. Telão: contrato e app | Módulos `telao` nas duas bibliotecas, repositório `counter-telao`, `telaoFeed.ts` no pareador, timer por `endsAt` salvo, `/tela` e `/central`, cenas (rodada, classificação, inscritos, aviso, QR code, imagens), rotação e automático. O telão de 1 torneio continua igual | 5–6 dias |
 | 3. Vários torneios | Ponte nos pareadores, escolha de até 3 torneios, barra de timers, colunas, paginação e vista por nome | 3–4 dias |
-| 4. Controle | Timers e ações declaradas pelos pareadores, com confirmação | 2–3 dias |
+| 4. Central completa | Timers; parear, iniciar, desfazer, top cut, encerrar; lançar, corrigir e limpar resultados (com os lançamentos dos jogadores e as contestações); drop; tudo declarado pelo pareador no feed, com confirmação e mensagens de erro dele; um só lugar gravando | 5–7 dias |
 | 5. Service worker | Telão e pareador abrindo sem internet | 1–2 dias |
 | 6. Outro aparelho | Supabase compartilhado com schema por módulo, `telao.feeds` e telão remoto só de exibição (migrações precisam de aprovação para produção) | 2–3 dias |
 | Depois | `magic` (com o 2º pareador de Magic), `torneio` (com o 1º pareador 1x1), vídeo (seção 11) | — |
 
-Total das etapas 0 a 6: **21–28 dias**. As etapas 0 a 3 já entregam o telão com vários torneios;
+Total das etapas 0 a 6: **24–32 dias**. As etapas 0 a 3 já entregam o telão com vários torneios;
 4 a 6 podem vir depois.
 
 **Decidido (Lucas, 2026-12-14)**
@@ -596,11 +636,9 @@ Total das etapas 0 a 6: **21–28 dias**. As etapas 0 a 3 já entregam o telão 
 - O app do telão num repositório próprio, `counter-telao`.
 - Pacotes com o escopo `@countergamehouse/` (`@countergamehouse/components`,
   `@countergamehouse/libs`, `@countergamehouse/time-walk`).
-
-**Para decidir**
-
-- O subdomínio do telão (`telao.countergamehouse.com.br`, mais um CNAME na Cloudflare).
-- Se a central deve ter as ações do nível 2 (parear, iniciar rodada) ou só o timer e a TV.
+- Endereço do telão: `telao.countergamehouse.com.br` (falta o CNAME na Cloudflare).
+- A central tem os controles completos do torneio (parear, iniciar, lançar resultados etc.), além
+  do timer e da TV (seção 5).
 
 ## 11. Melhorias futuras: vídeo no telão
 
