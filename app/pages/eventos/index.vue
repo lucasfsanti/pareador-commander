@@ -70,7 +70,7 @@
               </span>
             </div>
             <h2 class="cg-h2 card__name">{{ t.name }}</h2>
-            <TournamentTags v-if="t.tags?.length" :tags="t.tags" class="card__tags" />
+            <CgTags v-if="t.tags?.length" :tags="t.tags" class="card__tags" />
             <p class="cg-muted card__meta">
               {{ t.status === 'registration' ? 'Inscreva-se pelo site' : `${t.player_count} jogadores` }}
             </p>
@@ -81,7 +81,7 @@
             </div>
           </NuxtLink>
         </div>
-        <ListPager v-model:page="group.pager.page" :total="group.pager.total" :page-size="group.pager.pageSize" standalone />
+        <CgPager v-model:page="group.pager.page" :total="group.pager.total" :page-size="group.pager.pageSize" standalone />
       </section>
 
       <p v-if="canOrganize" class="cg-on-casa-muted note">
@@ -133,7 +133,7 @@
         </table>
         <p v-if="!filteredPlayers.length" class="cg-block__body cg-muted">Nenhum jogador encontrado.</p>
       </div>
-      <ListPager v-model:page="playerPager.page" :total="playerPager.total" :page-size="playerPager.pageSize" />
+      <CgPager v-model:page="playerPager.page" :total="playerPager.total" :page-size="playerPager.pageSize" />
     </section>
 
     <!-- Comandantes -->
@@ -171,7 +171,7 @@
         </table>
         <p v-if="!filteredCommanders.length" class="cg-block__body cg-muted">Nenhum comandante encontrado.</p>
       </div>
-      <ListPager v-model:page="commanderPager.page" :total="commanderPager.total" :page-size="commanderPager.pageSize" />
+      <CgPager v-model:page="commanderPager.page" :total="commanderPager.total" :page-size="commanderPager.pageSize" />
     </section>
   </div>
 </template>

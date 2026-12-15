@@ -107,7 +107,7 @@
             <i v-if="e.status !== 'registration'" class="cg-live" />{{ e.status === 'registration' ? 'Inscrito' : 'Acontecendo agora' }}
           </span>
         </NuxtLink>
-        <ListPager v-model:page="eventPager.page" :total="eventPager.total" :page-size="eventPager.pageSize" />
+        <CgPager v-model:page="eventPager.page" :total="eventPager.total" :page-size="eventPager.pageSize" />
       </section>
 
       <section v-if="cloud.isOrganizer.value" class="cg-block box">

@@ -152,8 +152,11 @@ lista `icon.clientBundle.icons` do `nuxt.config.ts` de lá, porque o pareador n�
 do `node_modules`.
 
 `app/composables/useRoundTimer.ts` é a ponte: carrega a duração da rodada no
-timer, dá nome a ele ("Rodada 2", "Final"...) e sincroniza o estado entre abas via
-`BroadcastChannel`.
+timer, dá nome a ele ("Rodada 2", "Final"...) e liga o `useTimerSync` do Time Walk com a chave
+`pareador-commander:round-timer:v1`. O timer conta pelo horário de término, fica salvo no
+navegador e aparece igual em todas as abas e janelas (organizador e telão), inclusive depois de
+recarregar a página; o telão não atrasa quando fica em segundo plano. Mexa no timer pelos
+controles do `useTimer` (`startTimer`, `stopTimer`, `currentTime`), não direto na lista.
 
 O timer da rodada tem a duração configurada no torneio (`duration` do Time Walk), então o
 botão/atalho de reiniciar volta para o tempo da rodada (ex.: 60 min), ou do top cut.
@@ -167,6 +170,13 @@ as imagens pelo caminho do pacote (`@countergamehouse/components/app/assets/img/
 
 O pacote vem do repositório [counter-components](https://github.com/lucasfsanti/counter-components)
 como dependência do npm apontando para o GitHub (`package.json`). Detalhes no README de lá.
+
+Ele também traz os componentes comuns, com o prefixo `Cg`: o cabeçalho e o rodapé (`CgAppHeader`,
+`CgAppFooter`, usados no `app.vue`), o letreiro (`CgTicker`), a paginação (`CgPager`), o botão Colar
+(`CgPasteButton`), as tags (`CgTags`), o nome com arte (`CgPlayerName`) e a tabela de classificação
+(`CgStandingsTable`). O que é do Commander fica aqui, por cima deles: `PlayerName.vue` busca as artes
+no Scryfall e pinta a faixa com as cores da identidade, e `StandingsTable.vue` define as colunas (OW%,
+V-E-D, pontos) e as tags de campeão, final, bye e drop.
 
 A parte funcional que serve para qualquer jogo vem do layer **`@countergamehouse/libs`**, do
 repositório [counter-libs](https://github.com/lucasfsanti/counter-libs): cliente do Supabase e canal ao
