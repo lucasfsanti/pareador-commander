@@ -75,7 +75,7 @@
 
           <UFormField label="Lista do deck (MTG Arena ou texto simples)" help="Importe pelo link acima (Moxfield, Archidekt) ou cole a lista exportada: no Moxfield/Archidekt, Export → MTG Arena ou texto simples; na LigaMagic, abra o deck, clique em Exportar → Magic Arena (MTGA) e copie o texto. Uma carta por linha (“1 Sol Ring”), com o nome em português ou inglês; inclua a seção “Commander”. Exatamente 100 cartas contando o(s) comandante(s), ou 101 com companion. Em branco: sem lista.">
             <template #hint>
-              <PasteButton @paste="pasteDecklist" />
+              <CgPasteButton empty-hint="Copie a lista no site do deck e tente de novo." @paste="pasteDecklist" />
             </template>
             <DeckTextarea v-model="form.decklist" :issues="deck?.lineIssues" :placeholder="DECK_PLACEHOLDER" />
           </UFormField>

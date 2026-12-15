@@ -62,7 +62,7 @@
           </tbody>
         </table>
       </div>
-      <ListPager v-model:page="matchupPager.page" :total="matchupPager.total" :page-size="matchupPager.pageSize" />
+      <CgPager v-model:page="matchupPager.page" :total="matchupPager.total" :page-size="matchupPager.pageSize" />
     </section>
 
     <!-- Cartas mais presentes -->
@@ -142,7 +142,7 @@
           </table>
         </div>
         <div class="fill" />
-        <ListPager v-model:page="playerPager.page" :total="playerPager.total" :page-size="playerPager.pageSize" />
+        <CgPager v-model:page="playerPager.page" :total="playerPager.total" :page-size="playerPager.pageSize" />
       </section>
 
       <section class="cg-block">
@@ -151,7 +151,7 @@
           <NuxtLink :to="`/eventos/${g.tournament_id}`" class="lgroup">
             <span class="cg-num">{{ g.date ? formatDate(g.date) : '' }}</span>
             <b>{{ g.name }}</b>
-            <TournamentTags :tags="tagsOf(g.tournament_id)" class="lgroup__tags" />
+            <CgTags :tags="tagsOf(g.tournament_id)" class="lgroup__tags" />
           </NuxtLink>
           <div v-for="e in g.entries" :key="`${e.tournament_id}:${e.id}`" class="lrow">
             <NuxtLink :to="withTag(`/jogador/${e.player_id}`)" class="lrow__p">{{ e.name }}</NuxtLink>
@@ -163,7 +163,7 @@
           </div>
         </template>
         <div class="fill" />
-        <ListPager v-model:page="entryPager.page" :total="entryPager.total" :page-size="entryPager.pageSize" />
+        <CgPager v-model:page="entryPager.page" :total="entryPager.total" :page-size="entryPager.pageSize" />
       </section>
     </div>
 

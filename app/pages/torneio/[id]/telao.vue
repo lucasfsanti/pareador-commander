@@ -64,7 +64,7 @@
       </section>
     </div>
 
-    <TickerBar :items="ticker" :label="finished ? 'Encerrado' : round?.label" class="tv__ticker" />
+    <CgTicker :items="ticker" :label="finished ? 'Encerrado' : round?.label" class="tv__ticker" />
     <p v-if="finished" class="no-print tv__help">f: tela cheia</p>
     <p v-else class="no-print tv__help">
       espaço: iniciar/pausar · ↑/↓: ±30s · f: tela cheia · m: som — o controle também pode ser feito na janela do organizador

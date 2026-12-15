@@ -7,7 +7,7 @@
           <NuxtLink to="/eventos" class="cg-chip cg-chip--ghost ev-wide"><UIcon name="ic:round-arrow-back" />Eventos</NuxtLink>
           <span v-if="live" class="cg-chip cg-chip--y ev-wide"><i class="cg-live" />Ao vivo · {{ round?.label }}</span>
           <span v-else class="cg-chip cg-chip--y">{{ t.status === 'registration' ? 'Inscrições abertas' : STATUS_LABEL[t.status] }}</span>
-          <TournamentTags :tags="t.settings.tags" ghost />
+          <CgTags :tags="t.settings.tags" ghost />
         </div>
         <h1 class="cg-h1 ev-hero__name">{{ t.settings.name }}</h1>
         <p class="cg-h1 cg-outline-y ev-wide" aria-hidden="true">{{ formatDateTitle(t.settings.date) }}</p>
@@ -105,7 +105,7 @@
         />
         <UFormField label="Lista do deck (MTG Arena ou texto simples)" help="Importe pelo link acima (Moxfield, Archidekt) ou cole a lista exportada: no Moxfield/Archidekt, Export → MTG Arena ou texto simples; na LigaMagic, abra o deck, clique em Exportar → Magic Arena (MTGA) e copie o texto. Uma carta por linha (“1 Sol Ring”), com o nome em português ou inglês; inclua a seção “Commander”. Exatamente 100 cartas contando o(s) comandante(s), ou 101 com companion. Em branco: sem lista. A lista só fica pública quando o torneio terminar.">
           <template #hint>
-            <PasteButton @paste="pasteDecklist" />
+            <CgPasteButton empty-hint="Copie a lista no site do deck e tente de novo." @paste="pasteDecklist" />
           </template>
           <DeckTextarea v-model="form.decklist" :issues="deck?.lineIssues" :placeholder="DECK_PLACEHOLDER" />
         </UFormField>

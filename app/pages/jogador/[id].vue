@@ -31,7 +31,7 @@
         <NuxtLink :to="`/eventos/${e.tournament_id}`" class="erow__t">
           <span class="cg-muted cg-num">{{ e.tournaments.date ? formatDate(e.tournaments.date) : '' }}</span>
           <b>{{ e.tournaments.name }}</b>
-          <TournamentTags :tags="tagsOf(e.tournament_id)" />
+          <CgTags :tags="tagsOf(e.tournament_id)" />
         </NuxtLink>
         <NuxtLink v-if="e.commander && !e.privateList" :to="withTag(commanderPath(e.commander))" class="erow__cmd cmd-link">
           <PlayerName :name="commanderLabel(e.commander)" :commander="e.commander" :sub="false" size="sm" />
@@ -47,7 +47,7 @@
           <DeckListButton v-else-if="e.decklist || e.deck_url || e.tournaments.status === 'finished'" :available="!!(e.decklist || e.deck_url)" @open="viewing = e" />
         </div>
       </div>
-      <ListPager v-model:page="entryPager.page" :total="entryPager.total" :page-size="entryPager.pageSize" />
+      <CgPager v-model:page="entryPager.page" :total="entryPager.total" :page-size="entryPager.pageSize" />
     </section>
 
     <section v-if="commanders.length > 1" class="cg-block">
@@ -58,7 +58,7 @@
         </NuxtLink>
         <span class="cg-muted cg-num crow__n">{{ c.count }} {{ c.count === 1 ? 'torneio' : 'torneios' }}<template v-if="c.titles"> · {{ c.titles }} {{ c.titles === 1 ? 'título' : 'títulos' }}</template></span>
       </div>
-      <ListPager v-model:page="commanderPager.page" :total="commanderPager.total" :page-size="commanderPager.pageSize" />
+      <CgPager v-model:page="commanderPager.page" :total="commanderPager.total" :page-size="commanderPager.pageSize" />
     </section>
 
     <DeckListModal

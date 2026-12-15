@@ -171,6 +171,13 @@ as imagens pelo caminho do pacote (`@countergamehouse/components/app/assets/img/
 O pacote vem do repositório [counter-components](https://github.com/lucasfsanti/counter-components)
 como dependência do npm apontando para o GitHub (`package.json`). Detalhes no README de lá.
 
+Ele também traz os componentes comuns, com o prefixo `Cg`: o cabeçalho e o rodapé (`CgAppHeader`,
+`CgAppFooter`, usados no `app.vue`), o letreiro (`CgTicker`), a paginação (`CgPager`), o botão Colar
+(`CgPasteButton`), as tags (`CgTags`), o nome com arte (`CgPlayerName`) e a tabela de classificação
+(`CgStandingsTable`). O que é do Commander fica aqui, por cima deles: `PlayerName.vue` busca as artes
+no Scryfall e pinta a faixa com as cores da identidade, e `StandingsTable.vue` define as colunas (OW%,
+V-E-D, pontos) e as tags de campeão, final, bye e drop.
+
 A parte funcional que serve para qualquer jogo vem do layer **`@countergamehouse/libs`**, do
 repositório [counter-libs](https://github.com/lucasfsanti/counter-libs): cliente do Supabase e canal ao
 vivo, paginação, tags e filtro por tags, sorteio, regras dos avisos de novidades e o foco da arte pelo
