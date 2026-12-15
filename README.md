@@ -178,6 +178,12 @@ Ele também traz os componentes comuns, com o prefixo `Cg`: o cabeçalho e o rod
 no Scryfall e pinta a faixa com as cores da identidade, e `StandingsTable.vue` define as colunas (OW%,
 V-E-D, pontos) e as tags de campeão, final, bye e drop.
 
+Também vêm de lá a classificação final do telão (`CgTvStandings` e `CgTvChampion`, montados em
+`TvFinalStandings.vue`), o filtro de tags (`CgTagFilter`), a janela de novidades (`CgNoticesModal`, aberta
+por `NovidadesModal.vue`), o ajuste do foco das artes (`CgArtFocusEditor`, em `ArtFocusEditor.vue`) e a
+janela de compartilhar imagem (`CgShareImageModal`). O desenho da imagem de resultado continua aqui
+(`utils/resultImageCanvas.ts`), porque é do Commander.
+
 A parte funcional que serve para qualquer jogo vem do layer **`@countergamehouse/libs`**, do
 repositório [counter-libs](https://github.com/lucasfsanti/counter-libs): cliente do Supabase e canal ao
 vivo, paginação, tags e filtro por tags, sorteio, regras dos avisos de novidades e o foco da arte pelo

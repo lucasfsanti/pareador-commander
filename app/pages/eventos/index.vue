@@ -26,7 +26,7 @@
       </button>
     </nav>
 
-    <TagFilter v-model:selected="tagFilter.selected.value" v-model:match-all="tagFilter.matchAll.value" :tags="availableTags" />
+    <CgTagFilter v-model:selected="tagFilter.selected.value" v-model:match-all="tagFilter.matchAll.value" :tags="availableTags" />
 
     <div v-if="error" class="cg-block cg-block__body empty">
       <p class="cg-h3">Não foi possível carregar os eventos</p>
