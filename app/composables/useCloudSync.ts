@@ -31,8 +31,14 @@
  *
  * Se o mesmo torneio for alterado em dois computadores ao mesmo tempo, vale o
  * último envio.
+ *
+ * A fila de envio e o login vêm de `@countergamehouse/libs/nuvem` (comuns aos
+ * apps); aqui fica o que é do pareador: o que se envia, as inscrições, os
+ * lançamentos dos jogadores, a exclusão e a busca ao vivo.
  */
-import type { Session } from '@supabase/supabase-js'
+import { createAccount, type Profile } from '@countergamehouse/libs/nuvem/account'
+import { cloudStatus, type CloudStatus } from '@countergamehouse/libs/nuvem/cloudStatus'
+import { createSyncQueue, GONE } from '@countergamehouse/libs/nuvem/syncQueue'
 import { contentHash, toCloudPayload } from '~/domain/cloud'
 import { splitCommanders } from '~/domain/commanders'
 import { applyRegistrations, type OnlineRegistration } from '~/domain/registrations'
@@ -40,61 +46,17 @@ import { coalesce, pollDue, type LiveTable } from '~/domain/liveSync'
 import { applyPlayerReports, describeResult, pendingTables, type ResultReport } from '~/domain/resultReports'
 import type { Tournament } from '~/domain/types'
 
-/** player: logado sem ser organizador (jogador). */
-export type CloudStatus = 'disabled' | 'signed-out' | 'player' | 'offline' | 'syncing' | 'error' | 'pending' | 'synced'
+export type { CloudStatus, Profile }
 
-export interface Profile {
-  /** Id em `players` (o mesmo das páginas de jogador). */
-  id: string
-  name: string
-}
-
-const session = ref<Session | null>(null)
-const profile = ref<Profile | null>(null)
-/** A sessão salva já foi lida e o papel (organizador ou não) conferido. */
-const ready = ref(false)
-const isOrganizer = ref(false)
-const syncing = ref(false)
-const lastError = ref<string>()
-const pendingIds = ref<string[]>([])
-/** Exclusões feitas aqui que ainda não chegaram ao histórico online. */
-const pendingDeleteIds = ref<string[]>([])
 /** Resultados lançados pelos jogadores, por torneio (só os dos torneios em andamento deste navegador). */
 const resultReports = ref<Record<string, ResultReport[]>>({})
 /** Lançamentos já vistos (para avisar só os novos). */
 const seenReports = new Set<string>()
-const online = ref(typeof navigator === 'undefined' ? true : navigator.onLine)
-const enabled = ref(false)
 
 let started = false
-let flushAgain = false
-let flushTimer: ReturnType<typeof setTimeout> | undefined
-/** A próxima mudança veio dos jogadores (inscrição, resultado): envia sem esperar. */
-let urgentFlush = false
-/** Espera depois da última mudança antes de enviar (junta cliques seguidos num envio só). */
-const SAVE_DELAY_MS = 1000
-let pendingTimer: ReturnType<typeof setTimeout> | undefined
 
 /** Erro do banco ao salvar um torneio excluído do site (migração `torneios_excluidos`). */
 const TOURNAMENT_DELETED = 'PC410'
-
-const canWrite = computed(() => enabled.value && !!session.value && isOrganizer.value && online.value)
-
-const status = computed<CloudStatus>(() => {
-  if (!enabled.value) return 'disabled'
-  if (!session.value) return 'signed-out'
-  if (!isOrganizer.value) return 'player'
-  if (syncing.value) return 'syncing'
-  if (pendingIds.value.length && !online.value) return 'offline'
-  if (pendingIds.value.length && lastError.value) return 'error'
-  if (pendingIds.value.length) return 'pending'
-  return 'synced'
-})
-
-function errorMessage(e: unknown): string {
-  if (e && typeof e === 'object' && 'message' in e) return String((e as { message: unknown }).message)
-  return String(e)
-}
 
 function client() {
   const sb = useSupabase()
@@ -106,99 +68,58 @@ function store() {
   return useTournaments()
 }
 
-function dirtyIds(): string[] {
-  const state = readSyncState()
-  return store().tournaments.value.filter(t => state[t.id]?.hash !== contentHash(t)).map(t => t.id)
-}
+/** Login, cadastro e papel de organizador (o último confirmado vale sem internet). */
+const account = createAccount({
+  client: () => useSupabase(),
+  roleKey: 'pareador-commander:organizer',
+  redirectTo: () => `${window.location.origin}${useRuntimeConfig().app.baseURL}conta`,
+  onOrganizer: syncAsOrganizer,
+})
 
-function updatePending() {
-  pendingDeleteIds.value = readPendingDeletes()
-  pendingIds.value = [...dirtyIds(), ...pendingDeleteIds.value]
-}
+const canWrite = computed(() => account.enabled.value && !!account.session.value && account.isOrganizer.value && account.online.value)
 
-/** Já foi enviado ao histórico online alguma vez. */
-function isInCloud(id: string): boolean {
-  return !!readSyncState()[id]
-}
-
-/** Envia as exclusões pendentes. `delete_tournament` é idempotente: repetir não tem problema. */
-async function pushDeletes() {
-  for (const id of readPendingDeletes()) {
+/** Fila de envio: cada torneio alterado vai inteiro para `save_tournament`. */
+const queue = createSyncQueue<Tournament>({
+  items: () => store().tournaments.value,
+  id: t => t.id,
+  hash: t => contentHash(t),
+  state: syncStateStore,
+  deletes: pendingDeleteStore,
+  canWrite: () => canWrite.value,
+  async push(snapshot) {
+    const id = snapshot.id
+    const restoring = pendingRestoreStore.has(id)
+    // Backup restaurado: se o torneio tinha sido excluído do site, volta. Se a
+    // exclusão não puder ser desfeita agora, o envio abaixo falha e fica pendente.
+    if (restoring) await client().from('deleted_tournaments').delete().eq('id', id)
+    const { data, error } = await client().rpc('save_tournament', { payload: toCloudPayload(withArtFocus(snapshot)) })
+    if (error?.code === TOURNAMENT_DELETED && !restoring) return GONE
+    if (error) throw error
+    if (restoring) forgetPendingRestore(id)
+    return String(data)
+  },
+  // `delete_tournament` é idempotente: repetir não tem problema.
+  async pushDelete(id) {
     const { error } = await client().rpc('delete_tournament', { tid: id })
     if (error) throw error
-    forgetPendingDelete(id)
-  }
-}
+  },
+  onGone: id => dropDeleted(id),
+})
 
-function schedule(delay = SAVE_DELAY_MS) {
-  clearTimeout(flushTimer)
-  flushTimer = setTimeout(() => { void flush() }, delay)
-}
+const status = computed<CloudStatus>(() => cloudStatus({
+  enabled: account.enabled.value,
+  signedIn: !!account.session.value,
+  canWrite: account.isOrganizer.value,
+  syncing: queue.syncing.value,
+  online: account.online.value,
+  pending: queue.pendingCount.value,
+  error: queue.lastError.value,
+}))
 
 /** Documento a enviar: o torneio mais o foco das artes ajustado à mão (como no backup). */
 function withArtFocus(t: Tournament): Tournament {
   const artFocus = manualFocusFor(t.players.flatMap(p => splitCommanders(p.commander)))
   return Object.keys(artFocus).length ? { ...t, artFocus: { ...t.artFocus, ...artFocus } } : t
-}
-
-/** Envia todos os torneios com mudanças ainda não salvas no histórico online. */
-async function flush() {
-  if (!canWrite.value) return
-  if (syncing.value) {
-    flushAgain = true
-    return
-  }
-  syncing.value = true
-  try {
-    // Exclusão que falhou não segura o envio dos outros torneios.
-    const deleteError = await pushDeletes().then(() => undefined, (e: unknown) => e)
-    for (const id of dirtyIds()) {
-      const current = store().tournaments.value.find(t => t.id === id)
-      if (!current) continue
-      const snapshot = JSON.parse(JSON.stringify(current)) as Tournament
-      const hash = contentHash(snapshot)
-      const restoring = readPendingRestores().includes(id)
-      // Backup restaurado: se o torneio tinha sido excluído do site, volta. Se a
-      // exclusão não puder ser desfeita agora, o envio abaixo falha e fica pendente.
-      if (restoring) await client().from('deleted_tournaments').delete().eq('id', id)
-      const { data, error } = await client().rpc('save_tournament', { payload: toCloudPayload(withArtFocus(snapshot)) })
-      if (error?.code === TOURNAMENT_DELETED && !restoring) {
-        dropDeleted(id)
-        continue
-      }
-      if (error) throw error
-      writeSyncState(id, { hash, at: String(data) })
-      if (restoring) forgetPendingRestore(id)
-    }
-    if (deleteError) throw deleteError
-    lastError.value = undefined
-  }
-  catch (e) {
-    lastError.value = errorMessage(e)
-  }
-  finally {
-    syncing.value = false
-    updatePending()
-    if (flushAgain) {
-      flushAgain = false
-      schedule(0)
-    }
-  }
-}
-
-/**
- * Envia já (sem esperar o intervalo normal) e espera terminar. Retorna `true`
- * se o torneio ficou salvo no site; `false` se ficou pendente (sem internet,
- * sem permissão ou erro), e então será enviado depois.
- */
-async function saveNow(id: string): Promise<boolean> {
-  clearTimeout(flushTimer)
-  // Um envio em andamento pode ter começado antes desta mudança: espera e envia de novo.
-  while (syncing.value) await new Promise(resolve => setTimeout(resolve, 100))
-  await flush()
-  // Sem internet ou sem permissão o envio nem começa: atualiza já o indicador de pendências.
-  updatePending()
-  return !pendingIds.value.includes(id)
 }
 
 /** Tira daqui, sem aviso, um torneio excluído em outro computador. */
@@ -266,21 +187,8 @@ async function download(id: string): Promise<Tournament> {
   const row = data as unknown as { doc: Tournament; tournaments: { updated_at: string } }
   const saved = store().upsertFromCloud(row.doc)
   writeSyncState(id, { hash: contentHash(saved), at: row.tournaments.updated_at })
-  updatePending()
+  queue.updatePending()
   return saved
-}
-
-/** Último usuário confirmado como organizador, para continuar sincronizando quando o app abre sem internet. */
-const ROLE_KEY = 'pareador-commander:organizer'
-
-/** Busca (ou cria, na primeira vez) o cadastro de quem está logado. */
-async function refreshProfile() {
-  if (!session.value) {
-    profile.value = null
-    return
-  }
-  const { data, error } = await client().rpc('ensure_profile')
-  if (!error && data) profile.value = { id: data.id, name: data.name }
 }
 
 /** Baixa as inscrições online dos torneios abertos deste navegador e aplica ao torneio local. */
@@ -323,7 +231,7 @@ async function pullRegistrations() {
     const copy = JSON.parse(JSON.stringify(t)) as Tournament
     const changes = applyRegistrations(copy, regs)
     if (!changes.added.length && !changes.updated.length && !changes.removed.length) continue
-    urgentFlush = true
+    queue.markUrgent()
     Object.assign(t, copy)
     for (const p of changes.added) notify?.(`Inscrição online: ${p.name}`, t.settings.name)
     for (const p of changes.removed) notify?.(`Inscrição cancelada: ${p.name}`, t.settings.name)
@@ -368,7 +276,7 @@ async function pullResultReports() {
     const copy = JSON.parse(JSON.stringify(t)) as Tournament
     const changes = applyPlayerReports(copy, reports)
     if (changes.applied.length || changes.contested.length || changes.withdrawn.length) {
-      urgentFlush = true
+      queue.markUrgent()
       Object.assign(t, copy)
     }
     const round = t.rounds.at(-1)
@@ -390,35 +298,17 @@ async function pullResultReports() {
 
 let notify: ((title: string, description?: string, icon?: string) => void) | undefined
 
-async function refreshRole() {
-  const userId = session.value?.user.id
-  if (!userId) {
-    isOrganizer.value = false
-    profile.value = null
-    ready.value = true
-    return
-  }
-  void refreshProfile()
-  const { data, error } = await client().rpc('is_organizer')
-  if (error) {
-    isOrganizer.value = localStorage.getItem(ROLE_KEY) === userId
-  }
-  else {
-    isOrganizer.value = data === true
-    if (isOrganizer.value) localStorage.setItem(ROLE_KEY, userId)
-    else localStorage.removeItem(ROLE_KEY)
-  }
-  ready.value = true
-  if (!isOrganizer.value || error) return
+/** Organizador confirmado (com internet): traz o que mudou fora daqui e envia o que está pendente. */
+async function syncAsOrganizer() {
   // Sem a migração `torneios_excluidos` a consulta falha: a sincronização segue normal.
   await pruneDeleted().catch(() => {})
   try {
     await pull()
   }
   catch (e) {
-    lastError.value = errorMessage(e)
+    queue.setError(e)
   }
-  await flush()
+  await queue.flush()
   pruneCachedCopies()
   await pullRegistrations()
   await pullResultReports()
@@ -426,41 +316,12 @@ async function refreshRole() {
 
 /** Liga a sincronização (uma vez, pelo plugin `cloud-sync.client`). */
 export function startCloudSync() {
-  const sb = useSupabase()
-  if (started || !sb) return
+  if (started || !useSupabase()) return
   started = true
-  enabled.value = true
   const toast = useToast()
   notify = (title, description, icon = 'ic:round-how-to-reg') => toast.add({ title, description, color: 'info', icon })
-
-  sb.auth.onAuthStateChange((event, s) => {
-    session.value = s
-    // Chamadas ao Supabase dentro deste callback podem travar a autenticação: adia.
-    if (event !== 'TOKEN_REFRESHED') setTimeout(() => { void refreshRole() }, 0)
-  })
-
-  // Calcula já o que está pendente: o indicador não pode mostrar "Salvo online" antes disso.
-  updatePending()
-  watch(store().tournaments, () => {
-    clearTimeout(pendingTimer)
-    pendingTimer = setTimeout(updatePending, 400)
-    schedule(urgentFlush ? 0 : SAVE_DELAY_MS)
-    urgentFlush = false
-  }, { deep: true, immediate: true })
-
-  window.addEventListener('online', () => {
-    online.value = true
-    void refreshRole()
-  })
-  window.addEventListener('offline', () => { online.value = false })
-  // Outra aba (ex.: telão) enviou, baixou ou excluiu um torneio.
-  window.addEventListener('storage', (event) => {
-    if (event.key === SYNC_STORAGE_KEY || event.key === DELETE_STORAGE_KEY) updatePending()
-  })
-  // Nova tentativa periódica do que ficou pendente (erro de rede, servidor fora do ar...).
-  setInterval(() => {
-    if (pendingIds.value.length && !syncing.value) void flush()
-  }, 60_000)
+  account.start()
+  queue.start()
   startLiveSync()
 }
 
@@ -480,7 +341,7 @@ async function pullFromOthers(tables: Iterable<LiveTable> = ['tournaments', 'reg
 function watchedIds(): string[] {
   if (!canWrite.value) return []
   // O estado de sincronização fica no localStorage (não reativo); as pendências mudam junto com ele.
-  void pendingIds.value
+  void queue.pendingIds.value
   const state = readSyncState()
   return store().tournaments.value.filter(t => t.status !== 'finished' && state[t.id]).map(t => t.id)
 }
@@ -537,53 +398,6 @@ function startLiveSync() {
 }
 
 export function useCloudSync() {
-  const accountUrl = () => `${window.location.origin}${useRuntimeConfig().app.baseURL}conta`
-
-  async function signIn(email: string, password: string) {
-    const { error } = await client().auth.signInWithPassword({ email, password })
-    if (!error) return
-    if (error.message === 'Invalid login credentials') throw new Error('E-mail ou senha incorretos.')
-    if (error.message === 'Email not confirmed') throw new Error('Confirme seu e-mail pelo link que enviamos antes de entrar.')
-    throw new Error(error.message)
-  }
-
-  /** Cria a conta; retorna `true` se já entrou, `false` se precisa confirmar o e-mail. */
-  async function signUp(name: string, email: string, password: string): Promise<boolean> {
-    const { data, error } = await client().auth.signUp({
-      email,
-      password,
-      options: { data: { name: name.trim() }, emailRedirectTo: accountUrl() },
-    })
-    if (error) throw new Error(error.message === 'User already registered' ? 'Já existe uma conta com este e-mail. Use “Entrar”.' : error.message)
-    return !!data.session
-  }
-
-  async function signOut() {
-    await client().auth.signOut()
-  }
-
-  /**
-   * Troca a senha de quem está logado. Confere a senha atual antes (entrando de
-   * novo com ela), para que alguém com o celular já logado não troque a senha.
-   */
-  async function changePassword(current: string, next: string) {
-    const email = session.value?.user.email
-    if (!email) throw new Error('Entre na sua conta.')
-    const check = await client().auth.signInWithPassword({ email, password: current })
-    if (check.error) throw new Error(check.error.message === 'Invalid login credentials' ? 'Senha atual incorreta.' : check.error.message)
-    const { error } = await client().auth.updateUser({ password: next })
-    if (!error) return
-    if (/different from the old password/i.test(error.message)) throw new Error('A nova senha precisa ser diferente da atual.')
-    if (/at least \d+ characters|weak/i.test(error.message)) throw new Error(`Senha nova fraca demais: ${error.message}`)
-    throw new Error(error.message)
-  }
-
-  async function updateProfile(name: string) {
-    const { data, error } = await client().rpc('update_profile', { display_name: name })
-    if (error) throw new Error(error.message)
-    profile.value = { id: data.id, name: data.name }
-  }
-
   /** Apaga a inscrição online de um jogador (organizador removendo alguém do torneio). */
   async function removeRegistration(tournamentId: string, playerId: string) {
     const { error } = await client().from('registrations').delete().eq('tournament_id', tournamentId).eq('player_id', playerId)
@@ -607,23 +421,6 @@ export function useCloudSync() {
     return `${window.location.origin}${useRuntimeConfig().app.baseURL}eventos/${id}`
   }
 
-  /**
-   * Espera saber quem está logado e se é organizador (ou o histórico online
-   * não estar configurado). Desiste depois de `timeoutMs`, seguindo como estiver.
-   */
-  function whenReady(timeoutMs = 10_000): Promise<void> {
-    if (!enabled.value || ready.value) return Promise.resolve()
-    return new Promise((resolve) => {
-      const done = () => {
-        stop()
-        clearTimeout(timer)
-        resolve()
-      }
-      const stop = watch(ready, (value) => { if (value) done() })
-      const timer = setTimeout(done, timeoutMs)
-    })
-  }
-
   /** Baixa um torneio do histórico para este navegador (para continuar ou corrigir). */
   async function openFromCloud(id: string): Promise<Tournament> {
     return download(id)
@@ -637,19 +434,13 @@ export function useCloudSync() {
    */
   async function deleteTournament(id: string, options: { online?: boolean } = {}) {
     const toast = useToast()
-    const online = enabled.value && (options.online || isInCloud(id))
+    const online = account.enabled.value && (options.online || queue.isInCloud(id))
     store().remove(id)
     if (!online) return
-    markPendingDelete(id)
-    updatePending()
-    clearTimeout(flushTimer)
-    while (syncing.value) await new Promise(resolve => setTimeout(resolve, 100))
-    await flush()
-    updatePending()
-    if (!pendingDeleteIds.value.includes(id)) return
+    if (await queue.remove(id)) return
     toast.add({
       title: 'Não foi possível salvar a exclusão agora',
-      description: `${lastError.value ? `${lastError.value}. ` : ''}Ela será sincronizada automaticamente assim que possível.`,
+      description: `${queue.lastError.value ? `${queue.lastError.value}. ` : ''}Ela será sincronizada automaticamente assim que possível.`,
       color: 'warning',
       icon: 'ic:round-cloud-off',
       duration: 10000,
@@ -657,32 +448,32 @@ export function useCloudSync() {
   }
 
   return {
-    enabled: readonly(enabled),
-    ready: readonly(ready),
-    session: readonly(session),
-    profile: readonly(profile),
-    isOrganizer: readonly(isOrganizer),
+    enabled: account.enabled,
+    ready: account.ready,
+    session: account.session,
+    profile: account.profile,
+    isOrganizer: account.isOrganizer,
     status,
-    pendingCount: computed(() => pendingIds.value.length),
-    isPending: (id: string) => pendingIds.value.includes(id),
+    pendingCount: queue.pendingCount,
+    isPending: queue.isPending,
     /** Excluído aqui, mas a exclusão ainda não chegou ao histórico online (some das listas mesmo assim). */
-    isDeleting: (id: string) => pendingDeleteIds.value.includes(id),
-    lastError: readonly(lastError),
-    syncNow: flush,
-    saveNow,
-    signIn,
-    signUp,
-    signOut,
-    changePassword,
-    updateProfile,
+    isDeleting: queue.isDeleting,
+    lastError: queue.lastError,
+    syncNow: queue.flush,
+    saveNow: queue.saveNow,
+    signIn: account.signIn,
+    signUp: account.signUp,
+    signOut: account.signOut,
+    changePassword: account.changePassword,
+    updateProfile: account.updateProfile,
     removeRegistration,
     /** Resultados lançados pelos jogadores neste torneio (sem contestação, já aplicados ao torneio). */
     reportsFor: (id: string) => resultReports.value[id] ?? [],
     clearRoundReports,
     publicUrl,
-    whenReady,
+    whenReady: account.whenReady,
     openFromCloud,
     deleteTournament,
-    isInCloud,
+    isInCloud: queue.isInCloud,
   }
 }
