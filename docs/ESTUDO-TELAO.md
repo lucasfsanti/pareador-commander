@@ -563,8 +563,8 @@ garantem que tudo continua igual. Ordem sugerida, um PR por passo:
 
 **Andamento (2026-12-14).** Os pacotes estão nos repositórios
 [counter-components](https://github.com/lucasfsanti/counter-components) e
-[counter-libs](https://github.com/lucasfsanti/counter-libs) (branch `claude/project-thread-gfy13b`),
-e o pareador os baixa do GitHub pelo commit (a tag `v0.1.0` não pôde ser criada daqui):
+[counter-libs](https://github.com/lucasfsanti/counter-libs) (branch `main`),
+e o pareador os baixa do GitHub na versão `v0.1.0` (tags publicadas pelo Lucas):
 
 - **Passo 1, parte do pareador:** `@countergamehouse/components` com fontes, cores, tema do Nuxt UI,
   classes `cg-*` e imagens da marca. O pareador ficou sem `app.config.ts` e com um `main.css` de
