@@ -145,10 +145,11 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
 ## Integração com o Counter-Time-Walk
 
 O Time Walk entra como **[Nuxt layer](https://nuxt.com/docs/getting-started/layers)**
-via submódulo git em `layers/time-walk` (o Nuxt registra automaticamente tudo em `layers/`).
-Assim o app usa diretamente o componente `<Timer>` e os composables
-`useTimerList`, `useTimer` e `useSound`, sem copiar código —
-melhorias no Time Walk chegam aqui com `git submodule update --remote`.
+pelo npm (`@countergamehouse/time-walk` no `package.json`, apontando para o GitHub, e `extends` no
+`nuxt.config.ts`). Assim o app usa diretamente o componente `<Timer>` e os composables
+`useTimerList`, `useTimer` e `useSound`, sem copiar código. Ícone novo no Time Walk precisa entrar na
+lista `icon.clientBundle.icons` do `nuxt.config.ts` de lá, porque o pareador não procura ícones dentro
+do `node_modules`.
 
 `app/composables/useRoundTimer.ts` é a ponte: carrega a duração da rodada no
 timer, dá nome a ele ("Rodada 2", "Final"...) e sincroniza o estado entre abas via
@@ -157,10 +158,29 @@ timer, dá nome a ele ("Rodada 2", "Final"...) e sincroniza o estado entre abas 
 O timer da rodada tem a duração configurada no torneio (`duration` do Time Walk), então o
 botão/atalho de reiniciar volta para o tempo da rodada (ex.: 60 min), ou do top cut.
 
+## Bibliotecas comuns (`@countergamehouse/components` e `@countergamehouse/libs`)
+
+Fontes, cores, tema dos componentes do Nuxt UI, fundo da página, classes `cg-*` e imagens da
+marca vêm do layer **`@countergamehouse/components`**, comum a todos os apps da Counter
+(pareadores, timer e telão). O app entra com `extends: ['@countergamehouse/components']` e importa
+as imagens pelo caminho do pacote (`@countergamehouse/components/app/assets/img/brand/icone-c.png`).
+
+O pacote vem do repositório [counter-components](https://github.com/lucasfsanti/counter-components)
+como dependência do npm apontando para o GitHub (`package.json`). Detalhes no README de lá.
+
+A parte funcional que serve para qualquer jogo vem do layer **`@countergamehouse/libs`**, do
+repositório [counter-libs](https://github.com/lucasfsanti/counter-libs): cliente do Supabase e canal ao
+vivo, paginação, tags e filtro por tags, sorteio, regras dos avisos de novidades e o foco da arte pelo
+rosto. Os testes dele ficam lá.
+
+Para usar uma versão nova de uma biblioteca, troque o que vem depois do `#` no `package.json` (tag ou
+commit) e rode `npm install`. Para testar uma mudança antes, aponte para a branch
+(`#claude/minha-branch`) ou use `npm link`.
+
 ## Desenvolvimento
 
 ```bash
-git clone --recurse-submodules <url-deste-repo>
+git clone <url-deste-repo>
 ```
 
 ```bash
@@ -189,10 +209,11 @@ Build estático (GitHub Pages, Netlify, etc.):
 npm run generate
 ```
 
-Atualizar o Time Walk para a versão mais recente:
+Atualizar o Time Walk ou uma das bibliotecas: troque a tag (ou o commit) depois do `#` no
+`package.json` e rode:
 
 ```bash
-git submodule update --remote layers/time-walk
+npm install
 ```
 
 ## Estrutura
@@ -219,10 +240,9 @@ app/
                  useCommanderArt (Scryfall, detecção de rosto, smartcrop e cache)
   components/    PlayerName (nome com a arte), PodCard, MyTableReport (jogador lança o resultado), StandingsTable, TickerBar, ArtFocusEditor,
                  TournamentSettingsForm, PlayerImportModal, EventLinkExportModal
-  assets/        identidade visual (tokens, estampa C, logos)
+  assets/css/    só o que é do pareador (a identidade vem de @countergamehouse/components)
   pages/         organizador: torneios, novo torneio, inscrição, gestão do torneio, telão
                  público: eventos (lista e página do evento), jogador, conta
-layers/time-walk/  Counter-Time-Walk (submódulo)
 supabase/          migrações do banco (tabelas, regras de acesso, contas, inscrições, save_tournament)
   functions/       Edge Functions: importar-moxfield, importar-archidekt; _shared/importar-deck.ts (genérica)
 docs/              estudo do EventLink, configuração do Supabase

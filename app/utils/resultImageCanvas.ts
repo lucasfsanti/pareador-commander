@@ -8,8 +8,8 @@
  * Desenhado direto no canvas (sem "print" do HTML) para sair igual em qualquer
  * celular e sem depender de largura de tela.
  */
-import estampaUrl from '~/assets/img/brand/estampa-magia.svg'
-import iconeUrl from '~/assets/img/brand/icone-c.png'
+import estampaUrl from '@countergamehouse/components/app/assets/img/brand/estampa-magia.svg'
+import iconeUrl from '@countergamehouse/components/app/assets/img/brand/icone-c.png'
 import type { CommanderArt } from '~/composables/useCommanderArt'
 import { identityStops, layoutArts, mergeIdentity, splitCommanders, type ArtFocus } from '~/domain/commanders'
 import { imageColumns, splitIntoColumns, type ResultImageData, type ResultImageRow } from '~/domain/resultImage'

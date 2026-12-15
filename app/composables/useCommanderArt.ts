@@ -1,5 +1,6 @@
 import { computed, ref, toValue, watch, type MaybeRefOrGetter } from 'vue'
-import { cardKey, DEFAULT_FOCUS, focusFromFaces, type ArtFocus } from '~/domain/commanders'
+import { analyseArt } from '@countergamehouse/libs/arte/analyse'
+import { cardKey, DEFAULT_FOCUS, type ArtFocus } from '~/domain/commanders'
 
 /**
  * Arte e identidade de cor dos comandantes, vindas do Scryfall.
@@ -8,7 +9,8 @@ import { cardKey, DEFAULT_FOCUS, focusFromFaces, type ArtFocus } from '~/domain/
  *   o que não for achado pelo nome exato tenta a busca aproximada (fuzzy).
  * - Cada arte é analisada uma vez para achar o ponto de interesse: primeiro um
  *   detector de rostos (SSD MobileNet v1, modelo em /models, roda no navegador);
- *   sem rosto confiável, o recorte inteligente (smartcrop).
+ *   sem rosto confiável, o recorte inteligente (smartcrop). A análise vem de
+ *   `analyseArt` (@countergamehouse/libs/arte); aqui ficam o Scryfall e o cache.
  * - Tudo fica em cache no localStorage; o foco ajustado à mão tem prioridade.
  * - Sem internet as artes simplesmente não aparecem.
  */
@@ -161,53 +163,6 @@ async function fuzzy(key: string, name: string) {
 const analysisQueue: string[] = []
 let baseURL = '/'
 let analysing = false
-type FaceApi = typeof import('@vladmandic/face-api')
-let faceApi: Promise<FaceApi | null> | null = null
-
-function loadFaceApi(): Promise<FaceApi | null> {
-  faceApi ??= (async () => {
-    try {
-      const api = await import('@vladmandic/face-api')
-      // Os tipos do face-api não expõem tf.ready(), mas ele existe e escolhe o backend (WebGL ou CPU).
-      await (api.tf as unknown as { ready: () => Promise<void> }).ready()
-      await api.nets.ssdMobilenetv1.loadFromUri(`${baseURL}models`)
-      return api
-    }
-    catch (e) {
-      console.warn('[Commander] Detector de rostos indisponível; usando só o recorte inteligente.', e)
-      return null
-    }
-  })()
-  return faceApi
-}
-
-function loadImage(url: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image()
-    img.crossOrigin = 'anonymous'
-    img.onload = () => resolve(img)
-    img.onerror = () => reject(new Error(`Falha ao carregar ${url}`))
-    img.src = url
-  })
-}
-
-async function analyse(url: string): Promise<ArtFocus> {
-  const img = await loadImage(url)
-  const api = await loadFaceApi()
-  if (api) {
-    try {
-      const detections = await api.detectAllFaces(img, new api.SsdMobilenetv1Options({ minConfidence: 0.2, maxResults: 10 }))
-      const focus = focusFromFaces(detections.map(d => ({ x: d.box.x, y: d.box.y, width: d.box.width, height: d.box.height, score: d.score })), img.naturalWidth, img.naturalHeight)
-      if (focus) return focus
-    }
-    catch (e) {
-      console.warn('[Commander] Falha na detecção de rostos.', e)
-    }
-  }
-  const smartcrop = (await import('smartcrop')).default
-  const { topCrop: c } = await smartcrop.crop(img, { width: 240, height: 120, minScale: 0.45 })
-  return { fx: (c.x + c.width / 2) / img.naturalWidth, fy: (c.y + c.height / 2) / img.naturalHeight, source: 'smart' }
-}
 
 function enqueueAnalysis(key: string) {
   if (typeof window === 'undefined' || analysisQueue.includes(key)) return
@@ -222,7 +177,7 @@ async function runAnalysis() {
     const info = cache.value[key]
     if (!info?.artUrl || info.focus) continue
     try {
-      const focus = await analyse(info.artUrl)
+      const focus = await analyseArt(info.artUrl, `${baseURL}models`)
       for (const k of Object.keys(cache.value)) {
         if (cache.value[k]!.artUrl === info.artUrl) cache.value[k] = { ...cache.value[k]!, focus }
       }

@@ -1,0 +1,37 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Ponte</title>
+<script type="module">
+// A ponte: roda no endereço do pareador, escondida dentro do telão.
+import { CANAL, TELAO_PERMITIDOS, lerTorneios, salvarTorneios, aplicarComando, paraFeed } from './comum.js'
+const pai = document.referrer ? new URL(document.referrer).origin : ''
+const permitido = TELAO_PERMITIDOS.some(r => r.test(pai))
+const diagnostico = new URLSearchParams(location.search).has('diagnostico')
+if (diagnostico) {
+  // Só para o teste de controle: diz quantos torneios enxerga, sem mandar dados.
+  parent.postMessage({ type: 'diagnostico', torneios: lerTorneios().length, origem: location.origin }, '*')
+}
+if (permitido) {
+  const canal = new BroadcastChannel(CANAL)
+  const enviar = () => parent.postMessage({ type: 'feeds', origem: location.origin, feeds: lerTorneios().map(t => paraFeed(t, location.host)) }, pai)
+  canal.onmessage = ({ data }) => { if (data.type === 'mudou') enviar() }
+  addEventListener('storage', enviar)
+  const pendentes = new Map()
+  canal.addEventListener('message', ({ data }) => {
+    if (data.type === 'aplicado' && pendentes.has(data.reqId)) { pendentes.get(data.reqId)(data.resposta); pendentes.delete(data.reqId) }
+  })
+  addEventListener('message', (e) => {
+    if (e.origin !== pai || e.source !== parent || e.data?.type !== 'comando') return
+    const reqId = `${Date.now()}-${Math.random()}`
+    const responder = (resposta, quem) => { parent.postMessage({ type: 'resposta', id: e.data.id, resposta, quem }, pai); enviar() }
+    // Uma aba só grava: se a aba do organizador responder em 400 ms, ela aplicou; senão, a ponte aplica.
+    const timeout = setTimeout(() => {
+      pendentes.delete(reqId)
+      const l = lerTorneios(); const r = aplicarComando(l, e.data.cmd); if (r.ok) salvarTorneios(l)
+      canal.postMessage({ type: 'mudou' })
+      responder(r, 'ponte')
+    }, 400)
+    pendentes.set(reqId, (r) => { clearTimeout(timeout); responder(r, 'aba do organizador') })
+    canal.postMessage({ type: 'comando', reqId, cmd: e.data.cmd })
+  })
+  enviar()
+}
+</script>

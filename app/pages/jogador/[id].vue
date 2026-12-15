@@ -82,7 +82,7 @@
 <script setup lang="ts">
 import { commanderPath } from '~/domain/commanderStats'
 import { commanderLabel } from '~/domain/commanders'
-import { collectTags } from '~/domain/tags'
+import { collectTags } from '@countergamehouse/libs/evento/tags'
 
 interface PlayerStats {
   id: string

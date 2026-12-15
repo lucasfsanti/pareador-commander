@@ -3,7 +3,7 @@
  * jogadas + resultados) e gera o pareamento da próxima rodada com as
  * mesmas regras do app.
  */
-import { seededRng } from '../../app/domain/random'
+import { seededRng } from '@countergamehouse/libs/evento/random'
 import { computeStandings } from '../../app/domain/standings'
 import { addPlayer, advance, createTournament, reportResult } from '../../app/domain/tournament'
 import type { PodResult, Round, Standing, Tournament, TournamentSettings } from '../../app/domain/types'

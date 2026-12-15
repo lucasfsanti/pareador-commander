@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { toCloudPayload } from '../app/domain/cloud'
-import { seededRng } from '../app/domain/random'
+import { seededRng } from '@countergamehouse/libs/evento/random'
 import { computeStandings, finalCutLine, finalistIds, finalStandings, finishGroups, recordsBeforeRounds } from '../app/domain/standings'
 import { addPlayer, advance, createTournament, currentRound, reportResult } from '../app/domain/tournament'
 import type { Tournament } from '../app/domain/types'

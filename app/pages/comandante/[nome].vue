@@ -189,7 +189,7 @@
 <script setup lang="ts">
 import { commanderPath, commanderSummary, compareByTournamentAndResult, listStats, playerRecords, type Matchup, type SeatRow } from '~/domain/commanderStats'
 import { commanderLabel, splitCommanders } from '~/domain/commanders'
-import { collectTags } from '~/domain/tags'
+import { collectTags } from '@countergamehouse/libs/evento/tags'
 
 interface EntryRow {
   tournament_id: string

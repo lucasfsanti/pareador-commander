@@ -1,4 +1,4 @@
-import { shuffle } from './random'
+import { shuffle } from '@countergamehouse/libs/evento/random'
 import type { IncompletePods, Rng } from './types'
 
 /**

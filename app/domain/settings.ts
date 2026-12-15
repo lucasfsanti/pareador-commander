@@ -1,4 +1,4 @@
-import { normalizeTags } from './tags'
+import { normalizeTags } from '@countergamehouse/libs/evento/tags'
 import type { IncompletePods, PairingMethod, ScoringConfig, ScoringType, SeatingMethod, TopCutSize, TournamentSettings } from './types'
 
 export const DEFAULT_SETTINGS: TournamentSettings = {

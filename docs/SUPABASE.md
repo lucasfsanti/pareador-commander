@@ -225,8 +225,8 @@ cada **60 s** com ele, só com a página visível; voltar para a aba busca na ho
 inscrição ou um resultado dos jogadores, o app do organizador salva na hora, sem esperar 1 s.
 
 Em **Realtime → Settings**, deixe ligado o acesso a canais públicos (*Allow public access*, o padrão);
-desligado, o site segue com a busca a cada 10 s. Código: `app/domain/liveSync.ts`,
-`app/composables/useLiveUpdates.ts`.
+desligado, o site segue com a busca a cada 10 s. Código: `app/domain/liveSync.ts` (canal e tabelas do Commander),
+`app/composables/useLiveUpdates.ts` e, na parte comum, o repositório `counter-libs` (`nuvem/liveSync.ts`, `useLiveChannel.ts`).
 
 ## Uso
 

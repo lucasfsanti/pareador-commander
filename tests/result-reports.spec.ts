@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { seededRng } from '../app/domain/random'
+import { seededRng } from '@countergamehouse/libs/evento/random'
 import {
   applyPlayerReports, describeReporters, describeResult, joinNames, pendingTables, podReports, sameResult, validReport, type ResultReport,
 } from '../app/domain/resultReports'
