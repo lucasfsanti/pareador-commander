@@ -44,7 +44,8 @@ Vídeo no telão (YouTube, lives, Premiere e Prime Video para jogos de futebol) 
   navegador do organizador. Lê o torneio do `localStorage`, por isso funciona sem internet.
 - `useRoundTimer.ts` usa o primeiro timer do Time Walk e troca o estado entre as janelas pelo
   `BroadcastChannel` `pareador-commander:round-timer`: cada janela conta sozinha e se acerta a
-  cada início, pausa ou ajuste.
+  cada início, pausa ou ajuste. *(2026-12-15: trocado pelo horário de término salvo no
+  `localStorage`, com `useTimerSync` do Time Walk; veja o README.)*
 - A página importa direto as regras do Commander: `currentRound`, `recordsBeforeRounds`,
   `outcomeFor`, mesas de 3–4, `PlayerName` com a arte do comandante, `TvFinalStandings` com
   OW% e V-E-D.

@@ -16,7 +16,7 @@
   "dependencies": {
     "@countergamehouse/components": "git+https://github.com/lucasfsanti/counter-components.git#v0.1.0",
     "@countergamehouse/libs": "git+https://github.com/lucasfsanti/counter-libs.git#v0.1.0",
-    "@countergamehouse/time-walk": "git+https://github.com/lucasfsanti/Counter-Time-Walk.git#v0.1.0",
+    "@countergamehouse/time-walk": "git+https://github.com/lucasfsanti/Counter-Time-Walk.git#c6a561f9e904acf8fae62d677dbac61fed0895dd",
     "@nuxt/eslint": "^1.12.1",
     "@nuxt/fonts": "^0.12.1",
     "@nuxt/hints": "^1.0.0-alpha.5",

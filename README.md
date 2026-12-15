@@ -152,8 +152,11 @@ lista `icon.clientBundle.icons` do `nuxt.config.ts` de lá, porque o pareador n�
 do `node_modules`.
 
 `app/composables/useRoundTimer.ts` é a ponte: carrega a duração da rodada no
-timer, dá nome a ele ("Rodada 2", "Final"...) e sincroniza o estado entre abas via
-`BroadcastChannel`.
+timer, dá nome a ele ("Rodada 2", "Final"...) e liga o `useTimerSync` do Time Walk com a chave
+`pareador-commander:round-timer:v1`. O timer conta pelo horário de término, fica salvo no
+navegador e aparece igual em todas as abas e janelas (organizador e telão), inclusive depois de
+recarregar a página; o telão não atrasa quando fica em segundo plano. Mexa no timer pelos
+controles do `useTimer` (`startTimer`, `stopTimer`, `currentTime`), não direto na lista.
 
 O timer da rodada tem a duração configurada no torneio (`duration` do Time Walk), então o
 botão/atalho de reiniciar volta para o tempo da rodada (ex.: 60 min), ou do top cut.

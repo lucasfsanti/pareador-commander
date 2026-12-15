@@ -137,8 +137,7 @@ function onKey(event: KeyboardEvent) {
     if (event.code === 'KeyF') toggleFullscreen()
     return
   }
-  const timer = useTimerList().timers.value.find(x => x.timerId === timerId.value)
-  if (!timer) return
+  if (!useTimerList().timers.value.some(x => x.timerId === timerId.value)) return
   switch (event.code) {
     case 'Space': {
       event.preventDefault()
@@ -146,8 +145,9 @@ function onKey(event: KeyboardEvent) {
       else controls.stopTimer()
       break
     }
-    case 'ArrowUp': event.preventDefault(); timer.currentTime += 30; timer.isAlarming = false; break
-    case 'ArrowDown': event.preventDefault(); timer.currentTime = Math.max(0, timer.currentTime - 30); break
+    // Pelo controle do Time Walk: com o timer correndo, empurra o horário de término.
+    case 'ArrowUp': event.preventDefault(); controls.currentTime.value += 30; break
+    case 'ArrowDown': event.preventDefault(); controls.currentTime.value -= 30; break
     case 'KeyF': toggleFullscreen(); break
     case 'KeyM': toggleMute(); break
   }
