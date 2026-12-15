@@ -232,6 +232,15 @@ Atualizar o Time Walk ou uma das bibliotecas: troque a tag (ou o commit) depois 
 npm install
 ```
 
+## Versões
+
+A cada merge na `main`, o CI (`.github/workflows/deploy.yml`) publica o site e, se der certo, cria a tag `vX.Y.Z`
+e a release do GitHub, com as notas dos PRs: é o histórico do que foi ao ar. O rodapé mostra essa mesma versão
+(`APP_VERSION` no build). A versão é a do `package.json` quando ela for maior que a última tag; senão, a última
+tag com o último número + 1 (ex.: `v0.1.0` → `v0.1.1`). Para marcar uma versão com novidade (número do meio),
+troque a `version` do `package.json` no próprio PR. Para voltar a uma versão, rode o deploy (`workflow_dispatch`)
+a partir da tag.
+
 ## Estrutura
 
 ```

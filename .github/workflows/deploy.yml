@@ -1,3 +1,7 @@
+# Testa todo PR. A cada push na main: publica o site e, se o deploy der certo,
+# cria a tag vX.Y.Z e a release do GitHub (notas geradas a partir dos PRs). O
+# rodapé do site mostra essa mesma versão (APP_VERSION). A regra do número está
+# em .github/scripts/proxima-versao.sh.
 name: Testar e publicar no GitHub Pages
 on:
   workflow_dispatch:
@@ -8,17 +12,30 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.versao.outputs.tag }}
+      existe: ${{ steps.versao.outputs.existe }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
       - run: npm ci
+      - name: Versão
+        id: versao
+        if: github.event_name != 'pull_request'
+        run: |
+          tag=$(bash .github/scripts/proxima-versao.sh)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then echo "existe=1" >> "$GITHUB_OUTPUT"; fi
       - run: npm test
       - run: npx eslint app tests
       - run: NUXT_APP_BASE_URL=/${{ github.event.repository.name }}/ npx nuxt generate --preset github_pages
         env:
+          APP_VERSION: ${{ steps.versao.outputs.tag }}
           # Histórico online (opcional): variáveis do repositório, veja docs/SUPABASE.md.
           NUXT_PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           NUXT_PUBLIC_SUPABASE_KEY: ${{ vars.SUPABASE_KEY }}
@@ -40,3 +57,20 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # Tag e release da versão publicada
+  release:
+    needs: [build, deploy]
+    if: github.ref == 'refs/heads/main' && needs.build.outputs.existe != '1'
+    permissions:
+      contents: write
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    steps:
+      - name: Criar a tag e a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" --generate-notes

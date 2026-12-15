@@ -30,7 +30,8 @@ export default defineNuxtConfig({
 
   runtimeConfig: {
     public: {
-      version: pkg.version,
+      // No deploy, a versão vem da tag da release (APP_VERSION); fora dele, do package.json.
+      version: (process.env.APP_VERSION || pkg.version).replace(/^v/, ''),
       // Histórico online (opcional). No build: NUXT_PUBLIC_SUPABASE_URL e
       // NUXT_PUBLIC_SUPABASE_KEY (chave pública "anon"/"publishable"; a
       // segurança fica nas regras RLS do banco). Veja docs/SUPABASE.md.
