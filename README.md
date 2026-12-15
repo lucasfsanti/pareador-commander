@@ -145,10 +145,11 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
 ## Integração com o Counter-Time-Walk
 
 O Time Walk entra como **[Nuxt layer](https://nuxt.com/docs/getting-started/layers)**
-via submódulo git em `layers/time-walk` (o Nuxt registra automaticamente tudo em `layers/`).
-Assim o app usa diretamente o componente `<Timer>` e os composables
-`useTimerList`, `useTimer` e `useSound`, sem copiar código —
-melhorias no Time Walk chegam aqui com `git submodule update --remote`.
+pelo npm (`@countergamehouse/time-walk` no `package.json`, apontando para o GitHub, e `extends` no
+`nuxt.config.ts`). Assim o app usa diretamente o componente `<Timer>` e os composables
+`useTimerList`, `useTimer` e `useSound`, sem copiar código. Ícone novo no Time Walk precisa entrar na
+lista `icon.clientBundle.icons` do `nuxt.config.ts` de lá, porque o pareador não procura ícones dentro
+do `node_modules`.
 
 `app/composables/useRoundTimer.ts` é a ponte: carrega a duração da rodada no
 timer, dá nome a ele ("Rodada 2", "Final"...) e sincroniza o estado entre abas via
@@ -179,7 +180,7 @@ commit) e rode `npm install`. Para testar uma mudança antes, aponte para a bran
 ## Desenvolvimento
 
 ```bash
-git clone --recurse-submodules <url-deste-repo>
+git clone <url-deste-repo>
 ```
 
 ```bash
@@ -208,10 +209,11 @@ Build estático (GitHub Pages, Netlify, etc.):
 npm run generate
 ```
 
-Atualizar o Time Walk para a versão mais recente:
+Atualizar o Time Walk ou uma das bibliotecas: troque a tag (ou o commit) depois do `#` no
+`package.json` e rode:
 
 ```bash
-git submodule update --remote layers/time-walk
+npm install
 ```
 
 ## Estrutura
@@ -241,7 +243,6 @@ app/
   assets/css/    só o que é do pareador (a identidade vem de @countergamehouse/components)
   pages/         organizador: torneios, novo torneio, inscrição, gestão do torneio, telão
                  público: eventos (lista e página do evento), jogador, conta
-layers/time-walk/  Counter-Time-Walk (submódulo)
 supabase/          migrações do banco (tabelas, regras de acesso, contas, inscrições, save_tournament)
   functions/       Edge Functions: importar-moxfield, importar-archidekt; _shared/importar-deck.ts (genérica)
 docs/              estudo do EventLink, configuração do Supabase

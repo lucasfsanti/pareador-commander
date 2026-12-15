@@ -574,6 +574,12 @@ e o pareador os baixa do GitHub na versão `v0.1.0` (tags publicadas pelo Lucas)
   `arte` (foco pelo rosto, análise com face-api e smartcrop). Ficaram para um passo próprio a fila
   de envio e o login (misturados com o Commander no `useCloudSync`), a inscrição online, a
   importação de jogadores e a lista de Eventos.
+- **Passo 1, parte do Time Walk, e passo 2 (2026-12-15):** o Time Walk estende o
+  `counter-components` (saíram as cópias de CSS, `app.config.ts` e imagens) e virou o pacote
+  `@countergamehouse/time-walk`; o pareador não tem mais o submódulo `layers/time-walk` e instala o
+  Time Walk pelo npm. Telas do Time Walk sozinho e do pareador idênticas pixel a pixel; timer da
+  rodada sincronizando entre organizador e telão. Ficou para depois a sincronização entre janelas e
+  o `endsAt` dentro do Time Walk.
 - Conferência: os 654 testes do pareador passam (agora divididos entre o pareador e o pacote, mais
   4 novos), eslint sem erro, as 8 telas conferidas (início, novo torneio, organizador, telão em
   1366×768, inscrição, eventos, conta e celular) saem idênticas pixel a pixel, e o foco das artes

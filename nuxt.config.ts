@@ -1,8 +1,8 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
-// O timer do Counter-Time-Walk está em layers/time-walk (git submodule) e é
-// carregado automaticamente pelo Nuxt como layer: componentes (Timer,
-// PiPView), composables (useTimerList, useTimer, usePiP, useSound, ...),
-// fontes e tokens ficam disponíveis aqui sem copiar código.
+// O timer do Counter-Time-Walk entra como layer pelo npm
+// (@countergamehouse/time-walk): componentes (Timer, PiPView) e composables
+// (useTimerList, useTimer, usePiP, useSound, ...) ficam disponíveis aqui sem
+// copiar código.
 import pkg from './package.json'
 
 export default defineNuxtConfig({
@@ -15,7 +15,7 @@ export default defineNuxtConfig({
   // tema do Nuxt UI, classes cg-*, imagens da marca) e a parte funcional (nuvem,
   // ao vivo, tags, sorteio, novidades, foco da arte). Repositórios counter-components
   // e counter-libs; a versão de cada um está no package.json.
-  extends: ['@countergamehouse/components', '@countergamehouse/libs'],
+  extends: ['@countergamehouse/components', '@countergamehouse/libs', '@countergamehouse/time-walk'],
 
   modules: ['@nuxt/eslint', '@nuxt/ui', '@nuxt/fonts', '@nuxt/image'],
 
