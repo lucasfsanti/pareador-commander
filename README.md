@@ -193,7 +193,8 @@ janela de compartilhar imagem (`CgShareImageModal`). O desenho da imagem de resu
 A parte funcional que serve para qualquer jogo vem do layer **`@countergamehouse/libs`**, do
 repositório [counter-libs](https://github.com/lucasfsanti/counter-libs): cliente do Supabase e canal ao
 vivo, fila de envio ao histórico online (o que falta enviar, exclusões pendentes, nova tentativa), login
-e conta, paginação, tags e filtro por tags, sorteio, regras dos avisos de novidades e o foco da arte pelo
+e conta, inscrição online (regra de aplicar as inscrições), leitura de lista de jogadores em CSV, junção e
+ordem da lista de Eventos, paginação, tags e filtro por tags, sorteio, regras dos avisos de novidades e o foco da arte pelo
 rosto. Os testes dele ficam lá. O `useCloudSync` junta a fila e o login com o que é do Commander (o que
 se envia, inscrições online, resultados dos jogadores, busca ao vivo).
 

@@ -1,3 +1,4 @@
+import { eventCardLinks, mergeEventRows as mergeRows } from '@countergamehouse/libs/evento/eventList'
 import type { Tournament, TournamentStatus } from './types'
 
 /** Um torneio na lista de Eventos: como vem do histórico online, ou montado a partir da cópia deste navegador. */
@@ -36,27 +37,8 @@ export function eventRowFromLocal(t: Tournament): EventRow {
  * mais recente primeiro (sem data no fim), depois o criado por último.
  */
 export function mergeEventRows(cloud: EventRow[], local: Tournament[], isPending: (id: string) => boolean): EventRow[] {
-  const byId = new Map(cloud.map(row => [row.id, row]))
-  for (const t of local) {
-    if (!byId.has(t.id) || isPending(t.id)) byId.set(t.id, eventRowFromLocal(t))
-  }
-  return [...byId.values()].sort((a, b) => {
-    if (a.date !== b.date) {
-      if (!a.date) return 1
-      if (!b.date) return -1
-      return a.date < b.date ? 1 : -1
-    }
-    return (b.created_at ?? '').localeCompare(a.created_at ?? '')
-  })
+  return mergeRows(cloud, local, { id: t => t.id, toRow: eventRowFromLocal, isPending })
 }
 
-/**
- * Para onde leva o cartão de um torneio em Eventos. Todo mundo, organizador
- * também, abre a página pública (`open`); o organizador tem ainda o botão
- * "Gerenciar" (`manage`). Torneio que ainda não está no site (só neste
- * navegador) não tem página pública: o cartão abre a página de organizador.
- */
-export function eventCardLinks(id: string, opts: { onSite: boolean; organizer: boolean }): { open: string; manage?: string } {
-  if (!opts.onSite) return { open: `/torneio/${id}` }
-  return { open: `/eventos/${id}`, manage: opts.organizer ? `/torneio/${id}` : undefined }
-}
+/** Para onde leva o cartão de um torneio em Eventos (`@countergamehouse/libs/evento/eventList`). */
+export { eventCardLinks }
