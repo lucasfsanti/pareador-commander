@@ -24,7 +24,9 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
     rodada 1. Na classificação final: campeão, os outros finalistas, o vencedor da consolação (5º) e os demais.
     A aba **Chave** (página de organizador e página pública) mostra as três fases lado a lado: as mesas das
     rodadas 1 e 2, a Final e a Consolação, com para onde cada jogador vai (→ final, → rodada 2, → consolação).
-    As vagas da final e da consolação se preenchem assim que cada resultado é lançado.
+    As vagas da final e da consolação se preenchem assim que cada resultado é lançado. No **telão**, o botão de
+    chave (ou a tecla **C**) alterna entre as mesas da rodada e a chave, com o timer ao lado; com o torneio
+    encerrado, alterna entre a classificação final e a chave. `?chave=1` abre o telão já na chave.
   - **Tempo:** duração da rodada e duração do top cut (no Playoffs, das rodadas 1 e 2 e das finais).
   - **Pontuação:** vitória/empate/derrota (modelos cEDH 5/1/0 e clássico 3/1/0) ou
     **por colocação** (ex.: 4/3/2/1); pontos do bye configuráveis.

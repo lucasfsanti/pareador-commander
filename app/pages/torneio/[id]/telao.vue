@@ -1,16 +1,30 @@
 <template>
-  <div v-if="t" class="tv" :class="{ 'tv--final': finished }">
+  <div v-if="t" class="tv" :class="{ 'tv--final': finished, 'tv--bracket': showBracket }">
     <header class="tv__top">
       <img :src="submarca" alt="Counter Game House" class="tv__logo">
       <h1 class="tv__title">{{ t.settings.name }}<template v-if="roundTitle"> · {{ roundTitle }}</template></h1>
       <span v-if="round && t.status !== 'finished'" class="cg-chip cg-chip--y"><i class="cg-live" />Ao vivo</span>
       <div class="tv__ctrl no-print">
+        <UButton
+          v-if="playoffs"
+          :icon="showBracket ? 'ic:round-table-restaurant' : 'ic:round-account-tree'"
+          variant="outline"
+          size="sm"
+          :aria-label="showBracket ? 'Ver as mesas (c)' : 'Ver a chave (c)'"
+          :title="showBracket ? 'Ver as mesas (c)' : 'Ver a chave (c)'"
+          @click="toggleBracket"
+        />
         <UButton icon="ic:round-fullscreen" variant="outline" size="sm" aria-label="Tela cheia (f)" @click="toggleFullscreen" />
         <UButton :icon="isMuted ? 'ic:round-volume-off' : 'ic:round-volume-up'" variant="outline" size="sm" aria-label="Som (m)" @click="toggleMute()" />
       </div>
     </header>
 
-    <div v-if="finished" class="tv__body tv__body--final">
+    <!-- Playoffs encerrado, na visão por chave: a chave completa, sem timer. -->
+    <div v-if="finished && showBracket" class="tv__body tv__body--bracket-only">
+      <PlayoffsBracket :tournament="t" compact class="tv__bracket" />
+    </div>
+
+    <div v-else-if="finished" class="tv__body tv__body--final">
       <TvFinalStandings :tournament="t" :force-columns="forcedColumns" />
     </div>
 
@@ -23,7 +37,9 @@
         </div>
       </section>
 
-      <section v-if="round" class="tv__pods" :style="{ '--cols': columns }">
+      <PlayoffsBracket v-if="showBracket" :tournament="t" compact class="tv__bracket" />
+
+      <section v-else-if="round" class="tv__pods" :style="{ '--cols': columns }">
         <article v-for="pod in round.pods" :key="pod.table" class="cg-block tvpod" :class="{ 'tvpod--done': pod.result && !pod.bye }">
           <header class="cg-block__head tvpod__head">
             <span class="cg-h3">{{ podTitle(pod) }}</span>
@@ -65,9 +81,10 @@
     </div>
 
     <CgTicker :items="ticker" :label="finished ? 'Encerrado' : round?.label" class="tv__ticker" />
-    <p v-if="finished" class="no-print tv__help">f: tela cheia</p>
+    <p v-if="finished" class="no-print tv__help">f: tela cheia<template v-if="playoffs"> · c: {{ showBracket ? 'classificação' : 'chave' }}</template></p>
     <p v-else class="no-print tv__help">
-      espaço: iniciar/pausar · ↑/↓: ±30s · f: tela cheia · m: som — o controle também pode ser feito na janela do organizador
+      espaço: iniciar/pausar · ↑/↓: ±30s · f: tela cheia · m: som<template v-if="playoffs"> · c: {{ showBracket ? 'mesas' : 'chave' }}</template>
+      — o controle também pode ser feito na janela do organizador
     </p>
   </div>
   <div v-else class="tv tv--empty"><p class="cg-h2">Torneio não encontrado</p></div>
@@ -109,6 +126,16 @@ const roundTitle = computed(() => {
   return roundProgress(t.value!, r)
 })
 const playoffs = computed(() => (t.value ? isPlayoffs(t.value) : false))
+/**
+ * Playoffs: visão por chave (rodada 1, rodada 2, final e consolação) no lugar das mesas
+ * da rodada ou da classificação final. Alterna com o botão ou a tecla C; `?chave=1`
+ * abre o telão já na chave.
+ */
+const bracketView = ref(route.query.chave === '1')
+const showBracket = computed(() => playoffs.value && bracketView.value)
+function toggleBracket() {
+  bracketView.value = !bracketView.value
+}
 
 const { timerId, palette } = useRoundTimer()
 const { isMuted, toggleMute } = useSound()
@@ -135,6 +162,10 @@ function toggleFullscreen() {
 function onKey(event: KeyboardEvent) {
   if (event.ctrlKey || event.metaKey || event.altKey) return
   if ((event.target as HTMLElement | null)?.tagName === 'INPUT') return
+  if (event.code === 'KeyC' && playoffs.value) {
+    toggleBracket()
+    return
+  }
   if (finished.value) {
     if (event.code === 'KeyF') toggleFullscreen()
     return
@@ -200,6 +231,13 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 .tvpod__trophy { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--amarelo); border: 2px solid var(--dark); color: var(--dark); }
 .tvpod__trophy :deep(svg), .tvpod__trophy :deep(span) { width: 18px; height: 18px; }
 
+/* Visão por chave: timer estreito à esquerda e a chave (3 colunas) no resto da tela. */
+.tv--bracket .tv__body { grid-template-columns: minmax(0, 3fr) minmax(0, 10fr); gap: 28px; padding: 14px 32px; }
+.tv--bracket .tv__round { font-size: clamp(32px, 3.2vw, 64px); }
+.tv--bracket .tv__body--bracket-only { display: block; }
+.tv__bracket :deep(.cg-block) { border-color: #000; }
+@media (max-width: 1100px) { .tv--bracket .tv__body { grid-template-columns: minmax(0, 1fr); } }
+
 .tv__players { border-color: #000; }
 .tv__players-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
 .tv__players-grid > :deep(.pn) { border-bottom: 2px solid var(--lilas); }
@@ -210,7 +248,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
  * o timer — nome da rodada e contagem ocupando a janela inteira.
  */
 @media (max-width: 860px), (max-height: 560px) {
-  .tv__top, .tv__pods, .tv__players, .tv__ticker, .tv__help, .tv__kicker { display: none; }
+  .tv__top, .tv__pods, .tv__bracket, .tv__players, .tv__ticker, .tv__help, .tv__kicker { display: none; }
+  .tv--bracket .tv__body { grid-template-columns: minmax(0, 1fr); }
   .tv__body { grid-template-columns: minmax(0, 1fr); place-items: center; align-content: center; padding: 3vmin; gap: 0; }
   .tv__timer { width: 100%; text-align: center; }
   .tv__round { margin: 0; font-size: min(9vw, 12vh); color: var(--amarelo); }
