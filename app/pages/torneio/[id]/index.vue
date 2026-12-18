@@ -153,7 +153,7 @@
             <span class="cg-tag cg-tag--line">{{ SOURCE_LABEL[p.source] }}</span>
           </div>
           <div class="prow__acts">
-            <DeckListButton :available="!!(p.decklist || p.deckUrl)" @open="viewing = p" />
+            <DeckListButton :available="!!(p.decklist || p.deckUrl)" :secret="listsHidden" @open="viewing = p" />
             <UButton :to="`/torneio/${t.id}/inscricao?editar=${p.id}`" size="xs" variant="outline" icon="ic:round-edit" label="Editar" />
             <template v-if="t.rounds.length">
               <UButton
@@ -247,7 +247,7 @@
 import { commanderLabel, splitCommanders } from '~/domain/commanders'
 import { pendingTables, podReports } from '~/domain/resultReports'
 import { consolationWinnerId, finalCutLine, finalistIds, finalStandings, recordsBeforeRounds } from '~/domain/standings'
-import { canSwapPlayers, FINALS_ROUND_LABEL, isPlayoffs, swapPlayers } from '~/domain/playoffs'
+import { canSwapPlayers, FINALS_ROUND_LABEL, isPlayoffs, listsHiddenFromOrganizer, swapPlayers } from '~/domain/playoffs'
 import { PAIRING_METHOD_OPTIONS, SCORING_TYPE_OPTIONS, TOP_CUT_OPTIONS } from '~/domain/settings'
 import {
   activePlayers, addPlayer, advance, currentRound, dropPlayer, hasReportedResults, nextStep, removePlayer, reopen,
@@ -323,6 +323,8 @@ const champion = computed(() => t.value?.players.find(p => p.id === t.value?.cha
 const canRegister = computed(() => t.value?.status === 'registration' || (t.value?.status === 'swiss' && !isPlayoffs(t.value)))
 const cutSize = computed(() => (t.value ? topCutSize(t.value) || undefined : undefined))
 const playoffs = computed(() => (t.value ? isPlayoffs(t.value) : false))
+/** Playoffs antes do fim: as listas ficam secretas também para o organizador. */
+const listsHidden = computed(() => (t.value ? listsHiddenFromOrganizer(t.value) : false))
 /** Playoffs: trocar jogadores de mesa na rodada 1 ou 2 (montar as mesas à mão). */
 const swappable = computed(() => (t.value ? canSwapPlayers(t.value, round.value) : false))
 const swapPick = ref<string | null>(null)

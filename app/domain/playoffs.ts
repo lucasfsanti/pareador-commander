@@ -141,3 +141,45 @@ export function canSwapPlayers(t: Tournament, round: Round | undefined): boolean
   return isPlayoffs(t) && t.status !== 'finished' && !!round && round === t.rounds[t.rounds.length - 1]
     && round.stage === 'swiss' && round.pods.filter(p => !p.result).length > 0
 }
+
+/**
+ * No Playoffs as listas ficam secretas para todos até o fim do torneio,
+ * inclusive para o organizador: cada jogador manda a própria lista pela página
+ * do evento, e a página de organizador não mostra as listas nem os links.
+ * (O dado continua no navegador do organizador, que precisa dele para publicar
+ * as listas no fim; o que muda é que nenhuma tela o mostra.)
+ */
+export function listsHiddenFromOrganizer(t: Pick<Tournament, 'settings' | 'status'>): boolean {
+  return isPlayoffs(t) && t.status !== 'finished'
+}
+
+export interface RosterEntry {
+  name: string
+  email: string
+}
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/**
+ * O que impede criar o Playoffs com estes jogadores (ou `undefined` se pode):
+ * os 8 nomes preenchidos, sem nome nem e-mail repetidos. O e-mail é opcional,
+ * mas é ele que liga o jogador à conta no site (para mandar a lista).
+ */
+export function playoffsRosterProblem(roster: RosterEntry[]): string | undefined {
+  const filled = roster.filter(r => r.name.trim())
+  if (filled.length !== PLAYOFFS_PLAYERS) return `Preencha o nome dos ${PLAYOFFS_PLAYERS} jogadores (faltam ${PLAYOFFS_PLAYERS - filled.length}).`
+  const bad = filled.find(r => r.email.trim() && !EMAIL.test(r.email.trim()))
+  if (bad) return `E-mail inválido: ${bad.email.trim()}.`
+  const seen = new Set<string>()
+  for (const r of filled) {
+    const name = `n:${r.name.trim().toLowerCase()}`
+    if (seen.has(name)) return `Nome repetido: ${r.name.trim()}.`
+    seen.add(name)
+    const email = r.email.trim().toLowerCase()
+    if (email) {
+      if (seen.has(`e:${email}`)) return `E-mail repetido: ${r.email.trim()}.`
+      seen.add(`e:${email}`)
+    }
+  }
+  return undefined
+}

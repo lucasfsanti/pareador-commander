@@ -22,6 +22,12 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
     4 classificados, vale o título; a mesa de **Consolação**, com os outros 4, vale um prêmio extra. Em empate,
     avança quem está melhor na classificação (pontos → OW% → vitórias → sorteio). As inscrições fecham na
     rodada 1. Na classificação final: campeão, os outros finalistas, o vencedor da consolação (5º) e os demais.
+    **Os 8 jogadores são inscritos pelo organizador na criação do torneio** (`/novo`: nome e, opcional, o e-mail
+    da conta no site). Pela página do evento, só eles mandam ou trocam a própria lista (entrando com a conta
+    desse e-mail), até a rodada 1 ser pareada; quem não está entre os 8 não se inscreve. **As listas ficam secretas
+    para todos até o fim, inclusive para o organizador**: a página de organizador mostra só "Enviada" ou "Sem
+    lista", sem a lista nem o link, e a edição da inscrição não mexe nelas (`listsHiddenFromOrganizer`). O dado
+    continua no navegador do organizador e no backup, porque é ele quem publica as listas no fim.
   - **Tempo:** duração da rodada e duração do top cut (no Playoffs, das rodadas 1 e 2 e das finais).
   - **Pontuação:** vitória/empate/derrota (modelos cEDH 5/1/0 e clássico 3/1/0) ou
     **por colocação** (ex.: 4/3/2/1); pontos do bye configuráveis.

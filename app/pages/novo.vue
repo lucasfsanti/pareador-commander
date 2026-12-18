@@ -25,15 +25,31 @@
     <section class="cg-block form">
       <div class="cg-block__body">
         <TournamentSettingsForm v-model="draft" />
+
+        <!-- Playoffs: o organizador inscreve os 8 jogadores já na criação. -->
+        <section v-if="playoffs" class="roster space-y-4">
+          <h3 class="roster__title">Jogadores · {{ PLAYOFFS_PLAYERS }}</h3>
+          <p class="text-sm text-tinta">
+            No Playoffs, você inscreve os {{ PLAYOFFS_PLAYERS }} jogadores. Com o e-mail da conta dele no site, cada jogador manda
+            a própria lista pela página do evento até a rodada 1 ser pareada. As listas ficam secretas até o fim do torneio,
+            inclusive para você.
+          </p>
+          <div v-for="(row, i) in roster" :key="i" class="roster__row">
+            <span class="roster__n">{{ i + 1 }}</span>
+            <UInput v-model="row.name" :placeholder="`Nome do jogador ${i + 1}`" autocomplete="off" class="w-full" :aria-label="`Nome do jogador ${i + 1}`" />
+            <UInput v-model="row.email" type="email" placeholder="E-mail da conta no site (opcional)" autocomplete="off" class="w-full" :aria-label="`E-mail do jogador ${i + 1}`" />
+          </div>
+          <p v-if="rosterProblem" class="roster__problem"><UIcon name="ic:round-info" />{{ rosterProblem }}</p>
+        </section>
       </div>
       <div class="form__acts">
         <UButton to="/eventos" variant="outline" label="Cancelar" />
         <UButton
           size="lg"
           icon="ic:round-check"
-          label="Criar e abrir inscrições"
+          :label="playoffs ? 'Criar torneio' : 'Criar e abrir inscrições'"
           :loading="saving"
-          :disabled="!draft.name.trim() || needsLogin || (cloud.enabled.value && !cloud.ready.value)"
+          :disabled="!draft.name.trim() || needsLogin || (cloud.enabled.value && !cloud.ready.value) || (playoffs && !!rosterProblem)"
           @click="createAndOpen"
         />
       </div>
@@ -42,7 +58,9 @@
 </template>
 
 <script setup lang="ts">
+import { PLAYOFFS_PLAYERS, playoffsRosterProblem, type RosterEntry } from '~/domain/playoffs'
 import { normalizeSettings } from '~/domain/settings'
+import { addPlayer } from '~/domain/tournament'
 import type { TournamentSettings } from '~/domain/types'
 
 const { create } = useTournaments()
@@ -50,6 +68,9 @@ const cloud = useCloudSync()
 const toast = useToast()
 const draft = ref<TournamentSettings>(normalizeSettings({ date: new Date().toISOString().slice(0, 10) }))
 const saving = ref(false)
+const playoffs = computed(() => draft.value.pairing.method === 'playoffs')
+const roster = ref<RosterEntry[]>(Array.from({ length: PLAYOFFS_PLAYERS }, () => ({ name: '', email: '' })))
+const rosterProblem = computed(() => playoffsRosterProblem(roster.value))
 
 /** Com o site online configurado, só organizadores criam torneios (para que sejam salvos no site). */
 const needsLogin = computed(() => cloud.enabled.value && cloud.ready.value && !cloud.isOrganizer.value)
@@ -58,6 +79,9 @@ async function createAndOpen() {
   saving.value = true
   try {
     const t = create(draft.value)
+    if (playoffs.value) {
+      for (const row of roster.value) addPlayer(t, { name: row.name, email: row.email.trim() || undefined, source: 'manual' })
+    }
     if (cloud.enabled.value) {
       // Salva no site já na criação; sem internet, fica no navegador e vai quando a conexão voltar.
       if (await cloud.saveNow(t.id)) {
@@ -74,7 +98,8 @@ async function createAndOpen() {
         })
       }
     }
-    await navigateTo(`/torneio/${t.id}/inscricao`)
+    // Playoffs já nasce com os 8 inscritos: vai direto para o torneio.
+    await navigateTo(playoffs.value ? `/torneio/${t.id}` : `/torneio/${t.id}/inscricao`)
   }
   finally {
     saving.value = false
@@ -87,5 +112,11 @@ async function createAndOpen() {
 .login { max-width: 980px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; padding: 20px 24px; }
 .login__icon { width: 36px; height: 36px; flex: none; }
 .login__txt { flex: 1 1 320px; display: flex; flex-direction: column; gap: 6px; font: 500 15px/1.45 var(--f-sans); }
+.roster { margin-top: 32px; }
+.roster__title { font: 400 22px/1.05 var(--f-display); letter-spacing: .04em; text-transform: uppercase; color: var(--dark); border-bottom: 2px solid var(--lilas); padding-bottom: 8px; }
+.roster__row { display: grid; grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: center; }
+@media (max-width: 640px) { .roster__row { grid-template-columns: 28px minmax(0, 1fr); } .roster__row > :last-child { grid-column: 2; } }
+.roster__n { font: 400 20px/1 var(--f-display); color: var(--magia); text-align: center; }
+.roster__problem { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--tinta-2); }
 .form__acts { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; padding: 16px 24px; background: var(--nevoa); border-top: 2px solid var(--lilas); }
 </style>

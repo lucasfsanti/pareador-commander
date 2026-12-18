@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { seededRng } from '@countergamehouse/libs/evento/random'
 import { toCloudPayload } from '../app/domain/cloud'
 import { applyRegistrations } from '../app/domain/registrations'
-import { canSwapPlayers, CONSOLATION_LABEL, FINAL_LABEL, swapPlayers } from '../app/domain/playoffs'
+import { canSwapPlayers, CONSOLATION_LABEL, FINAL_LABEL, listsHiddenFromOrganizer, playoffsRosterProblem, swapPlayers } from '../app/domain/playoffs'
 import { resultImageData } from '../app/domain/resultImage'
 import { computeStandings, consolationWinnerId, finalCutLine, finalistIds, finalStandings } from '../app/domain/standings'
 import {
@@ -194,5 +194,36 @@ describe('Playoffs', () => {
     expect(podTitle({ table: 2, playerIds: [] })).toBe('Mesa 2')
     expect(podTitle({ table: 3, playerIds: [], bye: true })).toBe('Bye')
     expect(podTitle({ table: 2, playerIds: [], label: CONSOLATION_LABEL })).toBe('Consolação')
+  })
+})
+
+describe('Playoffs: jogadores na criação e listas', () => {
+  const roster = (n = 8) => Array.from({ length: n }, (_, i) => ({ name: `Jogador ${i + 1}`, email: i % 2 ? '' : `j${i + 1}@x.com` }))
+
+  it('pede os 8 nomes, sem nome nem e-mail repetido; e-mail é opcional', () => {
+    expect(playoffsRosterProblem(roster())).toBeUndefined()
+    expect(playoffsRosterProblem([...roster(7), { name: ' ', email: '' }])).toBe('Preencha o nome dos 8 jogadores (faltam 1).')
+    expect(playoffsRosterProblem([...roster(7), { name: 'jogador 1', email: '' }])).toBe('Nome repetido: jogador 1.')
+    expect(playoffsRosterProblem([...roster(7), { name: 'Outro', email: 'J1@x.com' }])).toBe('E-mail repetido: J1@x.com.')
+    expect(playoffsRosterProblem([...roster(7), { name: 'Outro', email: 'sem-arroba' }])).toBe('E-mail inválido: sem-arroba.')
+  })
+
+  it('a lista que o jogador manda pelo site entra no inscrito com o mesmo e-mail; quem não foi inscrito não entra', () => {
+    const t = playoffs()
+    applyRegistrations(t, [
+      { playerId: 'conta-j3', name: 'J3', email: 'j3@x.com', updatedAt: '2026-12-18T10:00:00Z', decklist: '1 Sol Ring', commander: 'Kinnan, Bonder Prodigy' },
+      { playerId: 'conta-estranho', name: 'Estranho', email: 'outro@x.com', updatedAt: '2026-12-18T10:00:00Z' },
+    ])
+    expect(t.players).toHaveLength(8)
+    const j3 = t.players.find(p => p.email === 'j3@x.com')!
+    expect(j3).toMatchObject({ playerId: 'conta-j3', decklist: '1 Sol Ring', commander: 'Kinnan, Bonder Prodigy', source: 'manual' })
+  })
+
+  it('listas secretas para o organizador até o fim, só no Playoffs', () => {
+    const t = playoffs()
+    expect(listsHiddenFromOrganizer(t)).toBe(true)
+    t.status = 'finished'
+    expect(listsHiddenFromOrganizer(t)).toBe(false)
+    expect(listsHiddenFromOrganizer(createTournament())).toBe(false)
   })
 })

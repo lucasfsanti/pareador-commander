@@ -29,8 +29,9 @@ const hasPlayed = (t: Tournament, id: string) => t.rounds.some(r => r.pods.some(
 export function applyRegistrations(t: Tournament, regs: OnlineRegistration[], rng: Rng = Math.random): RegistrationChanges {
   const { changes, entrants } = applyOnline<Player, OnlineRegistration>({
     entrants: t.players,
-    // No top cut ou encerrado, ninguém novo entra; no Playoffs, só antes da rodada 1.
-    acceptsNew: t.status === 'registration' || (t.status === 'swiss' && !isPlayoffs(t)),
+    // No top cut ou encerrado, ninguém novo entra. No Playoffs, os 8 são inscritos pelo
+    // organizador: a inscrição online só liga a conta (pelo e-mail) e traz a lista do jogador.
+    acceptsNew: !isPlayoffs(t) && (t.status === 'registration' || t.status === 'swiss'),
     open: t.status === 'registration',
     hasPlayed: id => hasPlayed(t, id),
     add: reg => addPlayer(t, {

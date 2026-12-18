@@ -63,18 +63,35 @@
     <!-- Inscrição -->
     <section v-if="t.status === 'registration'" class="cg-block register">
       <div class="cg-block__head">
-        <h2 class="cg-h2">{{ myRegistration ? 'Sua inscrição' : 'Inscrição' }}</h2>
-        <span v-if="myRegistration" class="cg-chip cg-chip--ok"><UIcon name="ic:round-check" />Inscrito</span>
+        <h2 class="cg-h2">{{ playoffsEvent ? (myEntryId ? 'Sua lista' : 'Jogadores inscritos pelo organizador') : myRegistration ? 'Sua inscrição' : 'Inscrição' }}</h2>
+        <span v-if="myRegistration || (playoffsEvent && myEntryId)" class="cg-chip cg-chip--ok"><UIcon name="ic:round-check" />Inscrito</span>
       </div>
 
       <div v-if="!cloud.session.value" class="cg-block__body register__cta">
-        <p class="cg-muted">Entre ou crie sua conta para se inscrever. Seu nome e e-mail vêm do cadastro — nas próximas vezes, é só mandar a lista.</p>
+        <p v-if="playoffsEvent" class="cg-muted">
+          Neste Playoffs, os 8 jogadores foram inscritos pelo organizador. Se você é um deles, entre com a conta do e-mail que
+          deu ao organizador para mandar a sua lista. Ela fica secreta até o fim do torneio, para todos.
+        </p>
+        <p v-else class="cg-muted">Entre ou crie sua conta para se inscrever. Seu nome e e-mail vêm do cadastro — nas próximas vezes, é só mandar a lista.</p>
         <UButton :to="`/conta?voltar=${encodeURIComponent(route.fullPath)}`" size="lg" icon="ic:round-login" label="Entrar ou criar conta" />
       </div>
 
-      <form v-else class="cg-block__body space-y-4" @submit.prevent="register">
+      <!-- Playoffs: só os 8 inscritos pelo organizador mandam a lista; quem não está entre eles não se inscreve. -->
+      <div v-else-if="playoffsEvent && !myEntryId" class="cg-block__body">
         <p class="cg-muted">
-          Inscrevendo como <strong>{{ cloud.profile.value?.name ?? '…' }}</strong>
+          Neste Playoffs, os 8 jogadores foram inscritos pelo organizador, e a sua conta
+          ({{ cloud.session.value.user.email }}) não está entre eles. Se você vai jogar, peça ao organizador para usar este
+          e-mail na sua inscrição e volte aqui para mandar a lista.
+        </p>
+      </div>
+
+      <form v-else class="cg-block__body space-y-4" @submit.prevent="register">
+        <p v-if="playoffsEvent" class="cg-muted">
+          Você foi inscrito pelo organizador. Mande ou troque a lista que vai jogar até a rodada 1 ser pareada: ela fica secreta
+          até o fim do torneio, para todos, inclusive o organizador.
+        </p>
+        <p class="cg-muted">
+          {{ playoffsEvent ? 'Mandando a lista como' : 'Inscrevendo como' }} <strong>{{ cloud.profile.value?.name ?? '…' }}</strong>
           ({{ cloud.session.value.user.email }}) · <NuxtLink to="/conta" class="underline">alterar nome</NuxtLink>
         </p>
         <UFormField v-if="myDecks.length" label="Usar uma lista que você já inscreveu" help="A lista escolhida aparece no campo abaixo; confira ou edite antes de se inscrever.">
@@ -117,12 +134,12 @@
           <PlayerName :name="cloud.profile.value?.name ?? ''" :commander="formCommander" />
         </div>
         <div class="flex flex-wrap justify-end gap-2 pt-2">
-          <UButton v-if="myRegistration" variant="outline" color="error" icon="ic:round-cancel" label="Cancelar inscrição" :loading="saving" @click="withdraw" />
+          <UButton v-if="myRegistration && !playoffsEvent" variant="outline" color="error" icon="ic:round-cancel" label="Cancelar inscrição" :loading="saving" @click="withdraw" />
           <UButton
             type="submit"
             size="lg"
-            :icon="myRegistration ? 'ic:round-save' : 'ic:round-how-to-reg'"
-            :label="myRegistration ? 'Atualizar inscrição' : 'Inscrever-me'"
+            :icon="myRegistration ? 'ic:round-save' : playoffsEvent ? 'ic:round-send' : 'ic:round-how-to-reg'"
+            :label="playoffsEvent ? (myRegistration ? 'Atualizar lista' : 'Enviar lista') : myRegistration ? 'Atualizar inscrição' : 'Inscrever-me'"
             :loading="saving"
             :disabled="!!deck?.errors.length || checkingNames || !deckUrlCheck.ok || !cloud.profile.value"
           />
@@ -328,6 +345,8 @@ const myEntryId = computed(() => {
 })
 
 const round = computed(() => (t.value ? currentRound(t.value) : undefined))
+/** Playoffs: os 8 são inscritos pelo organizador; pela página, o jogador só manda a lista. */
+const playoffsEvent = computed(() => (t.value ? isPlayoffs(t.value) : false))
 const live = computed(() => !!round.value && t.value?.status !== 'finished' && t.value?.status !== 'registration')
 const myPod = computed<Pod | undefined>(() => (myEntryId.value ? round.value?.pods.find(p => p.playerIds.includes(myEntryId.value!)) : undefined))
 const mySeat = computed(() => (myPod.value && myEntryId.value ? myPod.value.playerIds.indexOf(myEntryId.value) + 1 : 0))
@@ -505,7 +524,8 @@ async function register() {
       deck_url: (deckUrlCheck.value.ok && deckUrlCheck.value.url) || null,
     })
     if (e) throw new Error(e.message)
-    toast.add({ title: myRegistration.value ? 'Inscrição atualizada' : 'Inscrição feita!', description: t.value?.settings.name, color: 'success' })
+    const done = playoffsEvent.value ? (myRegistration.value ? 'Lista atualizada' : 'Lista enviada') : myRegistration.value ? 'Inscrição atualizada' : 'Inscrição feita!'
+    toast.add({ title: done, description: t.value?.settings.name, color: 'success' })
     await Promise.all([loadMyRegistration(), refresh()])
   }
   catch (e) {
