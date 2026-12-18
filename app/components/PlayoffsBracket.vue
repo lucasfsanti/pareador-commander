@@ -39,7 +39,7 @@ import type { Tournament } from '~/domain/types'
 
 const props = defineProps<{
   tournament: Tournament
-  /** Versão densa, para o telão. */
+  /** Versão menor (sem a arte dos comandantes ocupar tanto espaço). */
   compact?: boolean
 }>()
 
@@ -90,18 +90,6 @@ const rowClass = (slot: BracketSlot) => ({
 .bracket__row--out { opacity: .6; }
 /* No celular, só "→ final" fica: o nome cabe inteiro e quem saiu já aparece apagado. */
 @media (max-width: 600px) { .bracket__next-out { display: none; } }
-
-/* Telão: mais denso, para as três fases caberem em 1366×768 sem rolar. */
-.bracket--compact { gap: 26px; }
-.bracket--compact .bracket__col { gap: 8px; }
-.bracket--compact .bracket__head { padding: 6px 14px; }
-.bracket--compact .bracket__head .cg-h3 { font-size: clamp(16px, 1.3vw, 24px); }
-.bracket--compact .bracket__legend { display: none; }
-/* Quem saiu já aparece apagado: fica só "→ final", e os nomes cabem inteiros. */
-.bracket--compact .bracket__next-out { display: none; }
-.bracket--compact .bracket__row { min-height: 0; }
-.bracket--compact .bracket__empty { margin: 5px 10px; min-height: 30px; }
-.bracket--compact .bracket__table { border-radius: 20px; }
 .bracket__empty {
   display: flex; align-items: center; margin: 8px 12px; padding: 0 12px; min-height: 36px;
   border: 2px dashed var(--lilas); border-radius: 10px; color: var(--tinta-2); font-size: 13px;
