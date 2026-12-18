@@ -1,5 +1,8 @@
 <template>
-  <UButton v-if="available" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" class="w-20 justify-center" @click="emit('open')" />
+  <UTooltip v-if="secret" :text="available ? 'O jogador mandou a lista. Ela fica secreta até o fim do torneio.' : 'O jogador ainda não mandou a lista.'">
+    <UButton size="xs" variant="outline" :label="available ? 'Enviada' : 'Sem lista'" class="w-20 justify-center px-1 whitespace-nowrap" disabled />
+  </UTooltip>
+  <UButton v-else-if="available" size="xs" variant="outline" icon="ic:round-visibility" label="Lista" class="w-20 justify-center" @click="emit('open')" />
   <UButton v-else size="xs" variant="outline" label="Sem lista" class="w-20 justify-center px-1 whitespace-nowrap" disabled />
 </template>
 
@@ -11,9 +14,14 @@
  * ficarem alinhadas; "Sem lista", sem ícone, com menos margem interna para caber.
  *
  * Onde as listas ainda são secretas (torneio não encerrado, para o público),
- * a página não mostra o botão: "Sem lista" ali seria falso.
+ * a página não mostra o botão: "Sem lista" ali seria falso. No Playoffs, nem o
+ * organizador vê as listas antes do fim (`secret`): "Enviada" ou "Sem lista", desativados.
  */
-defineProps<{ available: boolean }>()
+defineProps<{
+  available: boolean
+  /** Lista secreta também para quem vê a página (Playoffs antes do fim): diz só se foi enviada. */
+  secret?: boolean
+}>()
 const emit = defineEmits<{ open: [] }>()
 </script>
 

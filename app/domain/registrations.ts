@@ -11,6 +11,7 @@
  *   inscrições ainda estiverem abertas.
  */
 import { applyRegistrations as applyOnline, type OnlineRegistrationBase, type RegistrationChanges as Changes } from '@countergamehouse/libs/evento/registrations'
+import { isPlayoffs } from './playoffs'
 import { addPlayer } from './tournament'
 import type { Player, Rng, Tournament } from './types'
 
@@ -28,8 +29,9 @@ const hasPlayed = (t: Tournament, id: string) => t.rounds.some(r => r.pods.some(
 export function applyRegistrations(t: Tournament, regs: OnlineRegistration[], rng: Rng = Math.random): RegistrationChanges {
   const { changes, entrants } = applyOnline<Player, OnlineRegistration>({
     entrants: t.players,
-    // No top cut ou encerrado, ninguém novo entra.
-    acceptsNew: t.status !== 'top' && t.status !== 'finished',
+    // No top cut ou encerrado, ninguém novo entra. No Playoffs, os 8 são inscritos pelo
+    // organizador: a inscrição online só liga a conta (pelo e-mail) e traz a lista do jogador.
+    acceptsNew: !isPlayoffs(t) && (t.status === 'registration' || t.status === 'swiss'),
     open: t.status === 'registration',
     hasPlayed: id => hasPlayed(t, id),
     add: reg => addPlayer(t, {

@@ -12,7 +12,7 @@
         <h1 class="cg-h1 ev-hero__name">{{ t.settings.name }}</h1>
         <p class="cg-h1 cg-outline-y ev-wide" aria-hidden="true">{{ formatDateTitle(t.settings.date) }}</p>
         <p class="cg-lede cg-hero__lede ev-wide">
-          {{ playerCount }} {{ playerCount === 1 ? 'jogador' : 'jogadores' }} · {{ t.settings.swissRounds }} rodadas de {{ t.settings.roundMinutes }} min{{ topLabel }}
+          {{ playerCount }} {{ playerCount === 1 ? 'jogador' : 'jogadores' }} · {{ roundsSummary(t) }}{{ topLabel }}
         </p>
       </div>
       <div class="cg-hero__acts ev-hero__acts">
@@ -31,7 +31,7 @@
     <section v-if="myPod && round && t.status !== 'finished'" class="cg-block cg-block--yellow mine">
       <div class="mine__head">
         <span class="cg-kicker">Sua mesa · {{ round.label }}</span>
-        <b class="mine__table cg-num">{{ myPod.bye ? 'Bye' : `Mesa ${myPod.table}` }}</b>
+        <b class="mine__table cg-num">{{ podTitle(myPod) }}</b>
         <span v-if="!myPod.bye" class="mine__seat">Você joga em {{ mySeat }}º</span>
       </div>
       <!-- Os jogadores lançam o resultado da mesa; sem contestação, vale sem o organizador. -->
@@ -63,18 +63,35 @@
     <!-- Inscrição -->
     <section v-if="t.status === 'registration'" class="cg-block register">
       <div class="cg-block__head">
-        <h2 class="cg-h2">{{ myRegistration ? 'Sua inscrição' : 'Inscrição' }}</h2>
-        <span v-if="myRegistration" class="cg-chip cg-chip--ok"><UIcon name="ic:round-check" />Inscrito</span>
+        <h2 class="cg-h2">{{ playoffsEvent ? (myEntryId ? 'Sua lista' : 'Jogadores inscritos pelo organizador') : myRegistration ? 'Sua inscrição' : 'Inscrição' }}</h2>
+        <span v-if="myRegistration || (playoffsEvent && myEntryId)" class="cg-chip cg-chip--ok"><UIcon name="ic:round-check" />Inscrito</span>
       </div>
 
       <div v-if="!cloud.session.value" class="cg-block__body register__cta">
-        <p class="cg-muted">Entre ou crie sua conta para se inscrever. Seu nome e e-mail vêm do cadastro — nas próximas vezes, é só mandar a lista.</p>
+        <p v-if="playoffsEvent" class="cg-muted">
+          Neste Playoffs, os 8 jogadores foram inscritos pelo organizador. Se você é um deles, entre com a conta do e-mail que
+          deu ao organizador para mandar a sua lista. Ela fica secreta até o fim do torneio, para todos.
+        </p>
+        <p v-else class="cg-muted">Entre ou crie sua conta para se inscrever. Seu nome e e-mail vêm do cadastro — nas próximas vezes, é só mandar a lista.</p>
         <UButton :to="`/conta?voltar=${encodeURIComponent(route.fullPath)}`" size="lg" icon="ic:round-login" label="Entrar ou criar conta" />
       </div>
 
-      <form v-else class="cg-block__body space-y-4" @submit.prevent="register">
+      <!-- Playoffs: só os 8 inscritos pelo organizador mandam a lista; quem não está entre eles não se inscreve. -->
+      <div v-else-if="playoffsEvent && !myEntryId" class="cg-block__body">
         <p class="cg-muted">
-          Inscrevendo como <strong>{{ cloud.profile.value?.name ?? '…' }}</strong>
+          Neste Playoffs, os 8 jogadores foram inscritos pelo organizador, e a sua conta
+          ({{ cloud.session.value.user.email }}) não está entre eles. Se você vai jogar, peça ao organizador para usar este
+          e-mail na sua inscrição e volte aqui para mandar a lista.
+        </p>
+      </div>
+
+      <form v-else class="cg-block__body space-y-4" @submit.prevent="register">
+        <p v-if="playoffsEvent" class="cg-muted">
+          Você foi inscrito pelo organizador. Mande ou troque a lista que vai jogar até a rodada 1 ser pareada: ela fica secreta
+          até o fim do torneio, para todos, inclusive o organizador.
+        </p>
+        <p class="cg-muted">
+          {{ playoffsEvent ? 'Mandando a lista como' : 'Inscrevendo como' }} <strong>{{ cloud.profile.value?.name ?? '…' }}</strong>
           ({{ cloud.session.value.user.email }}) · <NuxtLink to="/conta" class="underline">alterar nome</NuxtLink>
         </p>
         <UFormField v-if="myDecks.length" label="Usar uma lista que você já inscreveu" help="A lista escolhida aparece no campo abaixo; confira ou edite antes de se inscrever.">
@@ -117,12 +134,12 @@
           <PlayerName :name="cloud.profile.value?.name ?? ''" :commander="formCommander" />
         </div>
         <div class="flex flex-wrap justify-end gap-2 pt-2">
-          <UButton v-if="myRegistration" variant="outline" color="error" icon="ic:round-cancel" label="Cancelar inscrição" :loading="saving" @click="withdraw" />
+          <UButton v-if="myRegistration && !playoffsEvent" variant="outline" color="error" icon="ic:round-cancel" label="Cancelar inscrição" :loading="saving" @click="withdraw" />
           <UButton
             type="submit"
             size="lg"
-            :icon="myRegistration ? 'ic:round-save' : 'ic:round-how-to-reg'"
-            :label="myRegistration ? 'Atualizar inscrição' : 'Inscrever-me'"
+            :icon="myRegistration ? 'ic:round-save' : playoffsEvent ? 'ic:round-send' : 'ic:round-how-to-reg'"
+            :label="playoffsEvent ? (myRegistration ? 'Atualizar lista' : 'Enviar lista') : myRegistration ? 'Atualizar inscrição' : 'Inscrever-me'"
             :loading="saving"
             :disabled="!!deck?.errors.length || checkingNames || !deckUrlCheck.ok || !cloud.profile.value"
           />
@@ -186,6 +203,8 @@
       :champion-id="t.championId"
       :finalists="t.status === 'finished' ? finalistIds(t) : undefined"
       :final="t.status === 'finished' && !!finalCutLine(t)"
+      :playoffs="isPlayoffs(t)"
+      :consolation-winner="consolationWinnerId(t)"
       :floor="t.settings.opponentWinFloor"
       :placement="t.settings.scoring.type === 'placement'"
     />
@@ -233,11 +252,11 @@ import { useDeckNameCheck } from '~/composables/useCardNames'
 import { checkDeckUrl, looksLikeDeckUrl, normalizeDeckUrl } from '~/domain/deckUrl'
 import { importableLink, parseDeckLink } from '~~/supabase/functions/_shared/importar-deck'
 import { decklistsText } from '~/domain/exporters'
-import { finalCutLine, finalistIds, finalStandings, recordsBeforeRounds } from '~/domain/standings'
-import { effectiveTopCut } from '~/domain/topcut'
+import { consolationWinnerId, finalCutLine, finalistIds, finalStandings, recordsBeforeRounds } from '~/domain/standings'
+import { isPlayoffs } from '~/domain/playoffs'
 import { coalesce, pollDue, POLL_FALLBACK_MS, type LiveTable } from '~/domain/liveSync'
 import type { ResultReport } from '~/domain/resultReports'
-import { activePlayers, currentRound, resultKindFor } from '~/domain/tournament'
+import { currentRound, podTitle, resultKindFor, roundsSummary, topCutSize } from '~/domain/tournament'
 import type { Pod, PodResult, Tournament } from '~/domain/types'
 
 const DECK_PLACEHOLDER = 'Commander\n1 Kinnan, Bonder Prodigy (IKO) 192\n\nDeck\n1 Arcane Signet (ELD) 331\n1 Sol Ring (C21) 263\n…'
@@ -326,6 +345,8 @@ const myEntryId = computed(() => {
 })
 
 const round = computed(() => (t.value ? currentRound(t.value) : undefined))
+/** Playoffs: os 8 são inscritos pelo organizador; pela página, o jogador só manda a lista. */
+const playoffsEvent = computed(() => (t.value ? isPlayoffs(t.value) : false))
 const live = computed(() => !!round.value && t.value?.status !== 'finished' && t.value?.status !== 'registration')
 const myPod = computed<Pod | undefined>(() => (myEntryId.value ? round.value?.pods.find(p => p.playerIds.includes(myEntryId.value!)) : undefined))
 const mySeat = computed(() => (myPod.value && myEntryId.value ? myPod.value.playerIds.indexOf(myEntryId.value) + 1 : 0))
@@ -503,7 +524,8 @@ async function register() {
       deck_url: (deckUrlCheck.value.ok && deckUrlCheck.value.url) || null,
     })
     if (e) throw new Error(e.message)
-    toast.add({ title: myRegistration.value ? 'Inscrição atualizada' : 'Inscrição feita!', description: t.value?.settings.name, color: 'success' })
+    const done = playoffsEvent.value ? (myRegistration.value ? 'Lista atualizada' : 'Lista enviada') : myRegistration.value ? 'Inscrição atualizada' : 'Inscrição feita!'
+    toast.add({ title: done, description: t.value?.settings.name, color: 'success' })
     await Promise.all([loadMyRegistration(), refresh()])
   }
   catch (e) {
@@ -583,10 +605,10 @@ const pastRounds = computed(() => {
 })
 const records = computed(() => (t.value ? recordsBeforeRounds(t.value) : new Map()))
 const lastSwiss = computed(() => t.value?.rounds.filter(r => r.stage === 'swiss').at(-1))
-const cutSize = computed(() => (t.value ? effectiveTopCut(t.value.settings.topCut, activePlayers(t.value).length) || undefined : undefined))
+const cutSize = computed(() => (t.value ? topCutSize(t.value) || undefined : undefined))
 const champion = computed(() => t.value?.players.find(p => p.id === t.value?.championId))
 const shareLabel = computed(() => (t.value?.status === 'finished' ? 'Link' : 'Compartilhar'))
-const topLabel = computed(() => (t.value?.settings.topCut ? ` · top ${t.value.settings.topCut}` : ''))
+const topLabel = computed(() => (t.value?.settings.topCut && !isPlayoffs(t.value) ? ` · top ${t.value.settings.topCut}` : ''))
 
 const tabs = computed(() => {
   const list: { label: string; icon: string; value: string }[] = []

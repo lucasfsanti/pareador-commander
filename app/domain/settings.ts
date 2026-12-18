@@ -17,6 +17,11 @@ export const DEFAULT_SETTINGS: TournamentSettings = {
 export const PAIRING_METHOD_OPTIONS: { value: PairingMethod; label: string; description: string }[] = [
   { value: 'swiss', label: 'Suíço', description: 'Rodada 1 sorteada; depois, mesas com pontuação parecida.' },
   { value: 'random', label: 'Aleatório', description: 'Mesas sorteadas a cada rodada (bom para eventos casuais).' },
+  {
+    value: 'playoffs',
+    label: 'Playoffs',
+    description: 'Exatamente 8 jogadores: 2 mesas de 4 e depois 2 mesas de 3 classificam 4 para a final; os outros 4 jogam a consolação.',
+  },
 ]
 
 export const INCOMPLETE_POD_OPTIONS: { value: IncompletePods; label: string; description: string }[] = [

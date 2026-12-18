@@ -8,19 +8,27 @@
         </div>
         <h1 class="cg-h1">Inscrição</h1>
         <p class="cg-lede cg-hero__lede">
-          {{ formatDate(t.settings.date) }} · {{ t.players.length }} inscritos · {{ withDeck }} com lista
+          {{ formatDate(t.settings.date) }} · {{ t.players.length }}{{ isPlayoffs(t) ? ` de ${PLAYOFFS_PLAYERS}` : '' }} inscritos · {{ withDeck }} {{ listsHidden ? 'mandaram a lista' : 'com lista' }}
         </p>
       </div>
       <div class="cg-hero__acts">
         <UButton v-if="cloud.isInCloud(t.id)" variant="outline" icon="ic:round-share" label="Link da inscrição" @click="sharePublic" />
         <EventLinkExportModal :players="activePlayersList" :file-base="fileBase" />
-        <UButton variant="outline" icon="ic:round-description" label="Baixar listas (.txt)" :disabled="!withDeck" @click="downloadDecklists" />
+        <UButton v-if="!listsHidden" variant="outline" icon="ic:round-description" label="Baixar listas (.txt)" :disabled="!withDeck" @click="downloadDecklists" />
         <UButton :to="`/torneio/${t.id}`" size="lg" icon="ic:round-table-restaurant" label="Ir para as rodadas" />
       </div>
     </section>
 
     <UAlert
-      v-if="cloud.enabled.value && t.status === 'registration'"
+      v-if="listsHidden"
+      color="info"
+      variant="subtle"
+      icon="ic:round-lock"
+      title="Playoffs: listas secretas até o fim"
+      description="Cada jogador manda a própria lista pela página do evento, entrando com a conta do e-mail informado aqui, até a rodada 1 ser pareada. Ninguém vê as listas antes do fim do torneio, nem o organizador: aqui aparece só quem já mandou."
+    />
+    <UAlert
+      v-else-if="cloud.enabled.value && t.status === 'registration'"
       color="info"
       variant="subtle"
       icon="ic:round-phone-iphone"
@@ -36,7 +44,7 @@
       variant="subtle"
       icon="ic:round-lock"
       title="Inscrições encerradas"
-      description="O torneio já está no top cut ou terminou. Ainda é possível corrigir nome, e-mail e lista dos inscritos."
+      :description="`${t.status === 'finished' ? 'O torneio terminou' : t.status === 'top' ? 'O torneio já está no top cut' : 'O Playoffs já começou'}. Ainda é possível corrigir nome, e-mail e lista dos inscritos.`"
     />
 
     <div class="reg">
@@ -63,9 +71,15 @@
           <UFormField label="Nome" required>
             <UInput ref="nameInput" v-model="form.name" size="lg" class="w-full" placeholder="Nome do jogador" autocomplete="off" :disabled="nameLocked" />
           </UFormField>
-          <UFormField label="E-mail (Wizards Account)" help="Use o e-mail da conta Wizards para o jogador ser reconhecido no EventLink.">
+          <UFormField
+            :label="listsHidden ? 'E-mail' : 'E-mail (Wizards Account)'"
+            :help="listsHidden
+              ? 'Use o e-mail da conta do jogador no site: é com ela que ele manda a lista pela página do evento.'
+              : 'Use o e-mail da conta Wizards para o jogador ser reconhecido no EventLink.'"
+          >
             <UInput v-model="form.email" size="lg" type="email" class="w-full" placeholder="jogador@email.com" autocomplete="off" :disabled="nameLocked" />
           </UFormField>
+          <template v-if="!listsHidden">
           <DeckUrlField
             ref="deckUrlField"
             v-model="form.deckUrl"
@@ -81,6 +95,7 @@
           </UFormField>
 
           <DeckCheck v-if="deck" :deck="deck" />
+          </template>
 
 
           <UFormField v-if="!deck?.commanders.length" label="Comandante" help="Opcional quando a lista não identifica o comandante. Busque e escolha na lista do Scryfall; para partner ou Background, escolha os dois.">
@@ -122,12 +137,12 @@
           <PlayerName :player="p" :sub="[p.email || 'sem e-mail', commanderLabel(p.commander)].filter(Boolean).join(' · ')">
             <template #tags>
               <span v-if="p.source === 'online'" class="cg-tag cg-tag--mana">online</span>
-              <span v-if="deckStatus(p).kind === 'ok'" class="cg-tag cg-tag--dark">lista ok</span>
-              <span v-else-if="deckStatus(p).kind === 'warn'" class="cg-tag cg-tag--warn">{{ deckStatus(p).count }} aviso(s)</span>
+              <span v-if="!listsHidden && deckStatus(p).kind === 'ok'" class="cg-tag cg-tag--dark">lista ok</span>
+              <span v-else-if="!listsHidden && deckStatus(p).kind === 'warn'" class="cg-tag cg-tag--warn">{{ deckStatus(p).count }} aviso(s)</span>
             </template>
           </PlayerName>
           <div class="urow__acts">
-            <DeckListButton :available="!!(p.decklist || p.deckUrl)" @open="viewing = p" />
+            <DeckListButton :available="!!(p.decklist || p.deckUrl)" :secret="listsHidden" @open="viewing = p" />
             <UButton size="xs" variant="outline" icon="ic:round-edit" label="Editar" @click="edit(p)" />
             <UButton
               v-if="!hasPlayed(p.id)"
@@ -164,6 +179,7 @@ import { useDeckNameCheck } from '~/composables/useCardNames'
 import { checkDeckUrl, looksLikeDeckUrl, normalizeDeckUrl } from '~/domain/deckUrl'
 import { importableLink, parseDeckLink } from '~~/supabase/functions/_shared/importar-deck'
 import { decklistsText } from '~/domain/exporters'
+import { isPlayoffs, listsHiddenFromOrganizer, PLAYOFFS_PLAYERS } from '~/domain/playoffs'
 import { activePlayers, addPlayer, findDuplicate, removePlayer } from '~/domain/tournament'
 import type { Player } from '~/domain/types'
 
@@ -187,7 +203,9 @@ const parsedDeck = computed(() => (form.decklist.trim() ? parseArenaDecklist(for
 // A lista com os nomes das cartas conferidos no Scryfall (português ou inglês).
 const { deck, checking: checkingNames } = useDeckNameCheck(parsedDeck)
 const deckUrlCheck = computed(() => checkDeckUrl(form.deckUrl))
-const canRegister = computed(() => t.value?.status === 'registration' || t.value?.status === 'swiss')
+/** Playoffs antes do fim: nem o organizador vê ou edita as listas (o jogador manda a dele pelo site). */
+const listsHidden = computed(() => (t.value ? listsHiddenFromOrganizer(t.value) : false))
+const canRegister = computed(() => t.value?.status === 'registration' || (t.value?.status === 'swiss' && !isPlayoffs(t.value)))
 const activePlayersList = computed(() => (t.value ? activePlayers(t.value) : []))
 const withDeck = computed(() => t.value?.players.filter(p => p.decklist || p.deckUrl).length ?? 0)
 const fileBase = computed(() => `${slugify(t.value?.settings.name ?? 'torneio')}-${t.value?.settings.date}`)
@@ -289,11 +307,13 @@ async function save() {
   const tournament = t.value!
   saving.value = true
   try {
+    const editing = editingId.value ? tournament.players.find(p => p.id === editingId.value) : undefined
     const data = {
       name: form.name.trim(),
       email: form.email.trim() || undefined,
-      decklist: form.decklist.trim() || undefined,
-      deckUrl: deckUrlCheck.value.ok ? deckUrlCheck.value.url : undefined,
+      // Listas secretas (Playoffs): o formulário não as mostra, então a lista e o link do jogador ficam como estão.
+      decklist: listsHidden.value ? editing?.decklist : form.decklist.trim() || undefined,
+      deckUrl: listsHidden.value ? editing?.deckUrl : deckUrlCheck.value.ok ? deckUrlCheck.value.url : undefined,
       // Só nomes que o Scryfall reconhece como comandante, gravados com o nome oficial.
       commander: await canonicalCommander(deck.value?.commanders.length ? deck.value.commanders : splitCommanders(form.commander)),
     }
@@ -337,9 +357,10 @@ function edit(p: Player) {
   editingId.value = p.id
   form.name = p.name
   form.email = p.email ?? ''
-  form.decklist = p.decklist ?? ''
-  form.deckUrl = p.deckUrl ?? ''
-  form.commander = p.decklist ? '' : p.commander ?? ''
+  // Listas secretas: o formulário não recebe a lista nem o link; o comandante (público) pode ser corrigido.
+  form.decklist = listsHidden.value ? '' : p.decklist ?? ''
+  form.deckUrl = listsHidden.value ? '' : p.deckUrl ?? ''
+  form.commander = p.decklist && !listsHidden.value ? '' : p.commander ?? ''
 }
 
 function hasPlayed(id: string) {
