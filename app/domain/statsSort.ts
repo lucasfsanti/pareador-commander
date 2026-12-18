@@ -36,7 +36,7 @@ export type PlayerSortKey = 'name' | 'tournaments' | 'titles' | 'top_cuts' | 're
 export type CommanderSortKey = 'commander' | 'entries' | 'players' | 'titles' | 'top_cuts' | 'win_rate'
 
 /**
- * Desempate das colunas de vitórias e aproveitamento: quem jogou mais mesas vem
+ * Desempate das colunas de vitórias e aproveitamento (não do V-E-D): quem jogou mais mesas vem
  * antes, nos dois sentidos (no menor aproveitamento, o mais confirmado primeiro).
  */
 const MORE_MATCHES = [{ value: (r: { matches: number }) => r.matches, dir: 'desc' as const }]
@@ -48,8 +48,9 @@ export const PLAYER_COLUMNS: SortColumns<PlayerStatsRow, PlayerSortKey> = {
   tournaments: { value: p => p.tournaments },
   titles: { value: p => p.titles },
   top_cuts: { value: p => p.top_cuts },
-  // V-E-D: pelas vitórias; no empate, quem jogou mais mesas.
-  record: { value: p => p.wins, then: MORE_MATCHES },
+  // V-E-D: mais vitórias; no empate, mais empates e menos derrotas. (Mesas não desempatam
+  // aqui: com V, E e D iguais, as mesas também são iguais.)
+  record: { value: p => [p.wins, p.draws, -p.losses] },
   // Aproveitamento; no empate, quem jogou mais mesas. Quem não jogou fica no fim.
   win_rate: { value: p => winRate(p.wins, p.matches), then: MORE_MATCHES },
   last_played: { value: p => dateValue(p.last_played) },
@@ -106,7 +107,7 @@ export const COMMANDER_PLAYER_COLUMNS: SortColumns<PlayerRecord, CommanderPlayer
   name: { value: p => p.name, firstDir: 'asc' },
   tournaments: { value: p => [p.tournaments, winRate(p.wins, p.matches), p.matches] },
   titles: { value: p => p.titles },
-  record: { value: p => p.wins, then: MORE_MATCHES },
+  record: { value: p => [p.wins, p.draws, -p.losses] },
   win_rate: { value: p => winRate(p.wins, p.matches), then: MORE_MATCHES },
 }
 export const COMMANDER_PLAYER_SORT: SortState<CommanderPlayerSortKey> = { key: 'tournaments', dir: 'desc' }

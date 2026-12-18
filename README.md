@@ -125,8 +125,8 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
     (`/eventos`: abertos, ao vivo, encerrados, jogadores, comandantes) e de cada **jogador** (`/jogador/:id`).
     As tabelas de Jogadores e Comandantes ordenam por qualquer coluna ao clicar no cabeçalho (números do maior
     para o menor e nomes de A a Z no primeiro clique; o seguinte inverte; empates pelo nome; quem não jogou
-    fica no fim do aproveitamento). Em vitórias, V-E-D e aproveitamento, o empate vai para quem jogou mais
-    mesas, nos dois sentidos. Começam pela ordem de antes: mais torneios / mais decks. Na página de cada
+    fica no fim do aproveitamento). Em vitórias e aproveitamento, o empate vai para quem jogou mais mesas,
+    nos dois sentidos; o V-E-D desempata por mais empates e depois menos derrotas. Começam pela ordem de antes: mais torneios / mais decks. Na página de cada
     comandante, "Contra cada comandante" (ex.: win rate do menor para o maior mostra os piores confrontos) e
     Jogadores também ordenam pelo cabeçalho. A classificação dos torneios não: ali a ordem é a regra do torneio.
     E-mails ficam visíveis só para organizadores.

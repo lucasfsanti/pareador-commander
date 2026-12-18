@@ -67,15 +67,15 @@ describe('tabela de Jogadores', () => {
     expect(names(sortPlayers(rows, { key: 'win_rate', dir: 'asc' }))).toEqual(['Metade 8', 'Metade 2', 'Tudo', 'Sem mesas'])
   })
 
-  it('V-E-D: pelas vitórias e, no empate, mais mesas primeiro nos dois sentidos', () => {
+  it('V-E-D: mais vitórias, depois mais empates, depois menos derrotas', () => {
     const rows = [
       player('A', { wins: 3, draws: 0, losses: 1, matches: 4 }),
       player('B', { wins: 3, draws: 1, losses: 5, matches: 9 }),
       player('C', { wins: 3, draws: 1, losses: 2, matches: 6 }),
       player('D', { wins: 5, draws: 0, losses: 9, matches: 14 }),
     ]
-    expect(names(sortPlayers(rows, { key: 'record', dir: 'desc' }))).toEqual(['D', 'B', 'C', 'A'])
-    expect(names(sortPlayers(rows, { key: 'record', dir: 'asc' }))).toEqual(['B', 'C', 'A', 'D'])
+    expect(names(sortPlayers(rows, { key: 'record', dir: 'desc' }))).toEqual(['D', 'C', 'B', 'A'])
+    expect(names(sortPlayers(rows, { key: 'record', dir: 'asc' }))).toEqual(['A', 'B', 'C', 'D'])
   })
 
   it('último torneio: mais recente primeiro, sem data no fim', () => {
