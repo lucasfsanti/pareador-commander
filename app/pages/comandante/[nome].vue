@@ -38,12 +38,12 @@
         <table class="cg-table">
           <thead>
             <tr>
-              <th>Adversário</th>
-              <th class="num">Mesas</th>
-              <th class="num" :title="`Mesas vencidas por ${commanderLabel(commander)}`">Vitórias</th>
-              <th class="num" title="Mesas vencidas pelo adversário">Derrotas p/ ele</th>
-              <th class="num">Empates</th>
-              <th class="num" :title="`Mesas vencidas por ${commanderLabel(commander)} / mesas juntos`">Win rate</th>
+              <SortTh v-model:sort="matchupSort" label="Adversário" sort-key="opponent" first-dir="asc" />
+              <SortTh v-model:sort="matchupSort" label="Mesas" sort-key="matches" num />
+              <SortTh v-model:sort="matchupSort" label="Vitórias" sort-key="wins" num :title="`Mesas vencidas por ${commanderLabel(commander)}`" />
+              <SortTh v-model:sort="matchupSort" label="Derrotas p/ ele" sort-key="opponent_wins" num title="Mesas vencidas pelo adversário" />
+              <SortTh v-model:sort="matchupSort" label="Empates" sort-key="draws" num />
+              <SortTh v-model:sort="matchupSort" label="Win rate" sort-key="win_rate" num :title="`Mesas vencidas por ${commanderLabel(commander)} / mesas juntos`" />
             </tr>
           </thead>
           <tbody>
@@ -123,11 +123,11 @@
           <table class="cg-table cg-table--compact">
             <thead>
               <tr>
-                <th>Jogador</th>
-                <th class="num" title="Torneios com o comandante">Torn.</th>
-                <th class="num hide-sm">Títulos</th>
-                <th class="num" title="Vitórias-Empates-Derrotas com o comandante, incluindo o top cut">V-E-D</th>
-                <th class="num" title="Mesas vencidas / mesas jogadas com o comandante">Win rate</th>
+                <SortTh v-model:sort="playerSort" label="Jogador" sort-key="name" first-dir="asc" />
+                <SortTh v-model:sort="playerSort" label="Torn." sort-key="tournaments" num title="Torneios com o comandante" />
+                <SortTh v-model:sort="playerSort" label="Títulos" sort-key="titles" num class="hide-sm" />
+                <SortTh v-model:sort="playerSort" label="V-E-D" sort-key="record" num title="Vitórias-Empates-Derrotas com o comandante, incluindo o top cut" />
+                <SortTh v-model:sort="playerSort" label="Win rate" sort-key="win_rate" num title="Mesas vencidas / mesas jogadas com o comandante" />
               </tr>
             </thead>
             <tbody>
@@ -190,6 +190,7 @@
 import { commanderPath, commanderSummary, compareByTournamentAndResult, listStats, playerRecords, type Matchup, type SeatRow } from '~/domain/commanderStats'
 import { commanderLabel, splitCommanders } from '~/domain/commanders'
 import { collectTags } from '@countergamehouse/libs/evento/tags'
+import { COMMANDER_PLAYER_SORT, MATCHUP_SORT, sortCommanderPlayers, sortMatchups } from '~/domain/statsSort'
 
 interface EntryRow {
   tournament_id: string
@@ -278,10 +279,19 @@ const lists = computed(() => listStats(finishedEntries.value.map(e => e.decklist
 const formatAverage = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 })
 const usage = (decks: number) => `${decks} de ${lists.value.total} ${lists.value.total === 1 ? 'lista' : 'listas'}`
 
+// Ordem escolhida pelo cabeçalho das tabelas (começa na de antes).
+const matchupSort = ref({ ...MATCHUP_SORT })
+const playerSort = ref({ ...COMMANDER_PLAYER_SORT })
+const sortedMatchups = computed(() => sortMatchups(matchups.value, matchupSort.value))
+const sortedPlayers = computed(() => sortCommanderPlayers(players.value, playerSort.value))
+
 // Paginação de cada bloco.
-const matchupPager = reactive(usePaged(matchups, 15))
+const matchupPager = reactive(usePaged(sortedMatchups, 15))
 const cardList = reactive(useShowMore(() => lists.value.cards, 30))
-const playerPager = reactive(usePaged(players, 15))
+const playerPager = reactive(usePaged(sortedPlayers, 15))
+// Ao reordenar, volta para a primeira página.
+watch(matchupSort, () => { matchupPager.page = 1 })
+watch(playerSort, () => { playerPager.page = 1 })
 const entryPager = reactive(usePaged(entries, 10))
 
 // Listas da página atual agrupadas por torneio (mais recente primeiro, melhor resultado no topo).
@@ -341,6 +351,7 @@ const viewing = ref<EntryRow | null>(null)
   .lrow__p { grid-column: 1 / -1; white-space: normal; }
   .lgroup { padding-left: 16px; }
   .cg-table--compact th, .cg-table--compact td { padding-left: 10px; padding-right: 10px; }
+  .cg-table--compact { --th-pad: 10px; }
   .hide-sm { display: none; }
 }
 .link { font-weight: 600; text-decoration: underline; text-decoration-color: var(--lilas); text-underline-offset: 3px; }

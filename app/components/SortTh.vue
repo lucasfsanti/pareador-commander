@@ -29,10 +29,11 @@ const ariaSort = computed(() => (active.value ? (sort.value.dir === 'asc' ? 'asc
 </script>
 
 <style scoped>
-th.sortable { padding: 0; }
-th.sortable.num { text-align: right; }
+/* O espaço fica no botão (área de clique inteira); tabelas compactas mudam com --th-pad. */
+.cg-table th.sortable { padding: 0; }
+.cg-table th.sortable.num { text-align: right; }
 .sort {
-  display: inline-flex; align-items: center; gap: 4px; height: 46px; padding: 0 14px;
+  display: inline-flex; align-items: center; gap: 4px; height: 46px; padding: 0 var(--th-pad, 14px);
   font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit;
   cursor: pointer; white-space: nowrap;
 }
@@ -41,4 +42,6 @@ th.sortable.num { text-align: right; }
 .sort.on { color: var(--amarelo); }
 .sort__icon { width: 16px; height: 16px; flex: none; opacity: .55; }
 .sort.on .sort__icon, .sort:hover .sort__icon { opacity: 1; }
+/* No celular, só a coluna escolhida mostra o ícone (as tabelas compactas não cabem com todos). */
+@media (max-width: 560px) { .sort:not(.on) .sort__icon { display: none; } }
 </style>

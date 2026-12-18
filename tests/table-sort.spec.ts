@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { nextSort, sortRows } from '../app/domain/tableSort'
-import { COMMANDER_SORT, PLAYER_SORT, sortCommanders, sortPlayers, type CommanderStatsRow, type PlayerStatsRow } from '../app/domain/statsSort'
+import type { Matchup, PlayerRecord } from '../app/domain/commanderStats'
+import {
+  COMMANDER_PLAYER_SORT, COMMANDER_SORT, MATCHUP_SORT, PLAYER_SORT,
+  sortCommanderPlayers, sortCommanders, sortMatchups, sortPlayers, type CommanderStatsRow, type PlayerStatsRow,
+} from '../app/domain/statsSort'
 
 function player(name: string, p: Partial<PlayerStatsRow> = {}): PlayerStatsRow {
   return { name, tournaments: 1, titles: 0, top_cuts: 0, last_played: '2026-12-01', matches: 4, wins: 1, draws: 0, losses: 3, ...p }
@@ -98,5 +102,33 @@ describe('tabela de Comandantes', () => {
     expect(by('top_cuts')).toBe('ABC')
     expect(by('win_rate')).toBe('BAC')
     expect(by('win_rate', 'asc')).toBe('ABC')
+  })
+})
+
+describe('página de um comandante', () => {
+  const m = (opponent: string, matches: number, wins: number, opponent_wins = 0, draws = 0): Matchup => ({ opponent, matches, wins, opponent_wins, draws })
+
+  it('"Contra cada comandante" começa como o banco: mais mesas, depois mais vitórias', () => {
+    const rows = [m('Kinnan, Bonder Prodigy', 4, 1), m('Atraxa, Grand Unifier', 6, 2), m('Najeela, the Blade-Blossom', 4, 3)]
+    expect(sortMatchups(rows, MATCHUP_SORT).map(r => r.opponent)).toEqual([
+      'Atraxa, Grand Unifier', 'Najeela, the Blade-Blossom', 'Kinnan, Bonder Prodigy',
+    ])
+  })
+
+  it('win rate do menor para o maior mostra os piores confrontos primeiro', () => {
+    const rows = [m('A', 10, 5, 3), m('B', 4, 0, 4), m('C', 2, 2), m('D', 8, 2, 5, 1)]
+    expect(sortMatchups(rows, { key: 'win_rate', dir: 'asc' }).map(r => r.opponent).join('')).toBe('BDAC')
+    expect(sortMatchups(rows, { key: 'win_rate', dir: 'desc' }).map(r => r.opponent).join('')).toBe('CADB')
+    expect(sortMatchups(rows, { key: 'opponent_wins', dir: 'desc' }).map(r => r.opponent).join('')).toBe('DBAC')
+    expect(sortMatchups(rows, { key: 'draws', dir: 'desc' }).map(r => r.opponent).join('')).toBe('DABC')
+  })
+
+  it('jogadores do comandante começam como playerRecords e ordenam pelo aproveitamento', () => {
+    const p = (name: string, tournaments: number, matches: number, wins: number, titles = 0): PlayerRecord =>
+      ({ player_id: name, name, tournaments, titles, matches, wins, draws: 0, losses: matches - wins })
+    const rows = [p('Caio', 2, 8, 2), p('Ana', 2, 8, 4), p('Bia', 1, 4, 4, 1), p('Davi', 3, 12, 3)]
+    expect(sortCommanderPlayers(rows, COMMANDER_PLAYER_SORT).map(r => r.name)).toEqual(['Davi', 'Ana', 'Caio', 'Bia'])
+    expect(sortCommanderPlayers(rows, { key: 'win_rate', dir: 'desc' }).map(r => r.name)).toEqual(['Bia', 'Ana', 'Davi', 'Caio'])
+    expect(sortCommanderPlayers(rows, { key: 'titles', dir: 'desc' }).map(r => r.name)).toEqual(['Bia', 'Ana', 'Caio', 'Davi'])
   })
 })
