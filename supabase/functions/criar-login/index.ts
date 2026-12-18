@@ -6,8 +6,8 @@
 // nasce confirmada e marcada para trocar a senha no primeiro acesso; o cadastro
 // do jogador (players / player_contacts) já fica ligado a ela. Nenhum e-mail é
 // enviado. Só organizadores (confere `is_organizer` com o token de quem pede).
-// Publicar (com a conferência do token do Supabase):
-//   supabase functions deploy criar-login
+// Publicar (a função confere o token ela mesma, pelo is_organizer):
+//   supabase functions deploy criar-login --no-verify-jwt
 // Veja docs/SUPABASE.md.
 import { handleCreateLogin, MUST_CHANGE_PASSWORD } from '../_shared/criar-login.ts'
 

@@ -223,11 +223,12 @@ a troca tira a marca da conta. Sem migração: a função usa a chave `service_r
 A senha temporária é um segredo da função (não vai para o código, que é público):
 
 ```bash
-supabase functions deploy criar-login
+supabase functions deploy criar-login --no-verify-jwt
 supabase secrets set SENHA_TEMPORARIA='a senha temporária'
 ```
 
-Publicada **com** a conferência do token (sem `--no-verify-jwt`): só quem está logado chama. Sem o
+Publicada com `--no-verify-jwt`, como as outras: a própria função confere o token, perguntando ao banco
+(`is_organizer`) com o token de quem chamou, então quem não é organizador recebe 403. Sem o
 segredo, a função responde que a criação de login ainda não está ativa. A senha temporária precisa
 seguir as regras de senha do projeto (**Authentication → Providers → Email**, tamanho mínimo).
 
