@@ -156,24 +156,31 @@ export function listsHiddenFromOrganizer(t: Pick<Tournament, 'settings' | 'statu
 export interface RosterEntry {
   name: string
   email: string
+  /** Jogador escolhido no cadastro do site (`players.id`): a inscrição já nasce ligada à conta. */
+  playerId?: string
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 /**
  * O que impede criar o Playoffs com estes jogadores (ou `undefined` se pode):
- * os 8 nomes preenchidos, sem nome nem e-mail repetidos. O e-mail é opcional,
- * mas é ele que liga o jogador à conta no site (para mandar a lista).
+ * os 8 escolhidos, sem jogador, nome (sem cadastro) nem e-mail repetidos. Quem vem
+ * do cadastro do site já fica ligado à conta (para mandar a lista).
  */
 export function playoffsRosterProblem(roster: RosterEntry[]): string | undefined {
   const filled = roster.filter(r => r.name.trim())
-  if (filled.length !== PLAYOFFS_PLAYERS) return `Preencha o nome dos ${PLAYOFFS_PLAYERS} jogadores (faltam ${PLAYOFFS_PLAYERS - filled.length}).`
+  if (filled.length !== PLAYOFFS_PLAYERS) return `Escolha os ${PLAYOFFS_PLAYERS} jogadores (faltam ${PLAYOFFS_PLAYERS - filled.length}).`
   const bad = filled.find(r => r.email.trim() && !EMAIL.test(r.email.trim()))
   if (bad) return `E-mail inválido: ${bad.email.trim()}.`
   const seen = new Set<string>()
   for (const r of filled) {
+    if (r.playerId) {
+      if (seen.has(`p:${r.playerId}`)) return `Jogador repetido: ${r.name.trim()}.`
+      seen.add(`p:${r.playerId}`)
+    }
+    // Dois cadastros diferentes podem ter o mesmo nome; sem cadastro, o nome é o que diferencia.
     const name = `n:${r.name.trim().toLowerCase()}`
-    if (seen.has(name)) return `Nome repetido: ${r.name.trim()}.`
+    if (!r.playerId && seen.has(name)) return `Nome repetido: ${r.name.trim()}.`
     seen.add(name)
     const email = r.email.trim().toLowerCase()
     if (email) {

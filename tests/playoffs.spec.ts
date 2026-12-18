@@ -202,10 +202,24 @@ describe('Playoffs: jogadores na criação e listas', () => {
 
   it('pede os 8 nomes, sem nome nem e-mail repetido; e-mail é opcional', () => {
     expect(playoffsRosterProblem(roster())).toBeUndefined()
-    expect(playoffsRosterProblem([...roster(7), { name: ' ', email: '' }])).toBe('Preencha o nome dos 8 jogadores (faltam 1).')
+    expect(playoffsRosterProblem([...roster(7), { name: ' ', email: '' }])).toBe('Escolha os 8 jogadores (faltam 1).')
     expect(playoffsRosterProblem([...roster(7), { name: 'jogador 1', email: '' }])).toBe('Nome repetido: jogador 1.')
     expect(playoffsRosterProblem([...roster(7), { name: 'Outro', email: 'J1@x.com' }])).toBe('E-mail repetido: J1@x.com.')
     expect(playoffsRosterProblem([...roster(7), { name: 'Outro', email: 'sem-arroba' }])).toBe('E-mail inválido: sem-arroba.')
+  })
+
+  it('jogadores do cadastro: o mesmo cadastro duas vezes é erro; homônimos de cadastros diferentes, não', () => {
+    const base = roster(6)
+    expect(playoffsRosterProblem([...base, { name: 'João', email: '', playerId: 'p1' }, { name: 'João', email: '', playerId: 'p2' }])).toBeUndefined()
+    expect(playoffsRosterProblem([...base, { name: 'João', email: '', playerId: 'p1' }, { name: 'João', email: '', playerId: 'p1' }])).toBe('Jogador repetido: João.')
+  })
+
+  it('o jogador escolhido no cadastro entra ligado à conta: a lista que ele manda entra nele', () => {
+    const t = createTournament({ pairing: { method: 'playoffs', incompletePods: 'threes', seating: 'balanced', avoidRematches: true } })
+    addPlayer(t, { name: 'Ana', playerId: 'conta-ana', source: 'manual' })
+    applyRegistrations(t, [{ playerId: 'conta-ana', name: 'Ana Souza', email: 'ana@x.com', updatedAt: '2026-12-18T10:00:00Z', decklist: '1 Sol Ring' }])
+    expect(t.players).toHaveLength(1)
+    expect(t.players[0]).toMatchObject({ name: 'Ana Souza', decklist: '1 Sol Ring' })
   })
 
   it('a lista que o jogador manda pelo site entra no inscrito com o mesmo e-mail; quem não foi inscrito não entra', () => {
