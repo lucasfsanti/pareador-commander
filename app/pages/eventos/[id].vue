@@ -177,6 +177,9 @@
       </p>
     </section>
 
+    <!-- Chave do Playoffs -->
+    <PlayoffsBracket v-else-if="tab === 'bracket'" :tournament="t" />
+
     <!-- Classificação -->
     <StandingsTable
       v-else-if="tab === 'standings'"
@@ -594,6 +597,8 @@ const tabs = computed(() => {
   const list: { label: string; icon: string; value: string }[] = []
   if (live.value) list.push({ label: 'Rodada', icon: 'ic:round-table-restaurant', value: 'round' })
   if (t.value?.rounds.length) list.push({ label: 'Classificação', icon: 'ic:round-leaderboard', value: 'standings' })
+  // Playoffs: as três fases de uma vez (rodada 1, rodada 2, final e consolação).
+  if (t.value?.rounds.length && isPlayoffs(t.value)) list.push({ label: 'Chave', icon: 'ic:round-account-tree', value: 'bracket' })
   if (pastRounds.value.length) list.push({ label: t.value?.status === 'finished' ? 'Rodadas' : 'Anteriores', icon: 'ic:round-history', value: 'rounds' })
   list.push({ label: t.value?.status === 'registration' ? 'Inscritos' : listsPublic.value ? 'Jogadores e listas' : 'Jogadores', icon: 'ic:round-people', value: 'players' })
   return list

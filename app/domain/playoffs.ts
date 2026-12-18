@@ -141,3 +141,104 @@ export function canSwapPlayers(t: Tournament, round: Round | undefined): boolean
   return isPlayoffs(t) && t.status !== 'finished' && !!round && round === t.rounds[t.rounds.length - 1]
     && round.stage === 'swiss' && round.pods.filter(p => !p.result).length > 0
 }
+
+/** Um lugar numa mesa da chave: o jogador, quando já se sabe, ou de onde ele vem. */
+export interface BracketSlot {
+  playerId?: string
+  /** De onde vem quem ocupa o lugar ("Vencedor · Rodada 1, Mesa 1") ou "A sortear". */
+  from: string
+  /** Para onde vai depois da mesa: final, rodada 2 ou consolação. Só com o resultado lançado. */
+  next?: 'final' | 'round2' | 'consolation'
+  winner?: boolean
+}
+
+export interface BracketTable {
+  key: string
+  title: string
+  /** pending: ainda não pareada · playing: em jogo · done: com resultado. */
+  status: 'pending' | 'playing' | 'done'
+  slots: BracketSlot[]
+}
+
+export interface PlayoffsBracket {
+  round1: BracketTable[]
+  round2: BracketTable[]
+  final: BracketTable
+  consolation: BracketTable
+}
+
+/**
+ * Chave do Playoffs: as três fases com quem está (ou vai estar) em cada mesa.
+ * Preenche aos poucos: o vencedor de uma mesa já aparece na final assim que o
+ * resultado é lançado, antes de a próxima rodada ser pareada.
+ */
+export function playoffsBracket(t: Tournament): PlayoffsBracket {
+  const order = advancementOrder(t)
+  const winnerOf = (pod?: Pod) => (pod?.result ? podAdvancer(pod.result, order, pod.playerIds) : undefined)
+  const [r1, r2, r3] = t.rounds
+  const tableName = (round: number, table: number) => `Rodada ${round}, Mesa ${table}`
+
+  const played = (round: Round | undefined, number: number, size: number, sizes: number, next: (won: boolean) => BracketSlot['next']): BracketTable[] =>
+    Array.from({ length: sizes }, (_, i) => {
+      const pod = round?.pods[i]
+      const winner = winnerOf(pod)
+      return {
+        key: `r${number}-${i + 1}`,
+        title: `Mesa ${i + 1}`,
+        status: !pod ? 'pending' : pod.result ? 'done' : 'playing',
+        slots: pod
+          ? pod.playerIds.map(id => ({ playerId: id, from: '', winner: id === winner, next: winner ? next(id === winner) : undefined }))
+          : Array.from({ length: size }, () => ({ from: 'A sortear' })),
+      }
+    })
+
+  const round1 = played(r1, 1, 4, 2, won => (won ? 'final' : 'round2'))
+  const round2 = played(r2, 2, 3, 2, won => (won ? 'final' : 'consolation'))
+
+  // Final: os vencedores na ordem das mesas de origem (rodada 1 e depois rodada 2).
+  const sources: { round: number; table: number; pod?: Pod }[] = [
+    { round: 1, table: 1, pod: r1?.pods[0] }, { round: 1, table: 2, pod: r1?.pods[1] },
+    { round: 2, table: 1, pod: r2?.pods[0] }, { round: 2, table: 2, pod: r2?.pods[1] },
+  ]
+  const finalPod = r3?.pods.find(p => p.label === FINAL_LABEL)
+  const consolationPod = r3?.pods.find(p => p.label === CONSOLATION_LABEL)
+  const champion = t.championId ?? winnerOf(finalPod)
+  const finalSlots: BracketSlot[] = sources.map(({ round, table, pod }) => {
+    const id = winnerOf(pod)
+    return { playerId: id, from: `Vencedor · ${tableName(round, table)}`, winner: !!id && id === champion && !!finalPod?.result }
+  })
+  // Quem saiu do torneio (drop) antes de a final ser pareada não ocupa a vaga.
+  if (finalPod) {
+    for (const slot of finalSlots) if (slot.playerId && !finalPod.playerIds.includes(slot.playerId)) slot.playerId = undefined
+  }
+
+  const consolationWinner = winnerOf(consolationPod)
+  const losers = (r2?.pods ?? []).flatMap((pod, i) => {
+    const w = winnerOf(pod)
+    return w ? pod.playerIds.filter(id => id !== w).map(id => ({ id, from: tableName(2, i + 1) })) : []
+  })
+  const consolationSlots: BracketSlot[] = Array.from({ length: 4 }, (_, i) => {
+    const known = losers[i]
+    const fromTable = i < 2 ? 1 : 2
+    return known
+      ? { playerId: known.id, from: `Não classificado · ${known.from}`, winner: known.id === consolationWinner }
+      : { from: `Não classificado · ${tableName(2, fromTable)}` }
+  })
+
+  return {
+    round1,
+    round2,
+    final: {
+      key: 'final',
+      title: FINAL_LABEL,
+      status: !finalPod ? 'pending' : finalPod.result ? 'done' : 'playing',
+      slots: finalSlots,
+    },
+    consolation: {
+      key: 'consolation',
+      title: CONSOLATION_LABEL,
+      status: !consolationPod ? 'pending' : consolationPod.result ? 'done' : 'playing',
+      slots: consolationSlots,
+    },
+  }
+}
