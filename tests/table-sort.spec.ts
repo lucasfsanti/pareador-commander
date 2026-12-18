@@ -56,7 +56,7 @@ describe('tabela de Jogadores', () => {
     expect(names(sortPlayers(rows, { key: 'titles', dir: 'asc' }))).toEqual(['Ana', 'Caio', 'Bia'])
   })
 
-  it('aproveitamento: maior primeiro, mais mesas desempata e quem não jogou fica no fim', () => {
+  it('aproveitamento: mais mesas desempata nos dois sentidos e quem não jogou fica no fim', () => {
     const rows = [
       player('Sem mesas', { matches: 0, wins: 0, losses: 0 }),
       player('Metade 2', { matches: 2, wins: 1, losses: 1 }),
@@ -64,17 +64,18 @@ describe('tabela de Jogadores', () => {
       player('Tudo', { matches: 3, wins: 3, losses: 0 }),
     ]
     expect(names(sortPlayers(rows, { key: 'win_rate', dir: 'desc' }))).toEqual(['Tudo', 'Metade 8', 'Metade 2', 'Sem mesas'])
-    expect(names(sortPlayers(rows, { key: 'win_rate', dir: 'asc' }))).toEqual(['Metade 2', 'Metade 8', 'Tudo', 'Sem mesas'])
+    expect(names(sortPlayers(rows, { key: 'win_rate', dir: 'asc' }))).toEqual(['Metade 8', 'Metade 2', 'Tudo', 'Sem mesas'])
   })
 
-  it('V-E-D: mais vitórias, depois mais empates, depois menos derrotas', () => {
+  it('V-E-D: pelas vitórias e, no empate, mais mesas primeiro nos dois sentidos', () => {
     const rows = [
-      player('A', { wins: 3, draws: 0, losses: 1 }),
-      player('B', { wins: 3, draws: 1, losses: 5 }),
-      player('C', { wins: 3, draws: 1, losses: 2 }),
-      player('D', { wins: 5, draws: 0, losses: 9 }),
+      player('A', { wins: 3, draws: 0, losses: 1, matches: 4 }),
+      player('B', { wins: 3, draws: 1, losses: 5, matches: 9 }),
+      player('C', { wins: 3, draws: 1, losses: 2, matches: 6 }),
+      player('D', { wins: 5, draws: 0, losses: 9, matches: 14 }),
     ]
-    expect(names(sortPlayers(rows, { key: 'record', dir: 'desc' }))).toEqual(['D', 'C', 'B', 'A'])
+    expect(names(sortPlayers(rows, { key: 'record', dir: 'desc' }))).toEqual(['D', 'B', 'C', 'A'])
+    expect(names(sortPlayers(rows, { key: 'record', dir: 'asc' }))).toEqual(['B', 'C', 'A', 'D'])
   })
 
   it('último torneio: mais recente primeiro, sem data no fim', () => {
@@ -116,11 +117,15 @@ describe('página de um comandante', () => {
   })
 
   it('win rate do menor para o maior mostra os piores confrontos primeiro', () => {
-    const rows = [m('A', 10, 5, 3), m('B', 4, 0, 4), m('C', 2, 2), m('D', 8, 2, 5, 1)]
-    expect(sortMatchups(rows, { key: 'win_rate', dir: 'asc' }).map(r => r.opponent).join('')).toBe('BDAC')
-    expect(sortMatchups(rows, { key: 'win_rate', dir: 'desc' }).map(r => r.opponent).join('')).toBe('CADB')
-    expect(sortMatchups(rows, { key: 'opponent_wins', dir: 'desc' }).map(r => r.opponent).join('')).toBe('DBAC')
-    expect(sortMatchups(rows, { key: 'draws', dir: 'desc' }).map(r => r.opponent).join('')).toBe('DABC')
+    const rows = [m('A', 10, 5, 3), m('B', 4, 0, 4), m('C', 2, 2), m('D', 8, 2, 5, 1), m('E', 12, 0, 9)]
+    // B e E têm 0%: E (12 mesas) vem antes de B (4 mesas) nos dois sentidos.
+    expect(sortMatchups(rows, { key: 'win_rate', dir: 'asc' }).map(r => r.opponent).join('')).toBe('EBDAC')
+    expect(sortMatchups(rows, { key: 'win_rate', dir: 'desc' }).map(r => r.opponent).join('')).toBe('CADEB')
+    // Vitórias: C e D têm 2; D jogou mais mesas.
+    expect(sortMatchups(rows, { key: 'wins', dir: 'desc' }).map(r => r.opponent).join('')).toBe('ADCEB')
+    expect(sortMatchups(rows, { key: 'wins', dir: 'asc' }).map(r => r.opponent).join('')).toBe('EBDCA')
+    expect(sortMatchups(rows, { key: 'opponent_wins', dir: 'desc' }).map(r => r.opponent).join('')).toBe('EDBAC')
+    expect(sortMatchups(rows, { key: 'draws', dir: 'desc' }).map(r => r.opponent).join('')).toBe('DABCE')
   })
 
   it('jogadores do comandante começam como playerRecords e ordenam pelo aproveitamento', () => {

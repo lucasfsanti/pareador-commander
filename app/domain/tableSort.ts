@@ -25,6 +25,11 @@ export interface SortColumn<T> {
   value: (row: T) => SortValue | SortValue[]
   /** Sentido do primeiro clique. Padrão: `desc` (números). Use `asc` em nomes. */
   firstDir?: SortDir
+  /**
+   * Desempates em sentido fixo, que não mudam quando o clique inverte a coluna
+   * (ex.: mais mesas primeiro tanto no maior quanto no menor aproveitamento).
+   */
+  then?: { value: (row: T) => SortValue; dir: SortDir }[]
 }
 
 export type SortColumns<T, K extends string> = Record<K, SortColumn<T>>
@@ -36,6 +41,16 @@ const isEmpty = (v: SortValue) => v === null || v === undefined || (typeof v ===
 function compareValues(a: SortValue, b: SortValue): number {
   if (typeof a === 'number' && typeof b === 'number') return a - b
   return collator.compare(String(a), String(b))
+}
+
+/** Compara duas células no sentido `sign`; sem valor vai para o fim, nos dois sentidos. */
+function compareCells(a: SortValue, b: SortValue, sign: number): number {
+  const ea = isEmpty(a)
+  const eb = isEmpty(b)
+  if (ea && eb) return 0
+  if (ea) return 1
+  if (eb) return -1
+  return compareValues(a, b) * sign
 }
 
 /** Próximo estado ao clicar no cabeçalho `key`. */
@@ -58,23 +73,20 @@ export function sortRows<T, K extends string>(
   const column = columns[sort.key]
   if (!column) return [...rows]
   const sign = sort.dir === 'asc' ? 1 : -1
+  const then = column.then ?? []
   const keyed = rows.map((row, index) => {
     const v = column.value(row)
-    return { row, index, values: Array.isArray(v) ? v : [v] }
+    return { row, index, values: Array.isArray(v) ? v : [v], fixed: then.map(t => t.value(row)) }
   })
   keyed.sort((a, b) => {
     const n = Math.max(a.values.length, b.values.length)
     for (let i = 0; i < n; i++) {
-      const va = a.values[i]
-      const vb = b.values[i]
-      const ea = isEmpty(va)
-      const eb = isEmpty(vb)
-      if (ea && eb) continue
-      // Sem valor vai para o fim, nos dois sentidos.
-      if (ea) return 1
-      if (eb) return -1
-      const c = compareValues(va, vb)
-      if (c !== 0) return c * sign
+      const c = compareCells(a.values[i], b.values[i], sign)
+      if (c !== 0) return c
+    }
+    for (let i = 0; i < then.length; i++) {
+      const c = compareCells(a.fixed[i], b.fixed[i], then[i]!.dir === 'asc' ? 1 : -1)
+      if (c !== 0) return c
     }
     return (tiebreak ? tiebreak(a.row, b.row) : 0) || a.index - b.index
   })
