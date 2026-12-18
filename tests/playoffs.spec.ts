@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { seededRng } from '@countergamehouse/libs/evento/random'
 import { toCloudPayload } from '../app/domain/cloud'
 import { applyRegistrations } from '../app/domain/registrations'
-import { canSwapPlayers, CONSOLATION_LABEL, FINAL_LABEL, playoffsBracket, swapPlayers } from '../app/domain/playoffs'
+import { canSwapPlayers, CONSOLATION_LABEL, FINAL_LABEL, swapPlayers } from '../app/domain/playoffs'
 import { resultImageData } from '../app/domain/resultImage'
 import { computeStandings, consolationWinnerId, finalCutLine, finalistIds, finalStandings } from '../app/domain/standings'
 import {
@@ -194,52 +194,5 @@ describe('Playoffs', () => {
     expect(podTitle({ table: 2, playerIds: [] })).toBe('Mesa 2')
     expect(podTitle({ table: 3, playerIds: [], bye: true })).toBe('Bye')
     expect(podTitle({ table: 2, playerIds: [], label: CONSOLATION_LABEL })).toBe('Consolação')
-  })
-})
-
-describe('chave do Playoffs', () => {
-  it('antes da rodada 1: tudo a sortear, final e consolação com a origem de cada vaga', () => {
-    const b = playoffsBracket(playoffs())
-    expect(b.round1.map(m => m.status)).toEqual(['pending', 'pending'])
-    expect(b.round1[0]!.slots).toHaveLength(4)
-    expect(b.round2[0]!.slots).toHaveLength(3)
-    expect(b.final.slots.map(s => s.from)).toEqual([
-      'Vencedor · Rodada 1, Mesa 1', 'Vencedor · Rodada 1, Mesa 2', 'Vencedor · Rodada 2, Mesa 1', 'Vencedor · Rodada 2, Mesa 2',
-    ])
-    expect(b.final.slots.every(s => !s.playerId)).toBe(true)
-  })
-
-  it('preenche aos poucos: o vencedor aparece na final assim que o resultado é lançado', () => {
-    const t = playoffs()
-    const r1 = advance(t, seededRng(1))!
-    const w = r1.pods[0]!.playerIds[2]!
-    reportResult(t, 1, 1, { kind: 'win', winnerId: w })
-    const b = playoffsBracket(t)
-    expect(b.round1.map(m => m.status)).toEqual(['done', 'playing'])
-    expect(b.round1[0]!.slots.find(s => s.playerId === w)).toMatchObject({ winner: true, next: 'final' })
-    expect(b.round1[0]!.slots.filter(s => s.next === 'round2')).toHaveLength(3)
-    expect(b.round1[1]!.slots.every(s => !s.next)).toBe(true)
-    expect(b.final.slots[0]!.playerId).toBe(w)
-    expect(b.final.slots[1]!.playerId).toBeUndefined()
-  })
-
-  it('torneio encerrado: campeão, finalistas e consolação completos', () => {
-    const t = playoffs()
-    const rng = seededRng(5)
-    advance(t, rng)
-    firstSeatWins(t)
-    const r2 = advance(t, rng)!
-    firstSeatWins(t)
-    const finals = advance(t, rng)!
-    const champion = finals.pods[0]!.playerIds[1]!
-    reportResult(t, 3, 1, { kind: 'win', winnerId: champion })
-    reportResult(t, 3, 2, { kind: 'win', winnerId: finals.pods[1]!.playerIds[0]! })
-    advance(t, rng)
-    const b = playoffsBracket(t)
-    expect(b.final.status).toBe('done')
-    expect(b.final.slots.filter(s => s.winner).map(s => s.playerId)).toEqual([champion])
-    expect(b.round2.flatMap(m => m.slots).filter(s => s.next === 'consolation')).toHaveLength(4)
-    expect(new Set(b.consolation.slots.map(s => s.playerId))).toEqual(new Set(r2.pods.flatMap(p => p.playerIds.slice(1))))
-    expect(b.consolation.slots.filter(s => s.winner)).toHaveLength(1)
   })
 })

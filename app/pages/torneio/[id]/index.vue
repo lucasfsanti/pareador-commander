@@ -99,7 +99,6 @@
                 label="Desfazer pareamento"
                 @click="undoRound"
               />
-              <UButton v-if="playoffs" size="sm" variant="outline" icon="ic:round-account-tree" label="Ver chave" @click="() => { tab = 'bracket' }" />
             </div>
             <p v-if="swappable" class="cg-block cg-block--md swap-hint">
               <UIcon name="ic:round-swap-horiz" class="swap-hint__icon size-5" />
@@ -180,9 +179,6 @@
           Trate-os conforme a LGPD: use apenas para comunicação do evento e apague o torneio quando não precisar mais deles.
         </p>
       </section>
-
-      <!-- Chave do Playoffs: visão alternativa das mesas, com as três fases -->
-      <PlayoffsBracket v-else-if="tab === 'bracket'" :tournament="t" />
 
       <!-- Classificação -->
       <StandingsTable
@@ -300,15 +296,13 @@ async function removeOne(p: Player) {
   }
 }
 
-const tabs = computed(() => [
+const tabs = [
   { label: 'Rodada', icon: 'ic:round-table-restaurant', value: 'round' },
-  // Playoffs: a chave mostra as três fases de uma vez (rodada 1, rodada 2, final e consolação).
-  ...(t.value && isPlayoffs(t.value) ? [{ label: 'Chave', icon: 'ic:round-account-tree', value: 'bracket' }] : []),
   { label: 'Jogadores', icon: 'ic:round-people', value: 'players' },
   { label: 'Classificação', icon: 'ic:round-leaderboard', value: 'standings' },
   { label: 'Histórico', icon: 'ic:round-history', value: 'history' },
   { label: 'Regras', icon: 'ic:round-settings', value: 'settings' },
-])
+]
 const tab = ref(t.value?.rounds.length ? 'round' : 'players')
 
 const round = computed(() => (t.value ? currentRound(t.value) : undefined))

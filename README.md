@@ -22,9 +22,6 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
     4 classificados, vale o título; a mesa de **Consolação**, com os outros 4, vale um prêmio extra. Em empate,
     avança quem está melhor na classificação (pontos → OW% → vitórias → sorteio). As inscrições fecham na
     rodada 1. Na classificação final: campeão, os outros finalistas, o vencedor da consolação (5º) e os demais.
-    A aba **Chave** (página de organizador e página pública) mostra as três fases lado a lado: as mesas das
-    rodadas 1 e 2, a Final e a Consolação, com para onde cada jogador vai (→ final, → rodada 2, → consolação).
-    As vagas da final e da consolação se preenchem assim que cada resultado é lançado.
   - **Tempo:** duração da rodada e duração do top cut (no Playoffs, das rodadas 1 e 2 e das finais).
   - **Pontuação:** vitória/empate/derrota (modelos cEDH 5/1/0 e clássico 3/1/0) ou
     **por colocação** (ex.: 4/3/2/1); pontos do bye configuráveis.
