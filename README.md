@@ -123,6 +123,9 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
   - **histórico**: com um organizador logado, os torneios — jogadores, listas, mesas e resultados — são
     enviados ao banco (local-first: sem internet, envia quando a conexão voltar); páginas de eventos
     (`/eventos`: abertos, ao vivo, encerrados, jogadores, comandantes) e de cada **jogador** (`/jogador/:id`).
+    As tabelas de Jogadores e Comandantes ordenam por qualquer coluna ao clicar no cabeçalho (números do maior
+    para o menor e nomes de A a Z no primeiro clique; o seguinte inverte; empates pelo nome; quem não jogou
+    fica no fim do aproveitamento). Começam pela ordem de antes: mais torneios / mais decks.
     E-mails ficam visíveis só para organizadores.
 - Exporta backup (JSON), jogadores e classificação (CSV). Dados ficam no navegador (`localStorage`);
   torneios salvos com o nome antigo do projeto (Counter cEDH) são migrados automaticamente.
@@ -261,6 +264,7 @@ app/
     cloud.ts       torneio → linhas do Supabase (sem e-mails, e sem listas antes do fim) e impressão digital
     registrations.ts  inscrições online aplicadas ao torneio local
     resultReports.ts  resultados lançados pelos jogadores: quais valem para a mesa, versões e quem concordou
+    tableSort.ts   ordenação das tabelas pelo cabeçalho; statsSort.ts: colunas de Jogadores e Comandantes
   composables/   useTournaments (persistência local), useCloudSync (envio ao Supabase, contas, inscrições online),
                  useRoundTimer (ponte com o Time Walk),
                  useCommanderArt (Scryfall, detecção de rosto, smartcrop e cache)

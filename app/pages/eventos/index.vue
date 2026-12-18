@@ -110,13 +110,13 @@
         <table class="cg-table">
           <thead>
             <tr>
-              <th>Jogador</th>
-              <th class="num">Torneios</th>
-              <th class="num">Títulos</th>
-              <th class="num">Top cuts</th>
-              <th class="num" title="Vitórias-Empates-Derrotas, incluindo o top cut">V-E-D</th>
-              <th class="num">Vitórias</th>
-              <th>Último</th>
+              <SortTh v-model:sort="playerSort" label="Jogador" sort-key="name" first-dir="asc" />
+              <SortTh v-model:sort="playerSort" label="Torneios" sort-key="tournaments" num />
+              <SortTh v-model:sort="playerSort" label="Títulos" sort-key="titles" num />
+              <SortTh v-model:sort="playerSort" label="Top cuts" sort-key="top_cuts" num />
+              <SortTh v-model:sort="playerSort" label="V-E-D" sort-key="record" num title="Vitórias-Empates-Derrotas, incluindo o top cut" />
+              <SortTh v-model:sort="playerSort" label="Vitórias" sort-key="win_rate" num title="Mesas vencidas / mesas jogadas, incluindo o top cut" />
+              <SortTh v-model:sort="playerSort" label="Último" sort-key="last_played" />
             </tr>
           </thead>
           <tbody>
@@ -146,12 +146,12 @@
         <table class="cg-table">
           <thead>
             <tr>
-              <th>Comandante</th>
-              <th class="num">Decks</th>
-              <th class="num">Jogadores</th>
-              <th class="num">Títulos</th>
-              <th class="num">Top cuts</th>
-              <th class="num" title="Mesas vencidas / mesas jogadas, incluindo o top cut">Vitórias</th>
+              <SortTh v-model:sort="commanderSort" label="Comandante" sort-key="commander" first-dir="asc" />
+              <SortTh v-model:sort="commanderSort" label="Decks" sort-key="entries" num />
+              <SortTh v-model:sort="commanderSort" label="Jogadores" sort-key="players" num />
+              <SortTh v-model:sort="commanderSort" label="Títulos" sort-key="titles" num />
+              <SortTh v-model:sort="commanderSort" label="Top cuts" sort-key="top_cuts" num />
+              <SortTh v-model:sort="commanderSort" label="Vitórias" sort-key="win_rate" num title="Mesas vencidas / mesas jogadas, incluindo o top cut" />
             </tr>
           </thead>
           <tbody>
@@ -181,6 +181,7 @@ import { commanderPath } from '~/domain/commanderStats'
 import { commanderLabel } from '~/domain/commanders'
 import { eventCardLinks, mergeEventRows, type EventRow } from '~/domain/eventList'
 import { collectTags } from '@countergamehouse/libs/evento/tags'
+import { PLAYER_SORT, COMMANDER_SORT, sortCommanders, sortPlayers } from '~/domain/statsSort'
 interface PlayerStats {
   id: string
   name: string
@@ -325,16 +326,22 @@ const groupPagers = [
 ]
 const groups = computed(() => groupPagers.filter(g => g.pager.total))
 
+// Ordem escolhida pelo cabeçalho; começa na mesma do banco (mais torneios / mais decks).
+const playerSort = ref({ ...PLAYER_SORT })
+const commanderSort = ref({ ...COMMANDER_SORT })
 const filteredPlayers = computed(() => {
   const q = normalize(search.value.trim())
-  return allPlayers.value.filter(p => !q || normalize(p.name).includes(q))
+  return sortPlayers(allPlayers.value.filter(p => !q || normalize(p.name).includes(q)), playerSort.value)
 })
 const filteredCommanders = computed(() => {
   const q = normalize(search.value.trim())
-  return allCommanders.value.filter(c => !q || normalize(c.commander).includes(q))
+  return sortCommanders(allCommanders.value.filter(c => !q || normalize(c.commander).includes(q)), commanderSort.value)
 })
 const playerPager = reactive(usePaged(filteredPlayers, 25))
 const commanderPager = reactive(usePaged(filteredCommanders, 25))
+// Ao reordenar, volta para a primeira página.
+watch(playerSort, () => { playerPager.page = 1 })
+watch(commanderSort, () => { commanderPager.page = 1 })
 
 const pct = (wins: number, matches: number) => (matches ? `${Math.round((wins / matches) * 100)}%` : '—')
 </script>

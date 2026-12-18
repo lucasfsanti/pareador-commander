@@ -1,0 +1,102 @@
+import { describe, expect, it } from 'vitest'
+import { nextSort, sortRows } from '../app/domain/tableSort'
+import { COMMANDER_SORT, PLAYER_SORT, sortCommanders, sortPlayers, type CommanderStatsRow, type PlayerStatsRow } from '../app/domain/statsSort'
+
+function player(name: string, p: Partial<PlayerStatsRow> = {}): PlayerStatsRow {
+  return { name, tournaments: 1, titles: 0, top_cuts: 0, last_played: '2026-12-01', matches: 4, wins: 1, draws: 0, losses: 3, ...p }
+}
+function commander(name: string, c: Partial<CommanderStatsRow> = {}): CommanderStatsRow {
+  return { commander: name, entries: 1, players: 1, titles: 0, top_cuts: 0, matches: 4, wins: 1, ...c }
+}
+const names = (rows: PlayerStatsRow[]) => rows.map(r => r.name)
+
+describe('ordenar pelo cabeçalho', () => {
+  it('primeiro clique no sentido da coluna, o seguinte inverte', () => {
+    const s = nextSort({ key: 'tournaments', dir: 'desc' }, 'name', 'asc')
+    expect(s).toEqual({ key: 'name', dir: 'asc' })
+    expect(nextSort(s, 'name', 'asc')).toEqual({ key: 'name', dir: 'desc' })
+    expect(nextSort(nextSort(s, 'name', 'asc'), 'name', 'asc')).toEqual({ key: 'name', dir: 'asc' })
+    expect(nextSort(s, 'wins')).toEqual({ key: 'wins', dir: 'desc' })
+  })
+
+  it('não muda a lista original e mantém a ordem dos empatados sem desempate', () => {
+    const rows = [{ id: 'a', n: 1 }, { id: 'b', n: 2 }, { id: 'c', n: 1 }]
+    const sorted = sortRows(rows, { n: { value: r => r.n } }, { key: 'n', dir: 'asc' })
+    expect(sorted.map(r => r.id)).toEqual(['a', 'c', 'b'])
+    expect(rows.map(r => r.id)).toEqual(['a', 'b', 'c'])
+  })
+
+  it('linhas sem valor ficam no fim nos dois sentidos', () => {
+    const rows = [{ id: 'x', n: null }, { id: 'a', n: 1 }, { id: 'b', n: 2 }]
+    const cols = { n: { value: (r: { n: number | null }) => r.n } }
+    expect(sortRows(rows, cols, { key: 'n', dir: 'asc' }).map(r => r.id)).toEqual(['a', 'b', 'x'])
+    expect(sortRows(rows, cols, { key: 'n', dir: 'desc' }).map(r => r.id)).toEqual(['b', 'a', 'x'])
+  })
+
+  it('nomes em ordem alfabética sem diferenciar acentos e maiúsculas', () => {
+    const rows = [player('Érico'), player('ana'), player('Bruno'), player('Eduardo')]
+    expect(names(sortPlayers(rows, { key: 'name', dir: 'asc' }))).toEqual(['ana', 'Bruno', 'Eduardo', 'Érico'])
+    expect(names(sortPlayers(rows, { key: 'name', dir: 'desc' }))).toEqual(['Érico', 'Eduardo', 'Bruno', 'ana'])
+  })
+})
+
+describe('tabela de Jogadores', () => {
+  it('começa como o banco: mais torneios e, no empate, o nome', () => {
+    const rows = [player('Caio', { tournaments: 2 }), player('Bia', { tournaments: 5 }), player('Ana', { tournaments: 2 })]
+    expect(names(sortPlayers(rows, PLAYER_SORT))).toEqual(['Bia', 'Ana', 'Caio'])
+  })
+
+  it('empate em qualquer coluna cai no nome de A a Z, nos dois sentidos', () => {
+    const rows = [player('Caio', { titles: 1 }), player('Ana', { titles: 1 }), player('Bia', { titles: 3 })]
+    expect(names(sortPlayers(rows, { key: 'titles', dir: 'desc' }))).toEqual(['Bia', 'Ana', 'Caio'])
+    expect(names(sortPlayers(rows, { key: 'titles', dir: 'asc' }))).toEqual(['Ana', 'Caio', 'Bia'])
+  })
+
+  it('aproveitamento: maior primeiro, mais mesas desempata e quem não jogou fica no fim', () => {
+    const rows = [
+      player('Sem mesas', { matches: 0, wins: 0, losses: 0 }),
+      player('Metade 2', { matches: 2, wins: 1, losses: 1 }),
+      player('Metade 8', { matches: 8, wins: 4, losses: 4 }),
+      player('Tudo', { matches: 3, wins: 3, losses: 0 }),
+    ]
+    expect(names(sortPlayers(rows, { key: 'win_rate', dir: 'desc' }))).toEqual(['Tudo', 'Metade 8', 'Metade 2', 'Sem mesas'])
+    expect(names(sortPlayers(rows, { key: 'win_rate', dir: 'asc' }))).toEqual(['Metade 2', 'Metade 8', 'Tudo', 'Sem mesas'])
+  })
+
+  it('V-E-D: mais vitórias, depois mais empates, depois menos derrotas', () => {
+    const rows = [
+      player('A', { wins: 3, draws: 0, losses: 1 }),
+      player('B', { wins: 3, draws: 1, losses: 5 }),
+      player('C', { wins: 3, draws: 1, losses: 2 }),
+      player('D', { wins: 5, draws: 0, losses: 9 }),
+    ]
+    expect(names(sortPlayers(rows, { key: 'record', dir: 'desc' }))).toEqual(['D', 'C', 'B', 'A'])
+  })
+
+  it('último torneio: mais recente primeiro, sem data no fim', () => {
+    const rows = [player('Velho', { last_played: '2026-02-01' }), player('Nunca', { last_played: null }), player('Novo', { last_played: '2026-12-10' })]
+    expect(names(sortPlayers(rows, { key: 'last_played', dir: 'desc' }))).toEqual(['Novo', 'Velho', 'Nunca'])
+    expect(names(sortPlayers(rows, { key: 'last_played', dir: 'asc' }))).toEqual(['Velho', 'Novo', 'Nunca'])
+  })
+})
+
+describe('tabela de Comandantes', () => {
+  it('começa como o banco: mais decks e, no empate, o nome mostrado', () => {
+    const rows = [commander('Tymna the Weaver // Kraum, Ludevic\'s Opus', { entries: 2 }), commander('Atraxa, Grand Unifier', { entries: 2 }), commander('Najeela, the Blade-Blossom', { entries: 4 })]
+    expect(sortCommanders(rows, COMMANDER_SORT).map(c => c.commander)).toEqual([
+      'Najeela, the Blade-Blossom', 'Atraxa, Grand Unifier', 'Tymna the Weaver // Kraum, Ludevic\'s Opus',
+    ])
+  })
+
+  it('ordena por jogadores, títulos, top cuts e aproveitamento', () => {
+    const a = commander('A', { players: 3, titles: 0, top_cuts: 2, matches: 10, wins: 5 })
+    const b = commander('B', { players: 1, titles: 2, top_cuts: 1, matches: 4, wins: 3 })
+    const c = commander('C', { players: 2, titles: 1, top_cuts: 0, matches: 0, wins: 0 })
+    const by = (key: string, dir: 'asc' | 'desc' = 'desc') => sortCommanders([a, b, c], { key, dir }).map(r => r.commander).join('')
+    expect(by('players')).toBe('ACB')
+    expect(by('titles')).toBe('BCA')
+    expect(by('top_cuts')).toBe('ABC')
+    expect(by('win_rate')).toBe('BAC')
+    expect(by('win_rate', 'asc')).toBe('ABC')
+  })
+})
