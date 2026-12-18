@@ -326,7 +326,7 @@ const groupPagers = [
 ]
 const groups = computed(() => groupPagers.filter(g => g.pager.total))
 
-// Ordem escolhida pelo cabeçalho; começa na mesma do banco (mais torneios / mais decks).
+// Ordem escolhida pelo cabeçalho; começa pelo aproveitamento, do maior para o menor.
 const playerSort = ref({ ...PLAYER_SORT })
 const commanderSort = ref({ ...COMMANDER_SORT })
 const filteredPlayers = computed(() => {

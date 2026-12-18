@@ -279,7 +279,7 @@ const lists = computed(() => listStats(finishedEntries.value.map(e => e.decklist
 const formatAverage = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 })
 const usage = (decks: number) => `${decks} de ${lists.value.total} ${lists.value.total === 1 ? 'lista' : 'listas'}`
 
-// Ordem escolhida pelo cabeçalho das tabelas (começa na de antes).
+// Ordem escolhida pelo cabeçalho das tabelas (começa pelo aproveitamento, do maior para o menor).
 const matchupSort = ref({ ...MATCHUP_SORT })
 const playerSort = ref({ ...COMMANDER_PLAYER_SORT })
 const sortedMatchups = computed(() => sortMatchups(matchups.value, matchupSort.value))

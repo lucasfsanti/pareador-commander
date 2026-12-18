@@ -45,9 +45,15 @@ describe('ordenar pelo cabeçalho', () => {
 })
 
 describe('tabela de Jogadores', () => {
-  it('começa como o banco: mais torneios e, no empate, o nome', () => {
+  it('abre pelo aproveitamento, do maior para o menor', () => {
+    const rows = [player('Caio', { wins: 1, matches: 4 }), player('Bia', { wins: 3, matches: 4 }), player('Ana', { wins: 2, matches: 8 }), player('Davi', { wins: 0, matches: 0 })]
+    expect(PLAYER_SORT).toEqual({ key: 'win_rate', dir: 'desc' })
+    expect(names(sortPlayers(rows, PLAYER_SORT))).toEqual(['Bia', 'Ana', 'Caio', 'Davi'])
+  })
+
+  it('torneios: mais torneios e, no empate, o nome', () => {
     const rows = [player('Caio', { tournaments: 2 }), player('Bia', { tournaments: 5 }), player('Ana', { tournaments: 2 })]
-    expect(names(sortPlayers(rows, PLAYER_SORT))).toEqual(['Bia', 'Ana', 'Caio'])
+    expect(names(sortPlayers(rows, { key: 'tournaments', dir: 'desc' }))).toEqual(['Bia', 'Ana', 'Caio'])
   })
 
   it('empate em qualquer coluna cai no nome de A a Z, nos dois sentidos', () => {
@@ -86,9 +92,10 @@ describe('tabela de Jogadores', () => {
 })
 
 describe('tabela de Comandantes', () => {
-  it('começa como o banco: mais decks e, no empate, o nome mostrado', () => {
+  it('abre pelo aproveitamento; decks desempata pelo nome mostrado', () => {
+    expect(COMMANDER_SORT).toEqual({ key: 'win_rate', dir: 'desc' })
     const rows = [commander('Tymna the Weaver // Kraum, Ludevic\'s Opus', { entries: 2 }), commander('Atraxa, Grand Unifier', { entries: 2 }), commander('Najeela, the Blade-Blossom', { entries: 4 })]
-    expect(sortCommanders(rows, COMMANDER_SORT).map(c => c.commander)).toEqual([
+    expect(sortCommanders(rows, { key: 'entries', dir: 'desc' }).map(c => c.commander)).toEqual([
       'Najeela, the Blade-Blossom', 'Atraxa, Grand Unifier', 'Tymna the Weaver // Kraum, Ludevic\'s Opus',
     ])
   })
@@ -109,9 +116,12 @@ describe('tabela de Comandantes', () => {
 describe('página de um comandante', () => {
   const m = (opponent: string, matches: number, wins: number, opponent_wins = 0, draws = 0): Matchup => ({ opponent, matches, wins, opponent_wins, draws })
 
-  it('"Contra cada comandante" começa como o banco: mais mesas, depois mais vitórias', () => {
+  it('"Contra cada comandante" abre pelo win rate; mesas desempata como o banco', () => {
     const rows = [m('Kinnan, Bonder Prodigy', 4, 1), m('Atraxa, Grand Unifier', 6, 2), m('Najeela, the Blade-Blossom', 4, 3)]
     expect(sortMatchups(rows, MATCHUP_SORT).map(r => r.opponent)).toEqual([
+      'Najeela, the Blade-Blossom', 'Atraxa, Grand Unifier', 'Kinnan, Bonder Prodigy',
+    ])
+    expect(sortMatchups(rows, { key: 'matches', dir: 'desc' }).map(r => r.opponent)).toEqual([
       'Atraxa, Grand Unifier', 'Najeela, the Blade-Blossom', 'Kinnan, Bonder Prodigy',
     ])
   })
@@ -128,12 +138,12 @@ describe('página de um comandante', () => {
     expect(sortMatchups(rows, { key: 'draws', dir: 'desc' }).map(r => r.opponent).join('')).toBe('DABCE')
   })
 
-  it('jogadores do comandante começam como playerRecords e ordenam pelo aproveitamento', () => {
+  it('jogadores do comandante abrem pelo aproveitamento; torneios desempata como playerRecords', () => {
     const p = (name: string, tournaments: number, matches: number, wins: number, titles = 0): PlayerRecord =>
       ({ player_id: name, name, tournaments, titles, matches, wins, draws: 0, losses: matches - wins })
     const rows = [p('Caio', 2, 8, 2), p('Ana', 2, 8, 4), p('Bia', 1, 4, 4, 1), p('Davi', 3, 12, 3)]
-    expect(sortCommanderPlayers(rows, COMMANDER_PLAYER_SORT).map(r => r.name)).toEqual(['Davi', 'Ana', 'Caio', 'Bia'])
-    expect(sortCommanderPlayers(rows, { key: 'win_rate', dir: 'desc' }).map(r => r.name)).toEqual(['Bia', 'Ana', 'Davi', 'Caio'])
+    expect(sortCommanderPlayers(rows, COMMANDER_PLAYER_SORT).map(r => r.name)).toEqual(['Bia', 'Ana', 'Davi', 'Caio'])
+    expect(sortCommanderPlayers(rows, { key: 'tournaments', dir: 'desc' }).map(r => r.name)).toEqual(['Davi', 'Ana', 'Caio', 'Bia'])
     expect(sortCommanderPlayers(rows, { key: 'titles', dir: 'desc' }).map(r => r.name)).toEqual(['Bia', 'Ana', 'Caio', 'Davi'])
   })
 })
