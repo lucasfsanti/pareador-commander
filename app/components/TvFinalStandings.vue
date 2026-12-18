@@ -19,6 +19,7 @@
         <template #tags>
           <UIcon v-if="row.player.id === championId" name="ic:round-emoji-events" class="tvst__champ" aria-label="Campeão" />
           <span v-if="finalistIds.includes(row.player.id)" class="cg-tag cg-tag--dark">final</span>
+          <span v-if="row.player.id === consolationWinner" class="cg-tag cg-tag--dark">consolação</span>
           <span v-if="row.byes" class="cg-tag cg-tag--dark">{{ row.byes > 1 ? `${row.byes} byes` : 'bye' }}</span>
           <span v-if="row.dropped" class="cg-tag cg-tag--line">drop</span>
         </template>
@@ -30,7 +31,8 @@
 <script setup lang="ts">
 import type { CgColumn } from '@countergamehouse/components/app/types'
 import { tvColumns } from '~/domain/telao'
-import { finalCutLine, finalistIds as finalistIdsOf, finalStandings, finishGroups } from '~/domain/standings'
+import { isPlayoffs } from '~/domain/playoffs'
+import { consolationWinnerId, finalCutLine, finalistIds as finalistIdsOf, finalStandings, finishGroups } from '~/domain/standings'
 import type { Standing, Tournament } from '~/domain/types'
 import { readPrizeTop } from '~/utils/prizeTop'
 
@@ -51,6 +53,7 @@ const standings = computed(() => finalStandings(props.tournament))
 const championId = computed(() => props.tournament.championId)
 const champion = computed(() => standings.value.find(s => s.player.id === championId.value))
 const finalistIds = computed(() => finalistIdsOf(props.tournament))
+const consolationWinner = computed(() => consolationWinnerId(props.tournament))
 const placement = computed(() => props.tournament.settings.scoring.type === 'placement')
 const recordLabel = computed(() => (placement.value ? '1º-outros' : 'V-E-D'))
 
@@ -68,6 +71,7 @@ const summary = computed(() => {
   const t = props.tournament
   const swiss = t.rounds.filter(r => r.stage === 'swiss').length
   const top = finishGroups(t).size
+  if (isPlayoffs(t)) return `${t.players.length} jogadores · Playoffs`
   return [
     `${t.players.length} jogadores`,
     `${swiss} ${swiss === 1 ? 'rodada' : 'rodadas'}`,

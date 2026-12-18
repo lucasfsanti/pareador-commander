@@ -9,7 +9,8 @@
     :cut-after="cutLine"
   >
     <template #sub>
-      <template v-if="final">Campeão em 1º, depois a final e o top cut; em cada grupo: </template>
+      <template v-if="final && playoffs">Campeão em 1º, depois a final, o vencedor da consolação e a consolação; em cada grupo: </template>
+      <template v-else-if="final">Campeão em 1º, depois a final e o top cut; em cada grupo: </template>
       <template v-else>Ordem: </template>
       pontos → OW% → {{ placement ? '1º lugares' : 'vitórias' }} → sorteio
     </template>
@@ -21,14 +22,16 @@
         <template #tags>
           <UIcon v-if="row.player.id === championId" name="ic:round-emoji-events" class="champ" aria-label="Campeão" />
           <span v-if="finalists?.includes(row.player.id)" class="cg-tag cg-tag--dark">final</span>
+          <span v-if="row.player.id === consolationWinner" class="cg-tag cg-tag--dark">consolação</span>
           <span v-if="row.byes" class="cg-tag cg-tag--dark">{{ row.byes > 1 ? `${row.byes} byes` : 'bye' }}</span>
           <span v-if="row.dropped" class="cg-tag cg-tag--line">drop</span>
         </template>
       </PlayerName>
     </template>
     <template #foot>
-      <template v-if="final">Pontos e {{ placement ? '1º-outros' : 'V-E-D' }} somam o top cut (semifinais e final). </template>
-      OW% = média do aproveitamento dos oponentes no suíço, com piso de {{ pct(floor, 0) }}. Byes somam pontos, mas não contam no OW%.
+      <template v-if="final && playoffs">Pontos e {{ placement ? '1º-outros' : 'V-E-D' }} somam as finais. </template>
+      <template v-else-if="final">Pontos e {{ placement ? '1º-outros' : 'V-E-D' }} somam o top cut (semifinais e final). </template>
+      OW% = média do aproveitamento dos oponentes {{ playoffs ? 'nas rodadas 1 e 2' : 'no suíço' }}, com piso de {{ pct(floor, 0) }}. Byes somam pontos, mas não contam no OW%.
     </template>
   </CgStandingsTable>
 </template>
@@ -45,6 +48,10 @@ const props = defineProps<{
   finalists?: string[]
   /** Classificação final (campeão em 1º): muda a explicação da ordem. */
   final?: boolean
+  /** Torneio no formato Playoffs: muda a explicação da ordem. */
+  playoffs?: boolean
+  /** Playoffs: quem venceu a mesa de consolação. */
+  consolationWinner?: string
   floor: number
   placement?: boolean
   title?: string

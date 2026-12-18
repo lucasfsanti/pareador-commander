@@ -1,7 +1,7 @@
 <template>
   <article class="cg-block cg-block--md pod" :class="{ 'pod--compact': compact }">
     <header v-if="!headless" class="cg-block__head pod__head">
-      <span class="cg-h3">{{ pod.bye ? 'Bye' : `Mesa ${pod.table}` }}</span>
+      <span class="cg-h3">{{ podTitle(pod) }}</span>
       <span v-if="pod.bye" class="cg-chip cg-chip--dark">Folga · {{ scoring.bye }} pts</span>
       <span v-else-if="pod.result?.kind === 'win'" class="cg-chip cg-chip--ok">Vitória</span>
       <span v-else-if="pod.result?.kind === 'draw'" class="cg-chip cg-chip--y">Empate</span>
@@ -11,7 +11,7 @@
     </header>
 
     <ol class="pod__rows">
-      <li v-for="(id, seat) in pod.playerIds" :key="id" class="pod__row" :class="rowClass(id)">
+      <li v-for="(id, seat) in pod.playerIds" :key="id" class="pod__row" :class="[rowClass(id), { 'pod__row--pick': swapPick === id }]">
         <span v-if="!pod.bye" class="pod__seat" title="Assento">{{ seat + 1 }}</span>
         <PlayerName :player="player(id)" :size="compact ? 'sm' : 'md'">
           <template v-if="seedOf(id) || pointsOf(id) !== undefined" #tags>
@@ -19,6 +19,19 @@
             <span v-if="seedOf(id)" class="cg-tag cg-tag--mana">seed {{ seedOf(id) }}</span>
           </template>
           <template v-if="placeLabel(id) || (editable && !pod.bye) || isWinner(id)" #end>
+            <!-- Playoffs: montar as mesas à mão, trocando dois jogadores de lugar. -->
+            <button
+              v-if="canSwap"
+              type="button"
+              class="trophy trophy--swap"
+              :class="{ on: swapPick === id }"
+              :aria-pressed="swapPick === id"
+              :aria-label="swapPick && swapPick !== id ? `Trocar com ${name(id)}` : `Trocar ${name(id)} de mesa`"
+              :title="swapPick && swapPick !== id ? `Trocar com ${name(id)}` : `Trocar ${name(id)} de mesa`"
+              @click="emit('swap', id)"
+            >
+              <UIcon name="ic:round-swap-horiz" />
+            </button>
             <UCheckbox
               v-if="editable && mode === 'draw'"
               class="pod__check"
@@ -96,6 +109,7 @@
 <script setup lang="ts">
 import { describeReporters, describeResult, resultKey, sameResult, type PodReports } from '~/domain/resultReports'
 import { outcomeFor, placementOf } from '~/domain/standings'
+import { podTitle } from '~/domain/tournament'
 import type { Pod, PodResult, Standing, Tournament } from '~/domain/types'
 
 const props = defineProps<{
@@ -112,9 +126,16 @@ const props = defineProps<{
   records?: Map<string, Standing>
   /** Resultados lançados pelos jogadores nesta mesa (`podReports`), para o organizador decidir as contestações. */
   reports?: PodReports
+  /** Playoffs: mostra o botão de trocar jogadores de mesa (`swapPlayers`). */
+  swappable?: boolean
+  /** Jogador escolhido para a troca, à espera do segundo. */
+  swapPick?: string | null
 }>()
 
-const emit = defineEmits<{ report: [result: PodResult | undefined] }>()
+const emit = defineEmits<{ report: [result: PodResult | undefined]; swap: [playerId: string] }>()
+
+/** Troca liberada nesta mesa: sem resultado e fora dos modos de empate/colocação. */
+const canSwap = computed(() => !!props.swappable && props.editable && !props.pod.bye && !props.pod.result && mode.value === 'idle')
 
 const mode = ref<'idle' | 'draw' | 'ranking'>('idle')
 
@@ -241,4 +262,7 @@ button.trophy:hover { transform: translateY(1px); box-shadow: 0 2px 0 var(--dark
 .trophy.on { background: var(--amarelo); }
 span.trophy { cursor: default; }
 .trophy--place { background: var(--dark); color: var(--amarelo); }
+.trophy--swap { margin-right: 6px; background: var(--nevoa); }
+.trophy--swap.on { background: var(--magia); color: var(--branco); }
+.pod__row--pick { background: var(--nevoa); }
 </style>

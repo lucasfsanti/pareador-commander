@@ -42,13 +42,13 @@
     <section class="space-y-4">
       <h3 class="section-title">Rodadas e tempo</h3>
       <div class="grid gap-4 sm:grid-cols-3">
-        <UFormField label="Rodadas" :help="playerCount ? `Sugestão para ${playerCount} jogadores: ${suggested}` : undefined">
+        <UFormField v-if="!playoffs" label="Rodadas" :help="playerCount ? `Sugestão para ${playerCount} jogadores: ${suggested}` : undefined">
           <UInputNumber v-model="settings.swissRounds" :min="1" :max="15" class="w-full" />
         </UFormField>
-        <UFormField label="Tempo da rodada (min)">
+        <UFormField :label="playoffs ? 'Tempo das rodadas 1 e 2 (min)' : 'Tempo da rodada (min)'">
           <UInputNumber v-model="settings.roundMinutes" :min="10" :max="240" :step="5" class="w-full" />
         </UFormField>
-        <UFormField v-if="settings.topCut" label="Tempo do top cut (min)">
+        <UFormField v-if="playoffs || settings.topCut" :label="playoffs ? 'Tempo das finais (min)' : 'Tempo do top cut (min)'">
           <UInputNumber v-model="settings.topCutMinutes" :min="10" :max="240" :step="5" class="w-full" />
         </UFormField>
       </div>
@@ -57,16 +57,30 @@
     <!-- Pareamento -->
     <section class="space-y-4">
       <h3 class="section-title">Pareamento</h3>
-      <UFormField label="Tipo de pareamento">
-        <URadioGroup v-model="settings.pairing.method" :items="PAIRING_METHOD_OPTIONS" variant="card" orientation="horizontal" class="w-full" :ui="radioUi" />
+      <UFormField label="Tipo de pareamento" :help="methodHelp">
+        <URadioGroup
+          v-model="settings.pairing.method"
+          :items="methodOptions"
+          :disabled="started && playoffs"
+          variant="card"
+          orientation="horizontal"
+          class="w-full"
+          :ui="{ ...radioUi, fieldset: 'grid gap-2 sm:grid-cols-3 w-full' }"
+        />
       </UFormField>
-      <UFormField label="Quando sobram jogadores (total não múltiplo de 4)">
+      <div v-if="playoffs" class="playoffs-steps">
+        <p><b>Rodada 1</b> · duas mesas de 4, sorteadas (dá para trocar jogadores de mesa antes do resultado). O vencedor de cada mesa vai para a final.</p>
+        <p><b>Rodada 2</b> · os 6 que não venceram jogam duas mesas de 3, com o mínimo de reencontros. O vencedor de cada mesa também vai para a final.</p>
+        <p><b>Finais</b> · a Final, com os 4 classificados, vale o título; a mesa de Consolação, com os outros 4, vale o prêmio extra.</p>
+        <p class="cg-muted">Em empate, avança quem está melhor na classificação (pontos → OW% → vitórias → sorteio).</p>
+      </div>
+      <UFormField v-if="!playoffs" label="Quando sobram jogadores (total não múltiplo de 4)">
         <URadioGroup v-model="settings.pairing.incompletePods" :items="INCOMPLETE_POD_OPTIONS" variant="card" orientation="horizontal" class="w-full" :ui="radioUi" />
       </UFormField>
       <UFormField label="Ordem de assento">
         <URadioGroup v-model="settings.pairing.seating" :items="SEATING_OPTIONS" variant="card" orientation="horizontal" class="w-full" :ui="radioUi" />
       </UFormField>
-      <USwitch v-model="settings.pairing.avoidRematches" label="Evitar reencontros" description="Minimiza jogadores que já dividiram mesa no torneio." />
+      <USwitch v-if="!playoffs" v-model="settings.pairing.avoidRematches" label="Evitar reencontros" description="Minimiza jogadores que já dividiram mesa no torneio." />
       <UFormField
         v-if="settings.pairing.method === 'swiss' && settings.pairing.avoidRematches"
         label="Pair-down: diferença máxima de pontos"
@@ -115,13 +129,13 @@
         <UFormField label="Vitória"><UInputNumber v-model="settings.scoring.win" :min="1" class="w-full" /></UFormField>
         <UFormField label="Empate"><UInputNumber v-model="settings.scoring.draw" :min="0" class="w-full" /></UFormField>
         <UFormField label="Derrota"><UInputNumber v-model="settings.scoring.loss" :min="0" class="w-full" /></UFormField>
-        <UFormField v-if="settings.pairing.incompletePods === 'byes'" label="Bye"><UInputNumber v-model="settings.scoring.bye" :min="0" class="w-full" /></UFormField>
+        <UFormField v-if="usesByes" label="Bye"><UInputNumber v-model="settings.scoring.bye" :min="0" class="w-full" /></UFormField>
       </div>
       <div v-else class="grid gap-4 grid-cols-2 sm:grid-cols-5">
         <UFormField v-for="(_, i) in 4" :key="i" :label="`${i + 1}º lugar`">
           <UInputNumber v-model="settings.scoring.placement[i]" :min="0" class="w-full" />
         </UFormField>
-        <UFormField v-if="settings.pairing.incompletePods === 'byes'" label="Bye"><UInputNumber v-model="settings.scoring.bye" :min="0" class="w-full" /></UFormField>
+        <UFormField v-if="usesByes" label="Bye"><UInputNumber v-model="settings.scoring.bye" :min="0" class="w-full" /></UFormField>
       </div>
       <p class="text-sm text-tinta">
         <template v-if="settings.scoring.type === 'wdl'">
@@ -129,14 +143,14 @@
         </template>
         <template v-else>
           Na mesa, marque os jogadores na ordem de colocação (1º = último sobrevivente). Mesas de 3 usam os pontos de 1º a 3º.
-          No top cut, vale apenas quem vence a mesa.
+          {{ playoffs ? 'Nas finais' : 'No top cut' }}, vale apenas quem vence a mesa.
         </template>
         Desempates: pontos → OW% → vitórias → sorteio.
       </p>
     </section>
 
-    <!-- Top cut -->
-    <section class="space-y-4">
+    <!-- Top cut (o Playoffs já termina com a final) -->
+    <section v-if="!playoffs" class="space-y-4">
       <h3 class="section-title">Top cut</h3>
       <USwitch
         :model-value="settings.topCut > 0"
@@ -152,6 +166,7 @@
 </template>
 
 <script setup lang="ts">
+import { PLAYOFFS_PLAYERS } from '~/domain/playoffs'
 import { suggestedSwissRounds } from '~/domain/pods'
 import { normalizeTag, normalizeTags } from '@countergamehouse/libs/evento/tags'
 import {
@@ -160,8 +175,26 @@ import {
 } from '~/domain/settings'
 import type { ScoringConfig, TopCutSize, TournamentSettings } from '~/domain/types'
 
-const props = defineProps<{ playerCount?: number; lockScoringType?: boolean }>()
+const props = defineProps<{
+  playerCount?: number
+  lockScoringType?: boolean
+  /** Torneio já pareado: não dá para entrar no Playoffs nem sair dele. */
+  started?: boolean
+}>()
 const settings = defineModel<TournamentSettings>({ required: true })
+const playoffs = computed(() => settings.value.pairing.method === 'playoffs')
+const usesByes = computed(() => !playoffs.value && settings.value.pairing.incompletePods === 'byes')
+const methodOptions = computed(() => PAIRING_METHOD_OPTIONS.map(o => ({
+  ...o,
+  disabled: !!props.started && !playoffs.value && o.value === 'playoffs',
+})))
+const methodHelp = computed(() => {
+  if (props.started) return playoffs.value ? 'O Playoffs já começou: o tipo de pareamento não muda mais.' : 'O Playoffs só pode ser escolhido antes da rodada 1.'
+  if (playoffs.value && props.playerCount !== undefined && props.playerCount !== PLAYOFFS_PLAYERS) {
+    return `O Playoffs precisa de exatamente ${PLAYOFFS_PLAYERS} jogadores (agora: ${props.playerCount}).`
+  }
+  return undefined
+})
 const suggested = computed(() => suggestedSwissRounds(props.playerCount ?? 0))
 const radioUi = { fieldset: 'grid gap-2 sm:grid-cols-2 w-full', item: 'w-full' }
 
@@ -229,6 +262,7 @@ function toggleTopCut(on: boolean) {
 </script>
 
 <style scoped>
+.playoffs-steps { display: grid; gap: 6px; padding: 12px 16px; border: 2px solid var(--lilas); border-radius: 12px; background: var(--nevoa); font-size: 14px; line-height: 1.45; }
 .tag-picker__more { padding: 6px 10px; color: var(--ui-text-muted); font-size: 12px; text-align: center; }
 .section-title {
   font: 400 22px/1.05 var(--f-display);

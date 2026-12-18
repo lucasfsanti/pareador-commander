@@ -1,4 +1,6 @@
+import { CONSOLATION_LABEL, FINAL_LABEL, isPlayoffs } from './playoffs'
 import { normalizedSeat, type OpponentHistory } from './pods'
+import { podAdvancer } from './topcut'
 import { maxMatchPoints } from './settings'
 import type { Pod, PodResult, ScoringConfig, Standing, Tournament } from './types'
 
@@ -137,8 +139,16 @@ export function computeStandings(t: Tournament): Standing[] {
   return rows
 }
 
-/** Grupo do jogador no resultado final: 0 = campeão, 1 = jogou a final, 2 = jogou o top cut, 3 = ficou no suíço. */
+/**
+ * Grupo do jogador no resultado final: 0 = campeão, 1 = jogou a final, 2 = jogou o top cut, 3 = ficou no suíço.
+ * No Playoffs: 2 = venceu a mesa de consolação, 3 = jogou a consolação.
+ */
 export type FinishGroup = 0 | 1 | 2 | 3
+
+/** Mesas de final: a mesa chamada "Final" ou, sem nome, as da rodada "Final" do top cut. */
+function finalPods(t: Tournament): Pod[] {
+  return t.rounds.filter(r => r.stage === 'top').flatMap(r => r.pods.filter(p => p.label ? p.label === FINAL_LABEL : r.label === FINAL_LABEL))
+}
 
 /** Grupo de cada jogador no resultado do top cut (vazio se o torneio não teve top cut). */
 export function finishGroups(t: Tournament): Map<string, FinishGroup> {
@@ -146,7 +156,15 @@ export function finishGroups(t: Tournament): Map<string, FinishGroup> {
   const top = t.rounds.filter(r => r.stage === 'top')
   if (!top.length) return groups
   for (const r of top) for (const id of [...r.pods.flatMap(p => p.playerIds), ...(r.advancedIds ?? [])]) groups.set(id, 2)
-  for (const p of top.find(r => r.label === 'Final')?.pods ?? []) for (const id of p.playerIds) groups.set(id, 1)
+  if (isPlayoffs(t)) {
+    // Consolação: o vencedor fica logo depois dos finalistas (5º), os outros depois dele.
+    // Empate: fica com o 5º lugar quem está melhor na classificação, como em quem avança.
+    for (const pod of top.flatMap(r => r.pods).filter(p => p.label === CONSOLATION_LABEL)) {
+      const winner = pod.result ? podAdvancer(pod.result, computeStandings(t).map(s => s.player.id), pod.playerIds) : undefined
+      for (const id of pod.playerIds) groups.set(id, id === winner ? 2 : 3)
+    }
+  }
+  for (const p of finalPods(t)) for (const id of p.playerIds) groups.set(id, 1)
   if (t.championId && groups.has(t.championId)) groups.set(t.championId, 0)
   return groups
 }
@@ -210,8 +228,16 @@ export function finalStandings(t: Tournament, swiss: Standing[] = computeStandin
 /** Quantos jogaram o top cut de um torneio encerrado (a linha do corte na classificação final), se houve top cut. */
 export function finalCutLine(t: Tournament): number | undefined {
   if (t.status !== 'finished') return undefined
-  const n = finishGroups(t).size
+  const groups = finishGroups(t)
+  // No Playoffs todos jogam as finais: a linha separa a mesa final da consolação.
+  const n = isPlayoffs(t) ? [...groups.values()].filter(g => g <= 1).length : groups.size
   return n && n < t.players.length ? n : undefined
+}
+
+/** Playoffs encerrado: quem venceu a mesa de consolação (5º lugar). */
+export function consolationWinnerId(t: Tournament): string | undefined {
+  if (!isPlayoffs(t) || t.status !== 'finished') return undefined
+  return [...finishGroups(t)].find(([, g]) => g === 2)?.[0]
 }
 
 /** Ids de quem jogou a final e não foi campeão. */

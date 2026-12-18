@@ -36,7 +36,7 @@
       variant="subtle"
       icon="ic:round-lock"
       title="Inscrições encerradas"
-      description="O torneio já está no top cut ou terminou. Ainda é possível corrigir nome, e-mail e lista dos inscritos."
+      :description="`${t.status === 'finished' ? 'O torneio terminou' : t.status === 'top' ? 'O torneio já está no top cut' : 'O Playoffs já começou'}. Ainda é possível corrigir nome, e-mail e lista dos inscritos.`"
     />
 
     <div class="reg">
@@ -164,6 +164,7 @@ import { useDeckNameCheck } from '~/composables/useCardNames'
 import { checkDeckUrl, looksLikeDeckUrl, normalizeDeckUrl } from '~/domain/deckUrl'
 import { importableLink, parseDeckLink } from '~~/supabase/functions/_shared/importar-deck'
 import { decklistsText } from '~/domain/exporters'
+import { isPlayoffs } from '~/domain/playoffs'
 import { activePlayers, addPlayer, findDuplicate, removePlayer } from '~/domain/tournament'
 import type { Player } from '~/domain/types'
 
@@ -187,7 +188,7 @@ const parsedDeck = computed(() => (form.decklist.trim() ? parseArenaDecklist(for
 // A lista com os nomes das cartas conferidos no Scryfall (português ou inglês).
 const { deck, checking: checkingNames } = useDeckNameCheck(parsedDeck)
 const deckUrlCheck = computed(() => checkDeckUrl(form.deckUrl))
-const canRegister = computed(() => t.value?.status === 'registration' || t.value?.status === 'swiss')
+const canRegister = computed(() => t.value?.status === 'registration' || (t.value?.status === 'swiss' && !isPlayoffs(t.value)))
 const activePlayersList = computed(() => (t.value ? activePlayers(t.value) : []))
 const withDeck = computed(() => t.value?.players.filter(p => p.decklist || p.deckUrl).length ?? 0)
 const fileBase = computed(() => `${slugify(t.value?.settings.name ?? 'torneio')}-${t.value?.settings.date}`)

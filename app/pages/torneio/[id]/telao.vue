@@ -16,7 +16,7 @@
 
     <div v-else class="tv__body">
       <section class="tv__timer">
-        <p class="cg-kicker tv__kicker">{{ round?.stage === 'top' ? 'Top cut' : methodLabel }} · {{ minutes }} minutos</p>
+        <p class="cg-kicker tv__kicker">{{ round?.stage === 'top' && !playoffs ? 'Top cut' : methodLabel }} · {{ minutes }} minutos</p>
         <p class="tv__round">{{ round?.label ?? 'Inscrições abertas' }}</p>
         <div class="tv__clock">
           <Timer :timer-id="timerId" :palette="palette" :show-delete="false" />
@@ -26,7 +26,7 @@
       <section v-if="round" class="tv__pods" :style="{ '--cols': columns }">
         <article v-for="pod in round.pods" :key="pod.table" class="cg-block tvpod" :class="{ 'tvpod--done': pod.result && !pod.bye }">
           <header class="cg-block__head tvpod__head">
-            <span class="cg-h3">{{ pod.bye ? 'Bye' : `Mesa ${pod.table}` }}</span>
+            <span class="cg-h3">{{ podTitle(pod) }}</span>
             <span v-if="pod.bye" class="cg-chip cg-chip--dark">Folga</span>
             <span v-else-if="pod.result?.kind === 'draw'" class="cg-chip cg-chip--y">Empate</span>
             <span v-else-if="pod.result" class="cg-chip cg-chip--ok">Fim</span>
@@ -77,7 +77,8 @@
 import submarca from '@countergamehouse/components/app/assets/img/brand/submarca-escura.png'
 import { PAIRING_METHOD_OPTIONS } from '~/domain/settings'
 import { outcomeFor, recordsBeforeRounds } from '~/domain/standings'
-import { currentRound } from '~/domain/tournament'
+import { isPlayoffs } from '~/domain/playoffs'
+import { currentRound, podTitle, roundProgress } from '~/domain/tournament'
 import type { Pod, Standing } from '~/domain/types'
 
 definePageMeta({ display: true, middleware: 'organizador' })
@@ -105,8 +106,9 @@ const roundTitle = computed(() => {
   const r = round.value
   if (finished.value) return 'Classificação final'
   if (!r) return ''
-  return r.stage === 'swiss' ? `${r.label} de ${t.value!.settings.swissRounds}` : r.label
+  return roundProgress(t.value!, r)
 })
+const playoffs = computed(() => (t.value ? isPlayoffs(t.value) : false))
 
 const { timerId, palette } = useRoundTimer()
 const { isMuted, toggleMute } = useSound()

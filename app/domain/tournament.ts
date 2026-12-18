@@ -1,9 +1,10 @@
+import { advancementOrder, buildPlayoffsRound, isPlayoffs, playoffsSizeProblem, PLAYOFFS_ROUNDS } from './playoffs'
 import { assignSeats, pairSwiss, pickByes, podPlan } from './pods'
 import { newId, shuffle } from '@countergamehouse/libs/evento/random'
 import { normalizeSettings, pairDownLimit } from './settings'
 import { byeHistory, computeStandings, opponentHistory, seatHistory } from './standings'
 import { buildFirstTopRound, buildNextTopRound, effectiveTopCut, podAdvancer } from './topcut'
-import type { Player, PlayerSource, Pod, PodResult, Rng, Round, Tournament, TournamentSettings } from './types'
+import type { Player, PlayerSource, Pod, PodResult, Rng, Round, TopCutSize, Tournament, TournamentSettings } from './types'
 
 export function createTournament(settings: Partial<TournamentSettings> = {}): Tournament {
   return {
@@ -46,6 +47,7 @@ export function findDuplicate(t: Tournament, p: NewPlayer): Player | undefined {
 /** Inscreve um jogador; retorna `null` se já existir (mesmo id externo, e-mail ou nome sem e-mail). */
 export function addPlayer(t: Tournament, p: NewPlayer, rng: Rng = Math.random): Player | null {
   if (t.status === 'finished' || t.status === 'top') throw new Error('Inscrições encerradas.')
+  if (isPlayoffs(t) && t.rounds.length) throw new Error('Inscrições encerradas: o Playoffs já começou.')
   if (!p.name.trim()) throw new Error('Nome é obrigatório.')
   if (findDuplicate(t, p)) return null
   const player: Player = {
@@ -99,6 +101,7 @@ export function isRoundComplete(round: Round): boolean {
 
 export type NextStep =
   | { kind: 'swiss'; number: number }
+  | { kind: 'playoffs'; number: number }
   | { kind: 'top-start' }
   | { kind: 'top-next' }
   | { kind: 'finish' }
@@ -109,6 +112,13 @@ export function nextStep(t: Tournament): NextStep {
   if (t.status === 'finished') return { kind: 'blocked', reason: 'Torneio encerrado.' }
   const round = currentRound(t)
   if (round && !isRoundComplete(round)) return { kind: 'blocked', reason: `Faltam resultados da rodada ${round.number}.` }
+
+  if (isPlayoffs(t)) {
+    const played = t.rounds.length
+    if (played >= PLAYOFFS_ROUNDS) return { kind: 'finish' }
+    const problem = played === 0 ? playoffsSizeProblem(activePlayers(t).length) : undefined
+    return problem ? { kind: 'blocked', reason: problem } : { kind: 'playoffs', number: played + 1 }
+  }
 
   if (t.status === 'top') return round && buildNextTopRound(round, t.topCutSeeds ?? []) ? { kind: 'top-next' } : { kind: 'finish' }
 
@@ -159,6 +169,13 @@ export function advance(t: Tournament, rng: Rng = Math.random): Round | null {
       return round
     }
 
+    case 'playoffs': {
+      const round = buildPlayoffsRound(t, step.number, rng)
+      t.rounds.push(round)
+      t.status = round.stage === 'top' ? 'top' : 'swiss'
+      return round
+    }
+
     case 'top-start': {
       const standings = computeStandings(t).filter(s => !s.dropped)
       const size = effectiveTopCut(t.settings.topCut, standings.length)
@@ -179,7 +196,9 @@ export function advance(t: Tournament, rng: Rng = Math.random): Round | null {
     case 'finish': {
       const last = currentRound(t)
       if (t.status === 'top' && last?.pods[0]?.result) {
-        t.championId = podAdvancer(last.pods[0].result, t.topCutSeeds ?? [], last.pods[0].playerIds)
+        // A mesa 1 da última rodada é a final (no Playoffs, sem seeds: empate → classificação).
+        const order = t.topCutSeeds ?? advancementOrder(t)
+        t.championId = podAdvancer(last.pods[0].result, order, last.pods[0].playerIds)
       }
       else {
         t.championId = computeStandings(t).find(s => !s.dropped)?.player.id
@@ -259,6 +278,29 @@ export function reopen(t: Tournament) {
   if (t.status !== 'finished') return
   delete t.championId
   t.status = t.rounds.some(r => r.stage === 'top') ? 'top' : t.rounds.length ? 'swiss' : 'registration'
+}
+
+/** Nome da mesa: "Bye", o nome dado a ela ("Final", "Consolação") ou "Mesa N". */
+export function podTitle(pod: Pod): string {
+  return pod.bye ? 'Bye' : pod.label ?? `Mesa ${pod.table}`
+}
+
+/** Onde o torneio está: "Rodada 2 de 4", "Rodada 1 de 3" (Playoffs), "Semifinal", "Finais". */
+export function roundProgress(t: Tournament, round: Round): string {
+  if (round.stage !== 'swiss') return round.label
+  return `${round.label} de ${isPlayoffs(t) ? PLAYOFFS_ROUNDS : t.settings.swissRounds}`
+}
+
+/** "4 rodadas de 60 min" ou, no Playoffs, "Playoffs · 2 rodadas de 60 min e finais de 90 min". */
+export function roundsSummary(t: Tournament): string {
+  const s = t.settings
+  if (isPlayoffs(t)) return `Playoffs · ${PLAYOFFS_ROUNDS - 1} rodadas de ${s.roundMinutes} min e finais de ${s.topCutMinutes} min`
+  return `${s.swissRounds} ${s.swissRounds === 1 ? 'rodada' : 'rodadas'} de ${s.roundMinutes} min`
+}
+
+/** Top cut que vale para o torneio (o Playoffs não tem top cut: as finais fazem parte dele). */
+export function topCutSize(t: Tournament): TopCutSize {
+  return isPlayoffs(t) ? 0 : effectiveTopCut(t.settings.topCut, activePlayers(t).length)
 }
 
 export function playerName(t: Tournament, id: string): string {

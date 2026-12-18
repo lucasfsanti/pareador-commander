@@ -40,6 +40,8 @@ export type PodResult =
 
 export interface Pod {
   table: number
+  /** Nome da mesa no lugar de "Mesa N" (Playoffs: "Final" e "Consolação"). */
+  label?: string
   /** Em ordem de assento: índice 0 joga primeiro. */
   playerIds: string[]
   result?: PodResult
@@ -60,13 +62,16 @@ export interface Round {
   stage: RoundStage
   label: string
   pods: Pod[]
-  /** Jogadores que avançam direto para a próxima fase do top cut (ex.: seeds 1 e 2 no top 10). */
+  /** Jogadores que avançam direto para a próxima fase (seeds 1 e 2 no top 10; no Playoffs, os vencedores da rodada 1). */
   advancedIds?: string[]
   startedAt?: string
 }
 
-/** suíço: agrupa por pontuação · aleatório: sorteia as mesas a cada rodada. */
-export type PairingMethod = 'swiss' | 'random'
+/**
+ * suíço: agrupa por pontuação · aleatório: sorteia as mesas a cada rodada ·
+ * playoffs: 8 jogadores, duas rodadas classificatórias e as finais (`domain/playoffs.ts`).
+ */
+export type PairingMethod = 'swiss' | 'random' | 'playoffs'
 /** Quando o número de jogadores não é múltiplo de 4: mesas de 3 ou folgas (byes). */
 export type IncompletePods = 'threes' | 'byes'
 /** Ordem de assento: equilibrada pelo histórico ou sorteada. */

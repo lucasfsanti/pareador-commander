@@ -15,7 +15,14 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
     só desce de mesa (**pair-down**) trocando de lugar com alguém de até N pontos a menos (configurável;
     automático = vitória + empate, ex.: 6 no 5/1/0); acima disso, repete o oponente. Quem desce é,
     primeiro, dos grupos de menos pontos e, dentro do grupo, o pior por desempate.
-  - **Tempo:** duração da rodada e duração do top cut.
+  - **Playoffs** (exatamente 8 jogadores): rodada 1 com duas mesas de 4, sorteadas (o organizador pode montar
+    as mesas à mão, tocando em ⇄ em dois jogadores para trocá-los de lugar antes do resultado da mesa); o
+    vencedor de cada mesa vai para a final. Rodada 2: os 6 que não venceram jogam duas mesas de 3, sorteadas com
+    o mínimo de reencontros; o vencedor de cada mesa também vai para a final. **Finais:** a mesa **Final**, com os
+    4 classificados, vale o título; a mesa de **Consolação**, com os outros 4, vale um prêmio extra. Em empate,
+    avança quem está melhor na classificação (pontos → OW% → vitórias → sorteio). As inscrições fecham na
+    rodada 1. Na classificação final: campeão, os outros finalistas, o vencedor da consolação (5º) e os demais.
+  - **Tempo:** duração da rodada e duração do top cut (no Playoffs, das rodadas 1 e 2 e das finais).
   - **Pontuação:** vitória/empate/derrota (modelos cEDH 5/1/0 e clássico 3/1/0) ou
     **por colocação** (ex.: 4/3/2/1); pontos do bye configuráveis.
   - **Top cut:** sem top cut, Top 4, Top 10 ou Top 16.
@@ -252,6 +259,7 @@ app/
     pods.ts        tamanhos de mesa, byes, pareamento suíço/aleatório, assentos
     standings.ts   pontuação (V/E/D ou colocação) e desempates
     topcut.ts      chaves de Top 4 / 10 / 16
+    playoffs.ts    formato Playoffs (8 jogadores: rodadas 1 e 2, Final e Consolação) e troca de jogadores de mesa
     tournament.ts  operações (inscrever, avançar rodada, lançar resultado, drop…)
     decklist.ts    leitura e validação de listas no formato MTG Arena
     deckHistory.ts listas já usadas pelo jogador (agrupa a mesma lista; último torneio em que foi inscrita)

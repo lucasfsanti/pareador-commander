@@ -149,7 +149,8 @@ export function toCloudPayload(t: Tournament): CloudPayload {
   const matches: CloudMatch[] = t.rounds.flatMap(round => round.pods.map(pod => ({
     round_number: round.number,
     stage: round.stage,
-    label: round.label,
+    // Mesa com nome próprio (Playoffs: "Final" e "Consolação"); o banco acha os finalistas pelo nome "Final".
+    label: pod.label ?? round.label,
     table_number: pod.table,
     bye: !!pod.bye,
     result: pod.result ?? null,

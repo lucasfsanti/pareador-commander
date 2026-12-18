@@ -12,7 +12,7 @@
         <h1 class="cg-h1 ev-hero__name">{{ t.settings.name }}</h1>
         <p class="cg-h1 cg-outline-y ev-wide" aria-hidden="true">{{ formatDateTitle(t.settings.date) }}</p>
         <p class="cg-lede cg-hero__lede ev-wide">
-          {{ playerCount }} {{ playerCount === 1 ? 'jogador' : 'jogadores' }} · {{ t.settings.swissRounds }} rodadas de {{ t.settings.roundMinutes }} min{{ topLabel }}
+          {{ playerCount }} {{ playerCount === 1 ? 'jogador' : 'jogadores' }} · {{ roundsSummary(t) }}{{ topLabel }}
         </p>
       </div>
       <div class="cg-hero__acts ev-hero__acts">
@@ -31,7 +31,7 @@
     <section v-if="myPod && round && t.status !== 'finished'" class="cg-block cg-block--yellow mine">
       <div class="mine__head">
         <span class="cg-kicker">Sua mesa · {{ round.label }}</span>
-        <b class="mine__table cg-num">{{ myPod.bye ? 'Bye' : `Mesa ${myPod.table}` }}</b>
+        <b class="mine__table cg-num">{{ podTitle(myPod) }}</b>
         <span v-if="!myPod.bye" class="mine__seat">Você joga em {{ mySeat }}º</span>
       </div>
       <!-- Os jogadores lançam o resultado da mesa; sem contestação, vale sem o organizador. -->
@@ -186,6 +186,8 @@
       :champion-id="t.championId"
       :finalists="t.status === 'finished' ? finalistIds(t) : undefined"
       :final="t.status === 'finished' && !!finalCutLine(t)"
+      :playoffs="isPlayoffs(t)"
+      :consolation-winner="consolationWinnerId(t)"
       :floor="t.settings.opponentWinFloor"
       :placement="t.settings.scoring.type === 'placement'"
     />
@@ -233,11 +235,11 @@ import { useDeckNameCheck } from '~/composables/useCardNames'
 import { checkDeckUrl, looksLikeDeckUrl, normalizeDeckUrl } from '~/domain/deckUrl'
 import { importableLink, parseDeckLink } from '~~/supabase/functions/_shared/importar-deck'
 import { decklistsText } from '~/domain/exporters'
-import { finalCutLine, finalistIds, finalStandings, recordsBeforeRounds } from '~/domain/standings'
-import { effectiveTopCut } from '~/domain/topcut'
+import { consolationWinnerId, finalCutLine, finalistIds, finalStandings, recordsBeforeRounds } from '~/domain/standings'
+import { isPlayoffs } from '~/domain/playoffs'
 import { coalesce, pollDue, POLL_FALLBACK_MS, type LiveTable } from '~/domain/liveSync'
 import type { ResultReport } from '~/domain/resultReports'
-import { activePlayers, currentRound, resultKindFor } from '~/domain/tournament'
+import { currentRound, podTitle, resultKindFor, roundsSummary, topCutSize } from '~/domain/tournament'
 import type { Pod, PodResult, Tournament } from '~/domain/types'
 
 const DECK_PLACEHOLDER = 'Commander\n1 Kinnan, Bonder Prodigy (IKO) 192\n\nDeck\n1 Arcane Signet (ELD) 331\n1 Sol Ring (C21) 263\n…'
@@ -583,10 +585,10 @@ const pastRounds = computed(() => {
 })
 const records = computed(() => (t.value ? recordsBeforeRounds(t.value) : new Map()))
 const lastSwiss = computed(() => t.value?.rounds.filter(r => r.stage === 'swiss').at(-1))
-const cutSize = computed(() => (t.value ? effectiveTopCut(t.value.settings.topCut, activePlayers(t.value).length) || undefined : undefined))
+const cutSize = computed(() => (t.value ? topCutSize(t.value) || undefined : undefined))
 const champion = computed(() => t.value?.players.find(p => p.id === t.value?.championId))
 const shareLabel = computed(() => (t.value?.status === 'finished' ? 'Link' : 'Compartilhar'))
-const topLabel = computed(() => (t.value?.settings.topCut ? ` · top ${t.value.settings.topCut}` : ''))
+const topLabel = computed(() => (t.value?.settings.topCut && !isPlayoffs(t.value) ? ` · top ${t.value.settings.topCut}` : ''))
 
 const tabs = computed(() => {
   const list: { label: string; icon: string; value: string }[] = []

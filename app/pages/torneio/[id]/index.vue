@@ -15,7 +15,7 @@
           <h1 class="cg-h1">{{ t.settings.name }}</h1>
           <p class="cg-h1 cg-outline-y" aria-hidden="true">{{ formatDateTitle(t.settings.date) }}</p>
           <p class="cg-lede cg-hero__lede">
-            {{ activeCount }} jogadores ativos · {{ t.settings.swissRounds }} rodadas de {{ t.settings.roundMinutes }} min · {{ rulesSummary }}
+            {{ activeCount }} jogadores ativos · {{ roundsSummary(t) }} · {{ rulesSummary }}
           </p>
         </div>
         <div class="cg-hero__acts">
@@ -87,7 +87,7 @@
 
           <div class="round__pods">
             <div class="pods-head">
-              <h2 class="cg-h2">{{ round.label }}<span v-if="t.status !== 'finished'">{{ round.stage === 'swiss' ? 'clique no troféu para lançar a vitória' : 'só o vencedor da mesa avança' }}</span></h2>
+              <h2 class="cg-h2">{{ round.label }}<span v-if="t.status !== 'finished'">{{ podsHint }}</span></h2>
               <span v-if="pendingCount" class="cg-chip cg-chip--y">
                 <UIcon name="ic:round-warning-amber" />{{ pendingCount }} {{ pendingCount === 1 ? 'mesa contestada' : 'mesas contestadas' }} pelos jogadores · decida
               </span>
@@ -100,6 +100,12 @@
                 @click="undoRound"
               />
             </div>
+            <p v-if="swappable" class="cg-block cg-block--md swap-hint">
+              <UIcon name="ic:round-swap-horiz" class="swap-hint__icon size-5" />
+              <span v-if="swapPick">Agora toque em <UIcon name="ic:round-swap-horiz" class="swap-hint__inline" /> no jogador que vai trocar de lugar com <b>{{ playerById(swapPick)?.name }}</b>.
+                <button type="button" class="swap-hint__cancel" @click="swapPick = null">Cancelar</button></span>
+              <span v-else>Mesas sorteadas. Para montar à mão, toque em <UIcon name="ic:round-swap-horiz" class="swap-hint__inline" /> em dois jogadores e eles trocam de lugar (antes do resultado da mesa).</span>
+            </p>
             <div v-if="round.advancedIds?.length" class="cg-block cg-block--md advanced">
               <div class="cg-block__head"><span class="cg-h3">Aguardando na final</span></div>
               <PlayerName v-for="id in round.advancedIds" :key="id" :player="playerById(id)" />
@@ -114,7 +120,10 @@
                 :records="records.get(round.number)"
                 :editable="t.status !== 'finished'"
                 :reports="t.status !== 'finished' ? podReports(t, round, pod, playerReports) : undefined"
+                :swappable="swappable"
+                :swap-pick="swapPick"
                 @report="result => guard(() => reportResult(t!, round!.number, pod.table, result))"
+                @swap="pickSwap"
               />
             </div>
           </div>
@@ -180,6 +189,8 @@
         :champion-id="t.championId"
         :finalists="t.status === 'finished' ? finalistIds(t) : undefined"
         :final="t.status === 'finished' && !!finalCutLine(t)"
+        :playoffs="isPlayoffs(t)"
+        :consolation-winner="consolationWinnerId(t)"
         :floor="t.settings.opponentWinFloor"
         :placement="t.settings.scoring.type === 'placement'"
         exportable
@@ -203,7 +214,7 @@
       <section v-else-if="tab === 'settings'" class="cg-block settings">
         <div class="cg-block__head"><h2 class="cg-h2">Regras e dados</h2></div>
         <div class="cg-block__body">
-          <TournamentSettingsForm v-model="t.settings" :player-count="activeCount" :lock-scoring-type="anyResults" />
+          <TournamentSettingsForm v-model="t.settings" :player-count="activeCount" :lock-scoring-type="anyResults" :started="t.rounds.length > 0" />
         </div>
         <div class="settings__acts">
           <UButton variant="outline" icon="ic:round-save-alt" label="Exportar backup (JSON)" @click="exportBackup" />
@@ -235,12 +246,12 @@
 <script setup lang="ts">
 import { commanderLabel, splitCommanders } from '~/domain/commanders'
 import { pendingTables, podReports } from '~/domain/resultReports'
-import { finalCutLine, finalistIds, finalStandings, recordsBeforeRounds } from '~/domain/standings'
+import { consolationWinnerId, finalCutLine, finalistIds, finalStandings, recordsBeforeRounds } from '~/domain/standings'
+import { canSwapPlayers, FINALS_ROUND_LABEL, isPlayoffs, swapPlayers } from '~/domain/playoffs'
 import { PAIRING_METHOD_OPTIONS, SCORING_TYPE_OPTIONS, TOP_CUT_OPTIONS } from '~/domain/settings'
-import { effectiveTopCut } from '~/domain/topcut'
 import {
   activePlayers, addPlayer, advance, currentRound, dropPlayer, hasReportedResults, nextStep, removePlayer, reopen,
-  reportResult, resultKindFor, undoCurrentRound, undropPlayer, type NewPlayer,
+  reportResult, resultKindFor, roundProgress as progressOf, roundsSummary, topCutSize, undoCurrentRound, undropPlayer, type NewPlayer,
 } from '~/domain/tournament'
 import type { Player, PlayerSource } from '~/domain/types'
 
@@ -309,15 +320,31 @@ const activeCount = computed(() => (t.value ? activePlayers(t.value).length : 0)
 const standings = computed(() => (t.value ? finalStandings(t.value) : []))
 const step = computed(() => nextStep(t.value!))
 const champion = computed(() => t.value?.players.find(p => p.id === t.value?.championId))
-const canRegister = computed(() => t.value?.status === 'registration' || t.value?.status === 'swiss')
-const cutSize = computed(() => (t.value ? effectiveTopCut(t.value.settings.topCut, activeCount.value) || undefined : undefined))
-const ticker = computed(() => (t.value ? tickerItems(t.value) : []))
-const methodLabel = computed(() => PAIRING_METHOD_OPTIONS.find(o => o.value === t.value!.settings.pairing.method)?.label ?? '')
-const roundProgress = computed(() => {
+const canRegister = computed(() => t.value?.status === 'registration' || (t.value?.status === 'swiss' && !isPlayoffs(t.value)))
+const cutSize = computed(() => (t.value ? topCutSize(t.value) || undefined : undefined))
+const playoffs = computed(() => (t.value ? isPlayoffs(t.value) : false))
+/** Playoffs: trocar jogadores de mesa na rodada 1 ou 2 (montar as mesas à mão). */
+const swappable = computed(() => (t.value ? canSwapPlayers(t.value, round.value) : false))
+const swapPick = ref<string | null>(null)
+watch(() => round.value?.number, () => { swapPick.value = null })
+function pickSwap(id: string) {
+  if (!swapPick.value || swapPick.value === id) {
+    swapPick.value = swapPick.value === id ? null : id
+    return
+  }
+  const first = swapPick.value
+  swapPick.value = null
+  guard(() => swapPlayers(t.value!, first, id))
+}
+const podsHint = computed(() => {
   const r = round.value
   if (!r) return ''
-  return r.stage === 'swiss' ? `${r.label} de ${t.value!.settings.swissRounds}` : r.label
+  if (playoffs.value) return r.stage === 'swiss' ? 'o vencedor de cada mesa vai para a final' : 'quem vence a final é o campeão'
+  return r.stage === 'swiss' ? 'clique no troféu para lançar a vitória' : 'só o vencedor da mesa avança'
 })
+const ticker = computed(() => (t.value ? tickerItems(t.value) : []))
+const methodLabel = computed(() => PAIRING_METHOD_OPTIONS.find(o => o.value === t.value!.settings.pairing.method)?.label ?? '')
+const roundProgress = computed(() => (round.value ? progressOf(t.value!, round.value) : ''))
 const playerById = (id: string) => t.value?.players.find(p => p.id === id)
 const rulesSummary = computed(() => {
   const s = t.value!.settings
@@ -325,6 +352,7 @@ const rulesSummary = computed(() => {
   const scoring = s.scoring.type === 'wdl'
     ? `${s.scoring.win}/${s.scoring.draw}/${s.scoring.loss}`
     : `${SCORING_TYPE_OPTIONS.find(o => o.value === 'placement')!.label.toLowerCase()} ${s.scoring.placement.slice(0, 4).join('/')}`
+  if (isPlayoffs(t.value!)) return `pontuação ${scoring} · final e mesa de consolação`
   const leftovers = s.pairing.incompletePods === 'byes' ? 'byes' : 'mesas de 3'
   const top = TOP_CUT_OPTIONS.find(o => o.value === s.topCut)?.label ?? ''
   return `${method} · ${leftovers} · pontuação ${scoring} · ${top}`
@@ -334,6 +362,7 @@ const stepLabel = computed(() => {
   const s = step.value
   switch (s.kind) {
     case 'swiss': return `Parear rodada ${s.number}`
+    case 'playoffs': return s.number === 1 ? 'Sortear rodada 1' : s.number === 2 ? 'Parear rodada 2' : 'Parear finais'
     case 'top-start': return `Iniciar top ${cutSize.value}`
     case 'top-next': return 'Parear final'
     case 'finish': return 'Encerrar torneio'
@@ -358,7 +387,7 @@ function runNextStep() {
     const created = advance(t.value!)
     if (created) {
       tab.value = 'round'
-      toast.add({ title: `${created.label} pareada`, description: 'Inicie o timer quando os jogadores estiverem sentados.', color: 'success' })
+      toast.add({ title: `${created.label} ${created.label === FINALS_ROUND_LABEL ? 'pareadas' : 'pareada'}`, description: 'Inicie o timer quando os jogadores estiverem sentados.', color: 'success' })
     }
     else {
       toast.add({ title: 'Torneio encerrado', color: 'success' })
@@ -457,6 +486,10 @@ async function deleteTournament() {
 .pods { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 22px; align-items: start; }
 .pods--compact { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
 .advanced { margin-bottom: 22px; }
+.swap-hint { display: flex; align-items: flex-start; gap: 10px; padding: 12px 16px; margin-bottom: 16px; font-size: 14px; line-height: 1.45; }
+.swap-hint__icon { flex: none; color: var(--magia); }
+.swap-hint__inline { vertical-align: -3px; }
+.swap-hint__cancel { margin-left: 8px; font-weight: 700; text-decoration: underline; color: var(--magia); cursor: pointer; }
 
 .prow { display: flex; flex-wrap: wrap; align-items: stretch; border-bottom: 2px solid var(--lilas); }
 .prow > :deep(.pn) { flex: 1 1 320px; }
