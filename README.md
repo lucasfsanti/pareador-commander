@@ -25,7 +25,8 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
     **Os 8 jogadores são inscritos pelo organizador na criação do torneio** (`/novo`): cada vaga tem um seletor
     que busca os jogadores cadastrados no site pelo nome ou pelo e-mail e escolhe um (`PlayerPicker`; a inscrição
     já nasce ligada à conta pelo `playerId`, e o mesmo jogador não entra duas vezes). Sem conexão, o seletor deixa
-    usar o nome digitado, sem cadastro; sem o site configurado, são campos de nome e e-mail. Pela página do evento,
+    usar o nome digitado, sem cadastro; sem o site configurado, são campos de nome e e-mail. Dá para criar com
+    menos de 8 e completar na tela de Inscrições até sortear a rodada 1 (o 9º não entra; a rodada 1 espera os 8). Pela página do evento,
     só eles mandam ou trocam a própria lista (entrando com a própria conta), até a rodada 1 ser pareada; quem não está entre os 8 não se inscreve. **As listas ficam secretas
     para todos até o fim, inclusive para o organizador**: a página de organizador mostra só "Enviada" ou "Sem
     lista", sem a lista nem o link, e a edição da inscrição não mexe nelas (`listsHiddenFromOrganizer`). O dado

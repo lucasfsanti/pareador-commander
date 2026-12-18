@@ -1,4 +1,4 @@
-import { advancementOrder, buildPlayoffsRound, isPlayoffs, playoffsSizeProblem, PLAYOFFS_ROUNDS } from './playoffs'
+import { advancementOrder, buildPlayoffsRound, isPlayoffs, playoffsOpenSpots, playoffsSizeProblem, PLAYOFFS_PLAYERS, PLAYOFFS_ROUNDS } from './playoffs'
 import { assignSeats, pairSwiss, pickByes, podPlan } from './pods'
 import { newId, shuffle } from '@countergamehouse/libs/evento/random'
 import { normalizeSettings, pairDownLimit } from './settings'
@@ -50,6 +50,7 @@ export function addPlayer(t: Tournament, p: NewPlayer, rng: Rng = Math.random): 
   if (isPlayoffs(t) && t.rounds.length) throw new Error('Inscrições encerradas: o Playoffs já começou.')
   if (!p.name.trim()) throw new Error('Nome é obrigatório.')
   if (findDuplicate(t, p)) return null
+  if (isPlayoffs(t) && !playoffsOpenSpots(t)) throw new Error(`O Playoffs já tem os ${PLAYOFFS_PLAYERS} jogadores.`)
   const player: Player = {
     id: newId(),
     name: p.name.trim(),

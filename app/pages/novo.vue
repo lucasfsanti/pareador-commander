@@ -26,16 +26,18 @@
       <div class="cg-block__body">
         <TournamentSettingsForm v-model="draft" />
 
-        <!-- Playoffs: o organizador inscreve os 8 jogadores já na criação. -->
+        <!-- Playoffs: o organizador inscreve os jogadores já na criação (pode completar depois, até a rodada 1). -->
         <section v-if="playoffs" class="roster space-y-4">
           <h3 class="roster__title">Jogadores · {{ PLAYOFFS_PLAYERS }}</h3>
           <p v-if="cloud.enabled.value" class="text-sm text-tinta">
             No Playoffs, você inscreve os {{ PLAYOFFS_PLAYERS }} jogadores: busque cada um pelo nome ou pelo e-mail entre os
-            jogadores cadastrados no site. Cada jogador manda a própria lista pela página do evento, com a conta dele, até a
+            jogadores cadastrados no site. Faltando alguém, dá para criar assim mesmo e completar na tela de Inscrições
+            até sortear a rodada 1. Cada jogador manda a própria lista pela página do evento, com a conta dele, até a
             rodada 1 ser pareada. As listas ficam secretas até o fim do torneio, inclusive para você.
           </p>
           <p v-else class="text-sm text-tinta">
-            No Playoffs, você inscreve os {{ PLAYOFFS_PLAYERS }} jogadores. As listas ficam secretas até o fim do torneio,
+            No Playoffs, você inscreve os {{ PLAYOFFS_PLAYERS }} jogadores (dá para completar depois, na tela de Inscrições,
+            até sortear a rodada 1). As listas ficam secretas até o fim do torneio,
             inclusive para você.
           </p>
           <div v-for="(row, i) in roster" :key="i" class="roster__row" :class="{ 'roster__row--pick': cloud.enabled.value }">
@@ -50,6 +52,9 @@
             </template>
           </div>
           <p v-if="rosterProblem" class="roster__problem"><UIcon name="ic:round-info" />{{ rosterProblem }}</p>
+          <p v-else-if="missing" class="roster__problem">
+            <UIcon name="ic:round-info" />Faltam {{ missing }}. Você completa na tela de Inscrições antes de sortear a rodada 1.
+          </p>
         </section>
       </div>
       <div class="form__acts">
@@ -82,6 +87,7 @@ const playoffs = computed(() => draft.value.pairing.method === 'playoffs')
 const roster = ref<RosterEntry[]>(Array.from({ length: PLAYOFFS_PLAYERS }, () => ({ name: '', email: '' })))
 const rosterProblem = computed(() => playoffsRosterProblem(roster.value))
 /** Cadastros já escolhidos: não aparecem na busca das outras linhas. */
+const missing = computed(() => PLAYOFFS_PLAYERS - roster.value.filter(r => r.name.trim()).length)
 const pickedIds = computed(() => roster.value.flatMap(r => (r.playerId ? [r.playerId] : [])))
 
 /** Com o site online configurado, só organizadores criam torneios (para que sejam salvos no site). */
@@ -93,7 +99,7 @@ async function createAndOpen() {
     const t = create(draft.value)
     if (playoffs.value) {
       // Quem veio do cadastro já entra ligado à conta (`playerId`): a lista que ele mandar pelo site entra nele.
-      for (const row of roster.value) addPlayer(t, { name: row.name, email: row.email.trim() || undefined, playerId: row.playerId, source: 'manual' })
+      for (const row of roster.value.filter(r => r.name.trim())) addPlayer(t, { name: row.name, email: row.email.trim() || undefined, playerId: row.playerId, source: 'manual' })
     }
     if (cloud.enabled.value) {
       // Salva no site já na criação; sem internet, fica no navegador e vai quando a conexão voltar.
@@ -111,8 +117,8 @@ async function createAndOpen() {
         })
       }
     }
-    // Playoffs já nasce com os 8 inscritos: vai direto para o torneio.
-    await navigateTo(playoffs.value ? `/torneio/${t.id}` : `/torneio/${t.id}/inscricao`)
+    // Playoffs com os 8 inscritos vai direto para o torneio; faltando alguém, para as inscrições.
+    await navigateTo(playoffs.value && !missing.value ? `/torneio/${t.id}` : `/torneio/${t.id}/inscricao`)
   }
   finally {
     saving.value = false

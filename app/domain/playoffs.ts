@@ -112,6 +112,11 @@ export function buildPlayoffsRound(t: Tournament, number: number, rng: Rng = Mat
 }
 
 /** Por que o Playoffs não pode começar com este número de jogadores ativos (ou `undefined` se pode). */
+/** Vagas ainda livres no Playoffs (inscritos que não saíram contam). */
+export function playoffsOpenSpots(t: Tournament): number {
+  return Math.max(0, PLAYOFFS_PLAYERS - t.players.filter(p => p.droppedAfterRound === undefined).length)
+}
+
 export function playoffsSizeProblem(activeCount: number): string | undefined {
   if (activeCount === PLAYOFFS_PLAYERS) return undefined
   return `O Playoffs precisa de exatamente ${PLAYOFFS_PLAYERS} jogadores ativos (agora: ${activeCount}).`
@@ -164,12 +169,13 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 /**
  * O que impede criar o Playoffs com estes jogadores (ou `undefined` se pode):
- * os 8 escolhidos, sem jogador, nome (sem cadastro) nem e-mail repetidos. Quem vem
- * do cadastro do site já fica ligado à conta (para mandar a lista).
+ * jogador, nome (sem cadastro) ou e-mail repetidos, ou e-mail inválido. Pode criar
+ * com menos de 8: o resto entra pela tela de inscrições até sortear a rodada 1.
+ * Quem vem do cadastro do site já fica ligado à conta (para mandar a lista).
  */
 export function playoffsRosterProblem(roster: RosterEntry[]): string | undefined {
   const filled = roster.filter(r => r.name.trim())
-  if (filled.length !== PLAYOFFS_PLAYERS) return `Escolha os ${PLAYOFFS_PLAYERS} jogadores (faltam ${PLAYOFFS_PLAYERS - filled.length}).`
+  if (filled.length > PLAYOFFS_PLAYERS) return `O Playoffs tem só ${PLAYOFFS_PLAYERS} jogadores.`
   const bad = filled.find(r => r.email.trim() && !EMAIL.test(r.email.trim()))
   if (bad) return `E-mail inválido: ${bad.email.trim()}.`
   const seen = new Set<string>()

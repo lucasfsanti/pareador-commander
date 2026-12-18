@@ -8,7 +8,7 @@
         </div>
         <h1 class="cg-h1">Inscrição</h1>
         <p class="cg-lede cg-hero__lede">
-          {{ formatDate(t.settings.date) }} · {{ t.players.length }} inscritos · {{ withDeck }} {{ listsHidden ? 'mandaram a lista' : 'com lista' }}
+          {{ formatDate(t.settings.date) }} · {{ t.players.length }}{{ isPlayoffs(t) ? ` de ${PLAYOFFS_PLAYERS}` : '' }} inscritos · {{ withDeck }} {{ listsHidden ? 'mandaram a lista' : 'com lista' }}
         </p>
       </div>
       <div class="cg-hero__acts">
@@ -179,7 +179,7 @@ import { useDeckNameCheck } from '~/composables/useCardNames'
 import { checkDeckUrl, looksLikeDeckUrl, normalizeDeckUrl } from '~/domain/deckUrl'
 import { importableLink, parseDeckLink } from '~~/supabase/functions/_shared/importar-deck'
 import { decklistsText } from '~/domain/exporters'
-import { isPlayoffs, listsHiddenFromOrganizer } from '~/domain/playoffs'
+import { isPlayoffs, listsHiddenFromOrganizer, PLAYOFFS_PLAYERS } from '~/domain/playoffs'
 import { activePlayers, addPlayer, findDuplicate, removePlayer } from '~/domain/tournament'
 import type { Player } from '~/domain/types'
 

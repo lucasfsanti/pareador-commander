@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { seededRng } from '@countergamehouse/libs/evento/random'
 import { toCloudPayload } from '../app/domain/cloud'
 import { applyRegistrations } from '../app/domain/registrations'
-import { canSwapPlayers, CONSOLATION_LABEL, FINAL_LABEL, listsHiddenFromOrganizer, playoffsRosterProblem, swapPlayers } from '../app/domain/playoffs'
+import { canSwapPlayers, CONSOLATION_LABEL, FINAL_LABEL, listsHiddenFromOrganizer, playoffsOpenSpots, playoffsRosterProblem, swapPlayers } from '../app/domain/playoffs'
 import { resultImageData } from '../app/domain/resultImage'
 import { computeStandings, consolationWinnerId, finalCutLine, finalistIds, finalStandings } from '../app/domain/standings'
 import {
@@ -29,7 +29,10 @@ function firstSeatWins(t: Tournament) {
 describe('Playoffs', () => {
   it('só começa com exatamente 8 jogadores ativos', () => {
     expect(nextStep(playoffs(7))).toEqual({ kind: 'blocked', reason: 'O Playoffs precisa de exatamente 8 jogadores ativos (agora: 7).' })
-    expect(nextStep(playoffs(9)).kind).toBe('blocked')
+    // 9 só num backup antigo (hoje o 9º não entra): continua bloqueado.
+    const nine = playoffs(8)
+    nine.players.push({ ...nine.players[0]!, id: 'j9', name: 'J9', email: 'j9@x.com' })
+    expect(nextStep(nine).kind).toBe('blocked')
     expect(nextStep(playoffs(8))).toEqual({ kind: 'playoffs', number: 1 })
   })
 
@@ -200,9 +203,11 @@ describe('Playoffs', () => {
 describe('Playoffs: jogadores na criação e listas', () => {
   const roster = (n = 8) => Array.from({ length: n }, (_, i) => ({ name: `Jogador ${i + 1}`, email: i % 2 ? '' : `j${i + 1}@x.com` }))
 
-  it('pede os 8 nomes, sem nome nem e-mail repetido; e-mail é opcional', () => {
+  it('até 8 nomes (pode faltar alguém), sem nome nem e-mail repetido; e-mail é opcional', () => {
     expect(playoffsRosterProblem(roster())).toBeUndefined()
-    expect(playoffsRosterProblem([...roster(7), { name: ' ', email: '' }])).toBe('Escolha os 8 jogadores (faltam 1).')
+    expect(playoffsRosterProblem([...roster(5), { name: ' ', email: '' }])).toBeUndefined()
+    expect(playoffsRosterProblem([])).toBeUndefined()
+    expect(playoffsRosterProblem(roster(9))).toBe('O Playoffs tem só 8 jogadores.')
     expect(playoffsRosterProblem([...roster(7), { name: 'jogador 1', email: '' }])).toBe('Nome repetido: jogador 1.')
     expect(playoffsRosterProblem([...roster(7), { name: 'Outro', email: 'J1@x.com' }])).toBe('E-mail repetido: J1@x.com.')
     expect(playoffsRosterProblem([...roster(7), { name: 'Outro', email: 'sem-arroba' }])).toBe('E-mail inválido: sem-arroba.')
@@ -212,6 +217,18 @@ describe('Playoffs: jogadores na criação e listas', () => {
     const base = roster(6)
     expect(playoffsRosterProblem([...base, { name: 'João', email: '', playerId: 'p1' }, { name: 'João', email: '', playerId: 'p2' }])).toBeUndefined()
     expect(playoffsRosterProblem([...base, { name: 'João', email: '', playerId: 'p1' }, { name: 'João', email: '', playerId: 'p1' }])).toBe('Jogador repetido: João.')
+  })
+
+  it('criado com menos de 8, completa depois; o 9º não entra e a rodada 1 espera os 8', () => {
+    const t = createTournament({ pairing: { method: 'playoffs', incompletePods: 'threes', seating: 'balanced', avoidRematches: true } })
+    for (let i = 1; i <= 6; i++) addPlayer(t, { name: `J${i}`, source: 'manual' })
+    expect(playoffsOpenSpots(t)).toBe(2)
+    expect(nextStep(t)).toEqual({ kind: 'blocked', reason: 'O Playoffs precisa de exatamente 8 jogadores ativos (agora: 6).' })
+    addPlayer(t, { name: 'J7', source: 'manual' })
+    addPlayer(t, { name: 'J8', source: 'manual' })
+    expect(playoffsOpenSpots(t)).toBe(0)
+    expect(() => addPlayer(t, { name: 'J9', source: 'manual' })).toThrow('O Playoffs já tem os 8 jogadores.')
+    expect(nextStep(t)).toEqual({ kind: 'playoffs', number: 1 })
   })
 
   it('o jogador escolhido no cadastro entra ligado à conta: a lista que ele manda entra nele', () => {
