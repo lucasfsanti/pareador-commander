@@ -36,6 +36,8 @@
 
       <!-- Abre sozinha para o organizador quando há um aviso de novidades que ele ainda não viu. -->
       <NovidadesModal />
+      <!-- Conta criada pelo organizador: troca a senha temporária no primeiro acesso. -->
+      <TrocarSenhaModal v-if="cloud.enabled.value" />
 
       <CgAppFooter v-if="!isDisplay" class="no-print" app="Commander" :version="config.public.version">
         <template v-if="showOrganizerNav" #extra>

@@ -25,7 +25,9 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
     **Os 8 jogadores são inscritos pelo organizador na criação do torneio** (`/novo`): cada vaga tem um seletor
     que busca os jogadores cadastrados no site pelo nome ou pelo e-mail e escolhe um (`PlayerPicker`; a inscrição
     já nasce ligada à conta pelo `playerId`, e o mesmo jogador não entra duas vezes). Sem conexão, o seletor deixa
-    usar o nome digitado, sem cadastro; sem o site configurado, são campos de nome e e-mail. Dá para criar com
+    usar o nome digitado, sem cadastro; sem o site configurado, são campos de nome e e-mail. Jogador sem conta:
+    "Não achou? Criar login" cria o login dele com a senha temporária, que o organizador passa ao jogador; no
+    primeiro acesso o site pede a troca da senha (Edge Function `criar-login`, veja docs/SUPABASE.md). Dá para criar com
     menos de 8 e completar na tela de Inscrições até sortear a rodada 1 (o 9º não entra; a rodada 1 espera os 8). Pela página do evento,
     só eles mandam ou trocam a própria lista (entrando com a própria conta), até a rodada 1 ser pareada; quem não está entre os 8 não se inscreve. **As listas ficam secretas
     para todos até o fim, inclusive para o organizador**: a página de organizador mostra só "Enviada" ou "Sem
@@ -296,7 +298,7 @@ app/
   pages/         organizador: torneios, novo torneio, inscrição, gestão do torneio, telão
                  público: eventos (lista e página do evento), jogador, conta
 supabase/          migrações do banco (tabelas, regras de acesso, contas, inscrições, save_tournament)
-  functions/       Edge Functions: importar-moxfield, importar-archidekt; _shared/importar-deck.ts (genérica)
+  functions/       Edge Functions: importar-moxfield, importar-archidekt, criar-login; _shared/importar-deck.ts (genérica), _shared/criar-login.ts
 docs/              estudo do EventLink, configuração do Supabase
 tests/             vitest
 ```

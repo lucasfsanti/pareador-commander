@@ -1,31 +1,38 @@
 <template>
-  <UInputMenu
-    v-model:search-term="search"
-    :model-value="selected"
-    :items="items"
-    :loading="loading"
-    ignore-filter
-    open-on-focus
-    :create-item="offline && search.trim() ? 'always' : false"
-    icon="ic:round-person-search"
-    :placeholder="placeholder"
-    class="w-full"
-    @update:model-value="pick"
-    @create="useTyped"
-  >
-    <template #empty>
-      <span class="picker__msg">{{ emptyText }}</span>
-    </template>
-    <template #create-item-label="{ item }">Usar “{{ item }}” sem cadastro (sem conexão)</template>
-  </UInputMenu>
+  <div class="picker">
+    <UInputMenu
+      v-model:search-term="search"
+      :model-value="selected"
+      :items="items"
+      :loading="loading"
+      ignore-filter
+      open-on-focus
+      :create-item="canCreate ? 'always' : false"
+      icon="ic:round-person-search"
+      :placeholder="placeholder"
+      class="w-full"
+      @update:model-value="pick"
+      @create="useTyped"
+    >
+      <template #empty>
+        <span class="picker__msg">{{ emptyText }}</span>
+      </template>
+      <template #create-item-label="{ item }">
+        <template v-if="offline">Usar “{{ item }}” sem cadastro (sem conexão)</template>
+        <template v-else>Não achou? Criar login para “{{ item }}”</template>
+      </template>
+    </UInputMenu>
+    <PlayerLoginModal v-model:open="creatingLogin" :initial="typed" @created="pickNew" />
+  </div>
 </template>
 
 <script setup lang="ts">
 /**
  * Seletor de um jogador cadastrado no site, buscando por nome ou e-mail (só
  * organizadores leem `players` e `player_contacts`). Escolhido, vem com o id do
- * cadastro (a inscrição fica ligada à conta) e o e-mail. Sem conexão, dá para
- * usar o nome digitado, sem cadastro.
+ * cadastro (a inscrição fica ligada à conta) e o e-mail. Não achou: o
+ * organizador cria o login do jogador ali mesmo (`PlayerLoginModal`). Sem
+ * conexão, dá para usar o nome digitado, sem cadastro.
  */
 import { contactEmail, ilikeTerm, mergePlayerResults, type RegisteredPlayer } from '~/domain/playerSearch'
 import type { RosterEntry } from '~/domain/playoffs'
@@ -44,6 +51,11 @@ const results = ref<RegisteredPlayer[]>([])
 const loading = ref(false)
 /** A última busca falhou (sem internet): libera o nome digitado. */
 const offline = ref(false)
+/** Criando o login de um jogador novo (o que foi digitado vai para o formulário). */
+const creatingLogin = ref(false)
+const typed = ref('')
+/** Sem conexão: usa o nome digitado. Com conexão, depois da busca: oferece criar o login. */
+const canCreate = computed(() => !!search.value.trim() && (offline.value || (search.value.trim().length >= 2 && !loading.value)))
 
 const toItem = (p: RegisteredPlayer): Item => ({ label: p.name, description: p.email ?? 'sem e-mail', player: p })
 const selected = computed<Item | undefined>(() => {
@@ -117,11 +129,23 @@ function pick(item: Item | undefined) {
 }
 
 function useTyped(name: string) {
+  if (!offline.value) {
+    typed.value = name
+    creatingLogin.value = true
+    return
+  }
   entry.value = { name: name.trim(), email: '' }
+  search.value = ''
+}
+
+/** Login criado: o jogador novo já entra na vaga, ligado à conta. */
+function pickNew(player: RegisteredPlayer) {
+  entry.value = { name: player.name, email: player.email ?? '', playerId: player.playerId }
   search.value = ''
 }
 </script>
 
 <style scoped>
+.picker { min-width: 0; }
 .picker__msg { display: block; padding: 6px 10px; font-size: 13px; color: var(--ui-text-muted); }
 </style>

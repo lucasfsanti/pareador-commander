@@ -203,6 +203,34 @@ O site chama as funções com a chave pública, por isso `--no-verify-jwt`. As f
 limite. Sem o segredo `MOXFIELD_USER_AGENT`, `importar-moxfield` responde que a importação do Moxfield
 ainda não está ativa e o campo mostra como exportar a lista.
 
+### Login criado pelo organizador
+
+Jogador que ainda não tem conta: no seletor de jogadores do Playoffs (`/novo`), "Não achou? Criar login"
+abre um formulário de nome e e-mail. A Edge Function `criar-login` (`supabase/functions/criar-login`,
+regras em `_shared/criar-login.ts`):
+
+1. confere se quem pede é organizador (`is_organizer` com o token do pedido);
+2. cria a conta já confirmada, com a **senha temporária** (a mesma para todos, decidida pelo Lucas) e
+   `must_change_password: true` nos dados da conta;
+3. liga a conta ao cadastro do jogador com aquele e-mail (`players` sem conta), ou cria o cadastro e o
+   contato, como o `ensure_profile` faria. Se essa parte falhar, apaga a conta criada;
+4. devolve o id do jogador e a senha, que o organizador vê na tela e passa ao jogador.
+
+E-mail que já tem login responde 409 ("busque o jogador pelo e-mail"). Nenhum e-mail é enviado. No
+primeiro acesso, o site abre "Troque sua senha" (`TrocarSenhaModal.vue`) até o jogador escolher a dele;
+a troca tira a marca da conta. Sem migração: a função usa a chave `service_role` que o Supabase lhe entrega.
+
+A senha temporária é um segredo da função (não vai para o código, que é público):
+
+```bash
+supabase functions deploy criar-login
+supabase secrets set SENHA_TEMPORARIA='a senha temporária'
+```
+
+Publicada **com** a conferência do token (sem `--no-verify-jwt`): só quem está logado chama. Sem o
+segredo, a função responde que a criação de login ainda não está ativa. A senha temporária precisa
+seguir as regras de senha do projeto (**Authentication → Providers → Email**, tamanho mínimo).
+
 ### Sincronização ao vivo
 
 Com a migração 18, gravar em `tournaments`, `registrations` ou `result_reports` dispara
