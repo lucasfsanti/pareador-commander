@@ -48,8 +48,13 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
     excluídos: continua no seletor e nos filtros (catálogo no navegador e, com o histórico online, no
     banco). O seletor carrega as tags sob demanda, 25 por vez: a primeira página ao abrir o formulário,
     as demais conforme se rola a lista (e busca no banco ao digitar).
-- **Página de inscrição** (`/torneio/:id/inscricao`): nome, e-mail e **lista do deck no formato
+- **Página de inscrição** (`/torneio/:id/inscricao`): o jogador, a **lista do deck no formato
   MTG Arena** ou em texto simples (exportações do Moxfield, Archidekt, LigaMagic…), com validação na hora.
+  Com o site ligado, o jogador é escolhido no **mesmo seletor do Playoffs** (`PlayerPicker`), em qualquer
+  formato: busca os jogadores cadastrados pelo nome ou pelo e-mail (quem já está inscrito não aparece), e
+  "Não achou? Criar login" cria o login com a senha temporária ali mesmo. A inscrição nasce ligada à conta
+  (`playerId`) e o e-mail vem do cadastro. Sem conexão, o seletor aceita o nome digitado, sem cadastro. Ao
+  **editar** uma inscrição, nome e e-mail voltam a ser campos comuns; sem o Supabase configurado, também.
   Só são aceitas listas com **exatamente 100 cartas** contando o(s) comandante(s) (partner e Background
   incluídos), **101 com companion**, ou o campo em branco (só o comandante, ou nada). Os **nomes das
   cartas** são conferidos no Scryfall, **em português ou inglês** (`domain/cardNames.ts`): cada carta não
