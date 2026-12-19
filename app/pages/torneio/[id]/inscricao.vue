@@ -68,6 +68,17 @@
           <p v-else-if="editingLinked" class="cg-muted">
             Inscrito pela conta no site: nome e e-mail vêm do cadastro do jogador e só ele pode alterá-los.
           </p>
+          <!-- Com o site: escolhe um jogador cadastrado (ou cria o login dele), como na criação do Playoffs. -->
+          <UFormField
+            v-if="usePicker"
+            label="Jogador"
+            required
+            help="Busque pelo nome ou pelo e-mail entre os jogadores cadastrados no site. Não achou? “Criar login” cadastra o jogador ali mesmo, com a senha temporária."
+          >
+            <PlayerPicker v-model="picked" :exclude="enrolledIds" />
+            <p v-if="picked.name" class="picked-mail">{{ picked.playerId ? picked.email || 'sem e-mail no cadastro' : 'sem cadastro (sem conexão)' }}</p>
+          </UFormField>
+          <template v-else>
           <UFormField label="Nome" required>
             <UInput ref="nameInput" v-model="form.name" size="lg" class="w-full" placeholder="Nome do jogador" autocomplete="off" :disabled="nameLocked" />
           </UFormField>
@@ -79,6 +90,7 @@
           >
             <UInput v-model="form.email" size="lg" type="email" class="w-full" placeholder="jogador@email.com" autocomplete="off" :disabled="nameLocked" />
           </UFormField>
+          </template>
           <template v-if="!listsHidden">
           <DeckUrlField
             ref="deckUrlField"
@@ -179,7 +191,7 @@ import { useDeckNameCheck } from '~/composables/useCardNames'
 import { checkDeckUrl, looksLikeDeckUrl, normalizeDeckUrl } from '~/domain/deckUrl'
 import { importableLink, parseDeckLink } from '~~/supabase/functions/_shared/importar-deck'
 import { decklistsText } from '~/domain/exporters'
-import { isPlayoffs, listsHiddenFromOrganizer, PLAYOFFS_PLAYERS } from '~/domain/playoffs'
+import { isPlayoffs, listsHiddenFromOrganizer, PLAYOFFS_PLAYERS, type RosterEntry } from '~/domain/playoffs'
 import { activePlayers, addPlayer, findDuplicate, removePlayer } from '~/domain/tournament'
 import type { Player } from '~/domain/types'
 
@@ -230,6 +242,18 @@ function deckStatus(p: Player): { kind: 'ok' | 'warn' | 'none'; count: number } 
 
 const previewCommander = computed(() => commanderFromForm())
 const editingLinked = computed(() => !!t.value?.players.find(p => p.id === editingId.value)?.playerId)
+
+// ---------- jogador escolhido no cadastro do site ----------
+/** Nova inscrição com o site: o jogador vem do cadastro (busca por nome/e-mail ou login criado na hora). */
+const usePicker = computed(() => cloud.enabled.value && !editingId.value && !selfRegistering.value)
+const picked = ref<RosterEntry>({ name: '', email: '' })
+/** Contas já inscritas neste torneio (não aparecem na busca). */
+const enrolledIds = computed(() => t.value?.players.flatMap(p => (p.playerId ? [p.playerId] : [])) ?? [])
+watch(picked, (entry) => {
+  if (!usePicker.value) return
+  form.name = entry.name
+  form.email = entry.email
+})
 
 // ---------- organizador se inscreve ----------
 /** O organizador preenchendo a própria inscrição (ligada à conta dele no site). */
@@ -326,7 +350,8 @@ async function save() {
     }
     else {
       // Na inscrição do próprio organizador, a ligação com a conta (como a de quem se inscreve pelo celular).
-      const playerId = selfRegistering.value ? cloud.profile.value?.id : undefined
+      // Escolhido no cadastro: a inscrição fica ligada à conta do jogador.
+      const playerId = selfRegistering.value ? cloud.profile.value?.id : usePicker.value ? picked.value.playerId : undefined
       const added = addPlayer(tournament, { ...data, source: 'manual', playerId })
       if (!added) throw new Error('Jogador já inscrito (mesmo e-mail ou nome).')
       toast.add({ title: 'Inscrito!', description: `${added.name}${added.commander ? ` — ${added.commander}` : ''}`, color: 'success' })
@@ -349,6 +374,7 @@ function resetForm() {
   form.decklist = ''
   form.deckUrl = ''
   form.commander = ''
+  picked.value = { name: '', email: '' }
   nextTick(() => nameInput.value?.inputRef?.focus())
 }
 
@@ -391,6 +417,7 @@ function downloadDecklists() {
 .reg { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 24px; align-items: start; }
 @media (max-width: 1000px) { .reg { grid-template-columns: minmax(0, 1fr); } }
 .preview { display: flex; margin: 4px -24px 0; border-top: 2px solid var(--lilas); }
+.picked-mail { margin-top: 6px; font-size: 14px; color: var(--tinta-2); }
 .urow { display: flex; flex-wrap: wrap; align-items: stretch; border-bottom: 2px solid var(--lilas); }
 .urow:last-child { border-bottom: 0; }
 .urow > :deep(.pn) { flex: 1 1 320px; }
