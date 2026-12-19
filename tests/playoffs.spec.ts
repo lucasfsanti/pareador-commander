@@ -6,7 +6,7 @@ import { canSwapPlayers, CONSOLATION_LABEL, FINAL_LABEL, listsHiddenFromOrganize
 import { resultImageData } from '../app/domain/resultImage'
 import { computeStandings, consolationWinnerId, finalCutLine, finalistIds, finalStandings } from '../app/domain/standings'
 import {
-  addPlayer, advance, createTournament, currentRound, dropPlayer, nextStep, podTitle, reportResult, resultKindFor, roundProgress,
+  addPlayer, advance, createTournament, currentRound, dropPlayer, nextStep, podTitle, reportResult, resultKindFor, roundProgress, roundsSummary, roundTimeLimit,
   undoCurrentRound,
 } from '../app/domain/tournament'
 import type { Tournament } from '../app/domain/types'
@@ -197,6 +197,18 @@ describe('Playoffs', () => {
     expect(podTitle({ table: 2, playerIds: [] })).toBe('Mesa 2')
     expect(podTitle({ table: 3, playerIds: [], bye: true })).toBe('Bye')
     expect(podTitle({ table: 2, playerIds: [], label: CONSOLATION_LABEL })).toBe('Consolação')
+  })
+})
+
+describe('Playoffs: sem limite de tempo', () => {
+  it('o timer conta a partir de 00:00, sem tempo de rodada; os outros formatos seguem com tempo', () => {
+    const t = playoffs(8)
+    expect(roundTimeLimit(t, { stage: 'swiss' })).toBeUndefined()
+    expect(roundTimeLimit(t, { stage: 'top' })).toBeUndefined()
+    expect(roundsSummary(t)).toBe('Playoffs · 2 rodadas e finais, sem limite de tempo')
+    const swiss = createTournament({ roundMinutes: 60, topCutMinutes: 90 })
+    expect(roundTimeLimit(swiss, { stage: 'swiss' })).toBe(60)
+    expect(roundTimeLimit(swiss, { stage: 'top' })).toBe(90)
   })
 })
 

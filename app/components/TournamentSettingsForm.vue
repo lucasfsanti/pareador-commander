@@ -45,13 +45,16 @@
         <UFormField v-if="!playoffs" label="Rodadas" :help="playerCount ? `Sugestão para ${playerCount} jogadores: ${suggested}` : undefined">
           <UInputNumber v-model="settings.swissRounds" :min="1" :max="15" class="w-full" />
         </UFormField>
-        <UFormField :label="playoffs ? 'Tempo das rodadas 1 e 2 (min)' : 'Tempo da rodada (min)'">
+        <UFormField v-if="!playoffs" label="Tempo da rodada (min)">
           <UInputNumber v-model="settings.roundMinutes" :min="10" :max="240" :step="5" class="w-full" />
         </UFormField>
-        <UFormField v-if="playoffs || settings.topCut" :label="playoffs ? 'Tempo das finais (min)' : 'Tempo do top cut (min)'">
+        <UFormField v-if="!playoffs && settings.topCut" label="Tempo do top cut (min)">
           <UInputNumber v-model="settings.topCutMinutes" :min="10" :max="240" :step="5" class="w-full" />
         </UFormField>
       </div>
+      <p v-if="playoffs" class="text-sm text-tinta">
+        No Playoffs não há limite de tempo: o timer de cada rodada começa em 00:00 e conta para cima, sem acabar.
+      </p>
     </section>
 
     <!-- Pareamento -->

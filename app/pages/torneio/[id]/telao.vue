@@ -16,7 +16,7 @@
 
     <div v-else class="tv__body">
       <section class="tv__timer">
-        <p class="cg-kicker tv__kicker">{{ round?.stage === 'top' && !playoffs ? 'Top cut' : methodLabel }} · {{ minutes }} minutos</p>
+        <p class="cg-kicker tv__kicker">{{ round?.stage === 'top' && !playoffs ? 'Top cut' : methodLabel }} · {{ minutes ? `${minutes} minutos` : 'sem limite de tempo' }}</p>
         <p class="tv__round">{{ round?.label ?? 'Inscrições abertas' }}</p>
         <div class="tv__clock">
           <Timer :timer-id="timerId" :palette="palette" :show-delete="false" />
@@ -78,7 +78,7 @@ import submarca from '@countergamehouse/components/app/assets/img/brand/submarca
 import { PAIRING_METHOD_OPTIONS } from '~/domain/settings'
 import { outcomeFor, recordsBeforeRounds } from '~/domain/standings'
 import { isPlayoffs } from '~/domain/playoffs'
-import { currentRound, podTitle, roundProgress } from '~/domain/tournament'
+import { currentRound, podTitle, roundProgress, roundTimeLimit } from '~/domain/tournament'
 import type { Pod, Standing } from '~/domain/types'
 
 definePageMeta({ display: true, middleware: 'organizador' })
@@ -100,7 +100,7 @@ const columns = computed(() => {
 })
 const ticker = computed(() => (t.value ? tickerItems(t.value) : []))
 const playerById = (id: string) => t.value?.players.find(p => p.id === id)
-const minutes = computed(() => (round.value?.stage === 'top' ? t.value!.settings.topCutMinutes : t.value!.settings.roundMinutes))
+const minutes = computed(() => roundTimeLimit(t.value!, round.value))
 const methodLabel = computed(() => PAIRING_METHOD_OPTIONS.find(o => o.value === t.value!.settings.pairing.method)?.label ?? '')
 const roundTitle = computed(() => {
   const r = round.value

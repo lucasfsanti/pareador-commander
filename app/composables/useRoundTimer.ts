@@ -1,4 +1,5 @@
 import { computed, effectScope } from 'vue'
+import { roundTimeLimit } from '~/domain/tournament'
 import type { Round, Tournament } from '~/domain/types'
 
 /**
@@ -41,12 +42,16 @@ export function useRoundTimer() {
   const palette = computed(() => entry().palette)
   const isRunning = computed(() => entry().interval !== null)
 
-  /** Carrega a duração da rodada no timer e começa a contagem. */
+  /**
+   * Carrega a duração da rodada no timer e começa a contagem. Sem limite de
+   * tempo (Playoffs), o timer conta para cima a partir de 00:00.
+   */
   function startRound(t: Tournament, round: Round) {
     const e = entry()
-    const minutes = round.stage === 'top' ? t.settings.topCutMinutes : t.settings.roundMinutes
-    const seconds = minutes * 60
+    const minutes = roundTimeLimit(t, round)
+    const seconds = (minutes ?? 0) * 60
     controls!.stopTimer()
+    e.countUp = minutes === undefined
     e.name = round.label
     // O reset do Time Walk volta para `duration` (tempo da rodada).
     e.duration = seconds
@@ -55,5 +60,21 @@ export function useRoundTimer() {
     round.startedAt = new Date().toISOString()
   }
 
-  return { timerId, palette, isRunning, startRound }
+  /**
+   * Com o timer parado, deixa o modo certo para o torneio aberto: no Playoffs,
+   * 00:00 contando para cima; nos outros, volta à contagem regressiva com o
+   * tempo da rodada. Correndo, não mexe.
+   */
+  function prepareRound(t: Tournament, round?: Round) {
+    const e = entry()
+    if (e.interval !== null) return
+    const minutes = roundTimeLimit(t, round)
+    const countUp = minutes === undefined
+    if (!!e.countUp === countUp) return
+    e.countUp = countUp
+    e.duration = (minutes ?? 0) * 60
+    controls!.currentTime.value = e.duration
+  }
+
+  return { timerId, palette, isRunning, startRound, prepareRound }
 }
