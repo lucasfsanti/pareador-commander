@@ -292,10 +292,19 @@ export function roundProgress(t: Tournament, round: Round): string {
   return `${round.label} de ${isPlayoffs(t) ? PLAYOFFS_ROUNDS : t.settings.swissRounds}`
 }
 
-/** "4 rodadas de 60 min" ou, no Playoffs, "Playoffs · 2 rodadas de 60 min e finais de 90 min". */
+/**
+ * Tempo da rodada em minutos, ou `undefined` quando não há limite: no Playoffs
+ * o timer conta a partir de 00:00, sem limite (pedido do Lucas, 2026-12-18).
+ */
+export function roundTimeLimit(t: Tournament, round?: Pick<Round, 'stage'>): number | undefined {
+  if (isPlayoffs(t)) return undefined
+  return round?.stage === 'top' ? t.settings.topCutMinutes : t.settings.roundMinutes
+}
+
+/** "4 rodadas de 60 min" ou, no Playoffs, "Playoffs · 2 rodadas e finais, sem limite de tempo". */
 export function roundsSummary(t: Tournament): string {
   const s = t.settings
-  if (isPlayoffs(t)) return `Playoffs · ${PLAYOFFS_ROUNDS - 1} rodadas de ${s.roundMinutes} min e finais de ${s.topCutMinutes} min`
+  if (isPlayoffs(t)) return `Playoffs · ${PLAYOFFS_ROUNDS - 1} rodadas e finais, sem limite de tempo`
   return `${s.swissRounds} ${s.swissRounds === 1 ? 'rodada' : 'rodadas'} de ${s.roundMinutes} min`
 }
 

@@ -33,7 +33,8 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
     para todos até o fim, inclusive para o organizador**: a página de organizador mostra só "Enviada" ou "Sem
     lista", sem a lista nem o link, e a edição da inscrição não mexe nelas (`listsHiddenFromOrganizer`). O dado
     continua no navegador do organizador e no backup, porque é ele quem publica as listas no fim.
-  - **Tempo:** duração da rodada e duração do top cut (no Playoffs, das rodadas 1 e 2 e das finais).
+  - **Tempo:** duração da rodada e duração do top cut. No Playoffs não há limite: o timer começa em 00:00 e conta
+    para cima (modo crescente do Time Walk, `roundTimeLimit` indefinido).
   - **Pontuação:** vitória/empate/derrota (modelos cEDH 5/1/0 e clássico 3/1/0) ou
     **por colocação** (ex.: 4/3/2/1); pontos do bye configuráveis.
   - **Top cut:** sem top cut, Top 4, Top 10 ou Top 16.
