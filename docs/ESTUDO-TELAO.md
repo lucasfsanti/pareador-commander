@@ -585,6 +585,13 @@ e o pareador os baixa do GitHub na versão `v0.1.0` (tags publicadas pelo Lucas)
   4 novos), eslint sem erro, as 8 telas conferidas (início, novo torneio, organizador, telão em
   1366×768, inscrição, eventos, conta e celular) saem idênticas pixel a pixel, e o foco das artes
   (rosto e recorte inteligente) dá o mesmo resultado de antes.
+- **Passos 1 a 4 concluídos (2026-12-15 a 2026-12-18).** Time Walk com `endsAt` e sincronização
+  entre janelas (`useTimerSync`); `counter-components` com cabeçalho, rodapé, letreiro, paginação,
+  jogador, tabelas, telão final, filtro de tags, novidades, editor de foco e janela de
+  compartilhar; `counter-libs` com a fila de envio e o login (`nuvem/syncQueue`, `nuvem/account`),
+  a regra da inscrição online, a lista de jogadores em CSV e a lista de Eventos (`evento/`). Cada
+  merge cria tag e release sozinho (GitHub Actions). Ficam os passos 5 (`magic`) e 6 (`telao`), e
+  o Time Walk ainda com cabeçalho próprio.
 
 ## 8. Internet ruim no evento
 
@@ -618,6 +625,34 @@ O estudo de 2 jogadores (`docs/ESTUDO-2-JOGADORES.md`, branch `claude/clever-bab
 previa uma `layers/core` com "timer e telão" e uma `layers/duel`. Este estudo as detalha como os
 bibliotecas `counter-components` e `counter-libs` (módulos `telao` e `torneio`) e o Time Walk
 (seção 7).
+
+### One Piece e Riftbound (2026-12-19)
+
+Os dois entram no plano de dois jeitos: **pareadores nossos** para eventos casuais e formatos que
+a ferramenta oficial não cobre, e **leitura da ferramenta oficial** para mostrar os eventos
+oficiais no telão.
+
+| | Riftbound | One Piece |
+|---|---|---|
+| Ferramenta oficial | [PlayRiftbound.com](https://playriftbound.com/en-us/news/announcements/introducing-the-new-playriftboundcom/) (Riot, desde 14/09/2026; antes carde.io): site, login com Riot ID, pareamento, resultados e timer | App Bandai TCG+ e o painel web da loja (*Bandai TCG Event Manager Web*) |
+| Obrigatória? | Para eventos oficiais de loja | Store Championship e Regionals: inscrição, check-in, pareamento e resultado no TCG+ |
+| API ou exportação | Nenhuma documentada para pareamentos (a comunidade usa uma API GraphQL interna, sem documentação, só para buscar eventos) | Nenhuma encontrada |
+| Termos | A Riot exige [registrar no portal de desenvolvedor](https://developer.riotgames.com/policies/riftbound) qualquer produto para jogadores, mesmo sem API oficial, com o aviso de não afiliação | Não encontrados para ferramentas de terceiros; quem usa outra ferramenta avisa os jogadores pelo TCG+ |
+| Extensão que lê a tela do organizador | **Viável**: o organizador roda o evento no navegador | **A confirmar**: depende de o pareamento aparecer no painel web; se só no app, não dá |
+
+**Extensão leitora.** Mesmo caminho da extensão do Mirror do EventLink (estudo de 2 jogadores,
+§3, caminho 4): uma extensão do Chrome com um **leitor por site** (EventLink Mirror,
+PlayRiftbound, TCG+ Event Manager) que transforma a tela que o organizador já abriu, logado, no
+`TelaoFeed` (seção 3) e entrega à ponte do telão, como um pareador. Não faz login, não guarda
+credencial e não busca nada sozinha: só lê o que está na tela. Riscos: quebra se o site mudar
+(até ajustarmos o leitor, o telão mostra só o timer); precisa estar instalada no computador do
+organizador; no Riftbound, registrar a ferramenta na Riot. Para escrever cada leitor, preciso do
+HTML das telas do organizador durante um evento real (mesas, resultados e classificação).
+
+**Pareadores.** One Piece e Riftbound são 1x1 (o Riftbound também tem duplas), então vêm depois
+do módulo `torneio` (suíço 1x1, desempates, placar em games, top cut) do estudo de 2 jogadores.
+Cada um acrescenta só o que é do jogo: líder (One Piece) ou lenda (Riftbound) com arte, regras
+de lista e o `telaoFeed.ts`.
 
 ## 10. Recomendação, riscos e plano
 
@@ -653,10 +688,14 @@ do merge dos PRs de domínio. Em seguida, as bibliotecas, porque o telão novo j
 | 4. Central completa | Timers; parear, iniciar, desfazer, top cut, encerrar; lançar, corrigir e limpar resultados (com os lançamentos dos jogadores e as contestações); drop; tudo declarado pelo pareador no feed, com confirmação e mensagens de erro dele; um só lugar gravando | 5–7 dias |
 | 5. Service worker | Telão e pareador abrindo sem internet | 1–2 dias |
 | 6. Outro aparelho | Supabase compartilhado com schema por módulo, `telao.feeds` e telão remoto só de exibição (migrações precisam de aprovação para produção) | 2–3 dias |
-| Depois | `magic` (com o 2º pareador de Magic), `torneio` (com o 1º pareador 1x1), vídeo (seção 11) | — |
+| 7. Extensão leitora | Extensão com leitores por site que entregam o `TelaoFeed` à ponte: EventLink Mirror (etapa 2 da extensão), PlayRiftbound e, se o painel web mostrar os pareamentos, TCG+ Event Manager. Precisa do HTML real de cada tela; Riftbound registrado na Riot | 2–3 dias a base + 1–2 por leitor |
+| 8. Módulo `torneio` (1x1) | Suíço 1x1, desempates (OMW%, GW%, OGW%), placar em games, top cut, duplas; com testes por cenário | 4–6 dias |
+| 9. Pareadores One Piece e Riftbound | Um app por jogo sobre `torneio`, `counter-components` e `counter-libs`: líder/lenda com arte, regras de lista, `telaoFeed.ts`, subdomínio próprio | 2–3 dias cada |
+| Depois | `magic` (com o 2º pareador de Magic), Pokémon (front end do TOM, estudo de 2 jogadores), vídeo (seção 11) | — |
 
 Total das etapas 0 a 6: **24–32 dias**. As etapas 0 a 3 já entregam o telão com vários torneios;
-4 a 6 podem vir depois.
+4 a 6 podem vir depois. As etapas 7 a 9 (One Piece e Riftbound, decididas em 2026-12-19) somam
+cerca de 13–21 dias e dependem da etapa 2 (o contrato do telão).
 
 **Decidido (Lucas, 2026-12-14)**
 
@@ -669,6 +708,9 @@ Total das etapas 0 a 6: **24–32 dias**. As etapas 0 a 3 já entregam o telão 
 - Endereço do telão: `telao.countergamehouse.com.br` (falta o CNAME na Cloudflare).
 - A central tem os controles completos do torneio (parear, iniciar, lançar resultados etc.), além
   do timer e da TV (seção 5).
+- (2026-12-19) One Piece e Riftbound entram no plano: pareadores próprios e leitura das
+  ferramentas oficiais por extensão (seção 9, etapas 7 a 9). O que falta está nas issues do
+  repositório do pareador.
 
 ## 11. Melhorias futuras: vídeo no telão
 
@@ -803,3 +845,9 @@ certificado, sem mexer nos sites.
 - [Electron: Testing Widevine CDM (aponta para o Electron for Content Security da castLabs)](https://electronjs.org/pt/docs/latest/tutorial/testing-widevine-cdm)
 - [castLabs EVS: assinatura VMP do Electron for Content Security](https://pypi.org/project/castlabs-evs)
 - [Netflix: exibição pública ou uso comercial (contas são de uso pessoal)](https://help.netflix.com/pt/node/633853347904100)
+- [Riot: Introducing the New PlayRiftbound.com (ferramenta oficial do Riftbound desde 14/09/2026)](https://playriftbound.com/en-us/news/announcements/introducing-the-new-playriftboundcom/)
+- [Riot: política de desenvolvedores do Riftbound (registro obrigatório, aviso de não afiliação)](https://developer.riotgames.com/policies/riftbound)
+- [Comunidade: API GraphQL interna da PlayRiftbound usada para buscar eventos](https://github.com/eric-maynard/riftfound/pull/4)
+- [Bandai: Store Championships OP2026S2, tudo pelo TCG+](https://assets.carddass.com/onepiececg/bccard/en/pdf/news/2026/07/ENznPPUqmy4auxx6/BANDAI%20Organized%20Play%20Store%20Championships%20-Terms%20and%20Conditions-%20OP2026S2.pdf)
+- [Bandai: Store Regionals (Bandai TCG Event Manager Web)](https://en.onepiece-cardgame.com/pdf/store_regionals_october.pdf)
+- [One Piece: evento 2 contra 2 sem pareamento no TCG+](https://en.onepiece-cardgame.com/events/2025/store_2on2/)
