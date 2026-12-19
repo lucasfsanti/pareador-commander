@@ -3,8 +3,8 @@
  * `criar-login`). O organizador informa nome e e-mail; a função cria a conta já
  * confirmada, com a senha temporária (a mesma para todos, decidida pelo Lucas,
  * guardada no secret `SENHA_TEMPORARIA` e não no código, que é público), e liga (ou cria) o cadastro do jogador
- * em `players` / `player_contacts`, como o `ensure_profile` faria no primeiro
- * acesso. A senha volta só para o organizador, que a passa ao jogador; no
+ * em `players` / `player_contacts` chamando o `ensure_profile` como o jogador,
+ * como no primeiro acesso. A senha volta só para o organizador, que a passa ao jogador; no
  * primeiro acesso o site obriga a trocar (`must_change_password` na conta).
  * Nenhum e-mail é enviado.
  *
