@@ -14,6 +14,13 @@ import type { Novidade } from '@countergamehouse/libs/evento/novidades'
 /** Avisos publicados, do mais recente para o mais antigo. */
 export const NOVIDADES: Novidade[] = [
   {
+    id: '2026-12-19',
+    itens: [
+      { titulo: 'Sem limite de tempo, no torneio todo ou só em algumas etapas:', texto: 'em Regras > "Sem limite de tempo", escolha o torneio todo, todo o top cut ou só as rodadas, as semifinais ou a final. Nessas etapas o timer começa em 00:00 e conta para cima, sem acabar, e o telão mostra "sem limite de tempo".' },
+      { titulo: 'Dá para mudar no meio da rodada,', texto: 'nos dois sentidos: o timer guarda o tempo já jogado. Sem limite, continua contando dele; com tempo, mostra o que falta.' },
+    ],
+  },
+  {
     id: '2026-12-18',
     itens: [
       { titulo: 'Novo formato Playoffs', texto: 'para 8 jogadores: duas mesas de 4, repescagem em duas mesas de 3 e as finais com a mesa Final e a mesa de Consolação. Na rodada 1, dá para trocar jogadores de mesa.' },
