@@ -9,7 +9,7 @@
           <div class="cg-hero__chips">
             <span v-if="round && t.status !== 'finished'" class="cg-chip cg-chip--y"><i class="cg-live" />Ao vivo · {{ roundProgress }}</span>
             <span v-else class="cg-chip cg-chip--y">{{ STATUS_LABEL[t.status] }}</span>
-            <span class="cg-chip cg-chip--ghost">{{ methodLabel }} · {{ playoffs ? 'sem limite de tempo' : `${t.settings.roundMinutes} min` }}</span>
+            <span class="cg-chip cg-chip--ghost">{{ methodLabel }} · {{ roundsTimeLabel(t) }}</span>
             <CgTags :tags="t.settings.tags" ghost />
           </div>
           <h1 class="cg-h1">{{ t.settings.name }}</h1>
@@ -67,7 +67,7 @@
               <div class="timer-acts">
                 <UButton
                   icon="ic:round-timer"
-                  :label="roundMinutes ? `Iniciar ${round.label} (${roundMinutes} min)` : `Iniciar ${round.label}`"
+                  :label="`Iniciar ${round.label} (${roundMinutes ? `${roundMinutes} min` : 'sem limite'})`"
                   :disabled="t.status === 'finished'"
                   @click="startRound(t, round)"
                 />
@@ -251,7 +251,7 @@ import { canSwapPlayers, FINALS_ROUND_LABEL, isPlayoffs, listsHiddenFromOrganize
 import { PAIRING_METHOD_OPTIONS, SCORING_TYPE_OPTIONS, TOP_CUT_OPTIONS } from '~/domain/settings'
 import {
   activePlayers, addPlayer, advance, currentRound, dropPlayer, hasReportedResults, nextStep, removePlayer, reopen,
-  reportResult, resultKindFor, roundProgress as progressOf, roundsSummary, roundTimeLimit, topCutSize, undoCurrentRound, undropPlayer, type NewPlayer,
+  reportResult, resultKindFor, roundProgress as progressOf, roundsSummary, roundsTimeLabel, roundTimeLimit, topCutSize, undoCurrentRound, undropPlayer, type NewPlayer,
 } from '~/domain/tournament'
 import type { Player, PlayerSource } from '~/domain/types'
 
@@ -306,13 +306,14 @@ const tabs = [
 const tab = ref(t.value?.rounds.length ? 'round' : 'players')
 
 const round = computed(() => (t.value ? currentRound(t.value) : undefined))
-// Playoffs: o timer parado já mostra 00:00 (conta para cima, sem limite). Depois de
-// montar, para vir depois do timer salvo no navegador (useTimerSync).
+// Etapa sem limite de tempo: o timer já mostra 00:00 (conta para cima). Depois de
+// montar, para vir depois do timer salvo no navegador (useTimerSync). Também quando
+// a etapa muda (semifinal → final) ou o organizador muda o tempo nas Regras.
 const prepareTimer = () => {
   if (t.value) prepareRound(t.value, round.value)
 }
 onMounted(prepareTimer)
-watch(() => [t.value?.id, round.value?.stage], prepareTimer)
+watch(() => [t.value?.id, round.value?.stage, round.value?.label, t.value && roundTimeLimit(t.value, round.value)], prepareTimer)
 const pastRounds = computed(() => (t.value ? t.value.rounds.slice(0, -1).reverse() : []))
 const records = computed(() => (t.value ? recordsBeforeRounds(t.value) : new Map()))
 /** Resultados lançados pelos jogadores pela página do evento (sem contestação já entram no torneio sozinhos). */
@@ -321,7 +322,7 @@ const pendingCount = computed(() => (t.value ? pendingTables(t.value, playerRepo
 const reported = computed(() => round.value?.pods.filter(p => p.result && !p.bye).length ?? 0)
 const playablePods = computed(() => round.value?.pods.filter(p => !p.bye).length ?? 0)
 const anyResults = computed(() => t.value?.rounds.some(hasReportedResults) ?? false)
-/** Tempo da rodada atual; sem limite (Playoffs), o timer conta a partir de 00:00. */
+/** Tempo da rodada atual; sem limite, o timer conta a partir de 00:00. */
 const roundMinutes = computed(() => roundTimeLimit(t.value!, round.value))
 const activeCount = computed(() => (t.value ? activePlayers(t.value).length : 0))
 /** Encerrado: classificação final (campeão em 1º); antes disso, a do suíço. */

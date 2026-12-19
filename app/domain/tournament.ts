@@ -1,10 +1,10 @@
 import { advancementOrder, buildPlayoffsRound, isPlayoffs, playoffsOpenSpots, playoffsSizeProblem, PLAYOFFS_PLAYERS, PLAYOFFS_ROUNDS } from './playoffs'
 import { assignSeats, pairSwiss, pickByes, podPlan } from './pods'
 import { newId, shuffle } from '@countergamehouse/libs/evento/random'
-import { normalizeSettings, pairDownLimit } from './settings'
+import { isUntimed, normalizeSettings, pairDownLimit } from './settings'
 import { byeHistory, computeStandings, opponentHistory, seatHistory } from './standings'
 import { buildFirstTopRound, buildNextTopRound, effectiveTopCut, podAdvancer } from './topcut'
-import type { Player, PlayerSource, Pod, PodResult, Rng, Round, TopCutSize, Tournament, TournamentSettings } from './types'
+import type { Player, PlayerSource, Pod, PodResult, Rng, Round, TimeStage, TopCutSize, Tournament, TournamentSettings } from './types'
 
 export function createTournament(settings: Partial<TournamentSettings> = {}): Tournament {
   return {
@@ -292,20 +292,39 @@ export function roundProgress(t: Tournament, round: Round): string {
   return `${round.label} de ${isPlayoffs(t) ? PLAYOFFS_ROUNDS : t.settings.swissRounds}`
 }
 
-/**
- * Tempo da rodada em minutos, ou `undefined` quando não há limite: no Playoffs
- * o timer conta a partir de 00:00, sem limite (pedido do Lucas, 2026-12-18).
- */
-export function roundTimeLimit(t: Tournament, round?: Pick<Round, 'stage'>): number | undefined {
-  if (isPlayoffs(t)) return undefined
-  return round?.stage === 'top' ? t.settings.topCutMinutes : t.settings.roundMinutes
+/** Etapa de uma rodada para o tempo: rodadas, semifinal do top cut ou final (no Playoffs, as finais). */
+export function timeStageOf(round?: { stage: Round['stage']; label?: string }): TimeStage {
+  if (!round || round.stage !== 'top') return 'rounds'
+  return round.label === 'Semifinal' ? 'semifinal' : 'final'
 }
 
-/** "4 rodadas de 60 min" ou, no Playoffs, "Playoffs · 2 rodadas e finais, sem limite de tempo". */
+/**
+ * Tempo da rodada em minutos, ou `undefined` quando a etapa dela não tem limite:
+ * o timer conta a partir de 00:00. Sem rodada, vale o tempo das rodadas.
+ */
+export function roundTimeLimit(t: Tournament, round?: { stage: Round['stage']; label?: string }): number | undefined {
+  const stage = timeStageOf(round)
+  if (isUntimed(t.settings, stage)) return undefined
+  return stage === 'rounds' ? t.settings.roundMinutes : t.settings.topCutMinutes
+}
+
+/** Tempo das rodadas para resumos: "60 min" ou "sem limite de tempo". */
+export function roundsTimeLabel(t: Tournament): string {
+  const minutes = roundTimeLimit(t)
+  return minutes === undefined ? 'sem limite de tempo' : `${minutes} min`
+}
+
+/** "4 rodadas de 60 min", "4 rodadas sem limite de tempo" ou "Playoffs · 2 rodadas e finais, sem limite de tempo". */
 export function roundsSummary(t: Tournament): string {
   const s = t.settings
-  if (isPlayoffs(t)) return `Playoffs · ${PLAYOFFS_ROUNDS - 1} rodadas e finais, sem limite de tempo`
-  return `${s.swissRounds} ${s.swissRounds === 1 ? 'rodada' : 'rodadas'} de ${s.roundMinutes} min`
+  const minutes = roundTimeLimit(t)
+  if (isPlayoffs(t)) {
+    return minutes === undefined
+      ? `Playoffs · ${PLAYOFFS_ROUNDS - 1} rodadas e finais, sem limite de tempo`
+      : `Playoffs · ${PLAYOFFS_ROUNDS - 1} rodadas de ${minutes} min e finais`
+  }
+  const rounds = `${s.swissRounds} ${s.swissRounds === 1 ? 'rodada' : 'rodadas'}`
+  return minutes === undefined ? `${rounds} sem limite de tempo` : `${rounds} de ${minutes} min`
 }
 
 /** Top cut que vale para o torneio (o Playoffs não tem top cut: as finais fazem parte dele). */

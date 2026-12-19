@@ -43,8 +43,8 @@ export function useRoundTimer() {
   const isRunning = computed(() => entry().interval !== null)
 
   /**
-   * Carrega a duração da rodada no timer e começa a contagem. Sem limite de
-   * tempo (Playoffs), o timer conta para cima a partir de 00:00.
+   * Carrega a duração da rodada no timer e começa a contagem. Etapa sem limite
+   * de tempo: o timer conta para cima a partir de 00:00.
    */
   function startRound(t: Tournament, round: Round) {
     const e = entry()
@@ -61,19 +61,28 @@ export function useRoundTimer() {
   }
 
   /**
-   * Com o timer parado, deixa o modo certo para o torneio aberto: no Playoffs,
-   * 00:00 contando para cima; nos outros, volta à contagem regressiva com o
-   * tempo da rodada. Correndo, não mexe.
+   * Deixa o timer no modo da etapa atual quando o modo muda (sem limite ↔ com
+   * tempo), por exemplo ao abrir o torneio, ao passar para a final ou quando o
+   * organizador muda as regras.
+   * - Rodada já iniciada: guarda o tempo jogado. Sem limite, continua contando a
+   *   partir dele; com tempo, mostra o que falta (correndo ou pausado).
+   * - Rodada ainda não iniciada: com o timer parado, mostra 00:00 (sem limite)
+   *   ou o tempo da etapa. Correndo (sobra da rodada anterior), não mexe.
    */
   function prepareRound(t: Tournament, round?: Round) {
     const e = entry()
-    if (e.interval !== null) return
     const minutes = roundTimeLimit(t, round)
     const countUp = minutes === undefined
     if (!!e.countUp === countUp) return
+    const running = e.interval !== null
+    const started = !!round?.startedAt
+    if (running && !started) return
+    controls!.stopTimer()
+    const played = e.countUp ? e.currentTime : Math.max(0, (e.duration ?? 0) - e.currentTime)
     e.countUp = countUp
     e.duration = (minutes ?? 0) * 60
-    controls!.currentTime.value = e.duration
+    controls!.currentTime.value = !started ? e.duration : countUp ? played : Math.max(0, e.duration - played)
+    if (running) controls!.startTimer()
   }
 
   return { timerId, palette, isRunning, startRound, prepareRound }
