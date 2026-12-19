@@ -212,8 +212,10 @@ regras em `_shared/criar-login.ts`):
 1. confere se quem pede é organizador (`is_organizer` com o token do pedido);
 2. cria a conta já confirmada, com a **senha temporária** (a mesma para todos, decidida pelo Lucas) e
    `must_change_password: true` nos dados da conta;
-3. liga a conta ao cadastro do jogador com aquele e-mail (`players` sem conta), ou cria o cadastro e o
-   contato, como o `ensure_profile` faria. Se essa parte falhar, apaga a conta criada;
+3. entra como o jogador novo e chama o `ensure_profile`, que liga a conta ao cadastro com aquele e-mail
+   (`players` sem conta) ou cria o cadastro e o contato, e encerra essa sessão. A `service_role` não tem
+   permissão nas tabelas de jogadores, então a função não mexe nelas direto. Se essa parte falhar, apaga a
+   conta criada;
 4. devolve o id do jogador e a senha, que o organizador vê na tela e passa ao jogador.
 
 E-mail que já tem login responde 409 ("busque o jogador pelo e-mail"). Nenhum e-mail é enviado. No

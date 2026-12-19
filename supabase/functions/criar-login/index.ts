@@ -4,7 +4,7 @@
 //   supabase secrets set SENHA_TEMPORARIA='…'
 // Sem ele, a função responde que a criação de login ainda não está ativa. A conta
 // nasce confirmada e marcada para trocar a senha no primeiro acesso; o cadastro
-// do jogador (players / player_contacts) já fica ligado a ela. Nenhum e-mail é
+// do jogador já fica ligado a ela (pelo ensure_profile, entrando como o jogador). Nenhum e-mail é
 // enviado. Só organizadores (confere `is_organizer` com o token de quem pede).
 // Publicar (a função confere o token ela mesma, pelo is_organizer):
 //   supabase functions deploy criar-login --no-verify-jwt
@@ -14,7 +14,7 @@ import { handleCreateLogin, MUST_CHANGE_PASSWORD } from '../_shared/criar-login.
 const url = Deno.env.get('SUPABASE_URL')!
 const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
-const password = Deno.env.get('SENHA_TEMPORARIA')
+const password = Deno.env.get('SENHA_TEMPORARIA')?.trim()
 
 const admin = { 'apikey': serviceKey, 'Authorization': `Bearer ${serviceKey}`, 'Content-Type': 'application/json' }
 
@@ -52,21 +52,27 @@ Deno.serve(req => handleCreateLogin(req, {
     return { userId: user.id }
   },
 
-  async linkPlayer(userId, name, email) {
-    // Igual ao ensure_profile: o cadastro sem conta com este e-mail passa a ser desta conta.
-    const found = await (await ok(await call(`/rest/v1/player_contacts?select=player_id,players(user_id)&email=eq.${encodeURIComponent(email)}`))).json()
-    const contact = found[0] as { player_id: string, players: { user_id: string | null } | null } | undefined
-    if (contact && contact.players && !contact.players.user_id) {
-      await ok(await call(`/rest/v1/players?id=eq.${contact.player_id}`, { method: 'PATCH', body: JSON.stringify({ user_id: userId, name }) }))
-      return contact.player_id
-    }
-    const [player] = await (await ok(await call('/rest/v1/players', {
+  async linkPlayer(_userId, _name, email) {
+    // Entra como o jogador novo e chama o ensure_profile, como no primeiro acesso:
+    // o banco liga o cadastro sem conta com este e-mail (ou cria um). Assim a função
+    // não precisa de permissão nas tabelas de jogadores (a service_role não tem).
+    const session = await (await ok(await fetch(`${url}/auth/v1/token?grant_type=password`, {
       method: 'POST',
-      headers: { Prefer: 'return=representation' },
-      body: JSON.stringify({ name, user_id: userId }),
+      headers: { 'apikey': anonKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+      signal: AbortSignal.timeout(8_000),
     }))).json()
-    if (!contact) await ok(await call('/rest/v1/player_contacts', { method: 'POST', body: JSON.stringify({ player_id: player.id, email }) }))
-    return player.id
+    const asPlayer = { 'apikey': anonKey, 'Authorization': `Bearer ${session.access_token}`, 'Content-Type': 'application/json' }
+    try {
+      const player = await (await ok(await fetch(`${url}/rest/v1/rpc/ensure_profile`, {
+        method: 'POST', headers: asPlayer, body: '{}', signal: AbortSignal.timeout(8_000),
+      }))).json()
+      return player.id
+    }
+    finally {
+      // Encerra a sessão aberta aqui (o jogador entra depois, no aparelho dele).
+      await fetch(`${url}/auth/v1/logout`, { method: 'POST', headers: asPlayer, signal: AbortSignal.timeout(5_000) }).catch(() => {})
+    }
   },
 
   async deleteUser(userId) {
