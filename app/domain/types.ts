@@ -105,12 +105,23 @@ export interface ScoringConfig {
 
 export type TopCutSize = 0 | 4 | 10 | 16
 
+/**
+ * Etapa do torneio para o tempo: as rodadas (suíço, aleatório ou rodadas 1 e 2
+ * do Playoffs), as semifinais do top cut e a final (ou as finais do Playoffs).
+ */
+export type TimeStage = 'rounds' | 'semifinal' | 'final'
+
 export interface TournamentSettings {
   name: string
   date: string
   roundMinutes: number
   /** Duração das rodadas do top cut (semifinais e final). */
   topCutMinutes: number
+  /**
+   * Etapas sem limite de tempo: o timer começa em 00:00 e conta para cima.
+   * Ausente: nenhuma, e no Playoffs todas (backups antigos continuam iguais).
+   */
+  untimedStages?: TimeStage[]
   swissRounds: number
   pairing: PairingConfig
   scoring: ScoringConfig

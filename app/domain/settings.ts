@@ -1,5 +1,5 @@
 import { normalizeTags } from '@countergamehouse/libs/evento/tags'
-import type { IncompletePods, PairingMethod, ScoringConfig, ScoringType, SeatingMethod, TopCutSize, TournamentSettings } from './types'
+import type { IncompletePods, PairingMethod, ScoringConfig, ScoringType, SeatingMethod, TimeStage, TopCutSize, TournamentSettings } from './types'
 
 export const DEFAULT_SETTINGS: TournamentSettings = {
   name: 'Torneio de Commander',
@@ -62,6 +62,59 @@ export const TOP_CUT_OPTIONS: { value: TopCutSize; label: string }[] = [
   { value: 16, label: 'Top 16 (4 semis + final)' },
 ]
 
+export const TIME_STAGES: TimeStage[] = ['rounds', 'semifinal', 'final']
+
+type TimeSettings = Pick<TournamentSettings, 'untimedStages' | 'pairing' | 'topCut'>
+
+/** Etapas que o torneio tem: rodadas sempre; semifinais no Top 10 e no Top 16; final com top cut ou no Playoffs. */
+export function timeStagesOf(settings: Pick<TournamentSettings, 'pairing' | 'topCut'>): TimeStage[] {
+  if (settings.pairing.method === 'playoffs') return ['rounds', 'final']
+  if (settings.topCut === 10 || settings.topCut === 16) return ['rounds', 'semifinal', 'final']
+  return settings.topCut ? ['rounds', 'final'] : ['rounds']
+}
+
+/** Etapas sem limite de tempo. Sem escolha salva: nenhuma, e no Playoffs todas (decisão do Lucas, 2026-12-19). */
+export function untimedStagesOf(settings: TimeSettings): TimeStage[] {
+  return settings.untimedStages ?? (settings.pairing.method === 'playoffs' ? [...TIME_STAGES] : [])
+}
+
+export function isUntimed(settings: TimeSettings, stage: TimeStage): boolean {
+  return untimedStagesOf(settings).includes(stage)
+}
+
+/** Liga ou desliga o "sem limite" de uma etapa (a escolha passa a ficar salva). */
+export function setUntimed(settings: TimeSettings, stage: TimeStage, untimed: boolean): void {
+  const current = untimedStagesOf(settings).filter(s => s !== stage)
+  settings.untimedStages = TIME_STAGES.filter(s => (s === stage ? untimed : current.includes(s)))
+}
+
+/** O torneio todo sem limite: todas as etapas que ele tem. */
+export function isFullyUntimed(settings: TimeSettings): boolean {
+  return timeStagesOf(settings).every(s => isUntimed(settings, s))
+}
+
+/** Etapas do top cut que o torneio tem (semifinais e final; no Playoffs, as finais). */
+export function topCutStagesOf(settings: Pick<TournamentSettings, 'pairing' | 'topCut'>): TimeStage[] {
+  return timeStagesOf(settings).filter(s => s !== 'rounds')
+}
+
+/** Todo o top cut sem limite (falso quando não há top cut). */
+export function isTopCutUntimed(settings: TimeSettings): boolean {
+  const stages = topCutStagesOf(settings)
+  return stages.length > 0 && stages.every(s => isUntimed(settings, s))
+}
+
+/** Liga ou desliga o "sem limite" em todas as etapas do top cut de uma vez; as rodadas ficam como estão. */
+export function setTopCutUntimed(settings: TimeSettings, untimed: boolean): void {
+  const rounds = isUntimed(settings, 'rounds')
+  settings.untimedStages = TIME_STAGES.filter(s => (s === 'rounds' ? rounds : untimed))
+}
+
+/** Liga ou desliga o "sem limite" em todas as etapas de uma vez. */
+export function setFullyUntimed(settings: TimeSettings, untimed: boolean): void {
+  settings.untimedStages = untimed ? [...TIME_STAGES] : []
+}
+
 /** Limite automático de pair-down: vitória + empate (5/1/0 → 6; 3/1/0 → 4); por colocação, 1º − 3º. */
 export function defaultPairDownGap(scoring: ScoringConfig): number {
   if (scoring.type === 'placement') return Math.max(0, (scoring.placement[0] ?? 0) - (scoring.placement[2] ?? 0))
@@ -101,6 +154,7 @@ export function normalizeSettings(input: LegacySettings = {}): TournamentSetting
     pairing: { ...DEFAULT_SETTINGS.pairing, ...input.pairing },
     scoring: { ...scoring, placement },
     topCutMinutes: input.topCutMinutes ?? input.roundMinutes ?? DEFAULT_SETTINGS.topCutMinutes,
+    ...(input.untimedStages ? { untimedStages: TIME_STAGES.filter(s => input.untimedStages!.includes(s)) } : {}),
     tags: normalizeTags(input.tags),
   }
 }

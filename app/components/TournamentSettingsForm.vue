@@ -45,16 +45,30 @@
         <UFormField v-if="!playoffs" label="Rodadas" :help="playerCount ? `Sugestão para ${playerCount} jogadores: ${suggested}` : undefined">
           <UInputNumber v-model="settings.swissRounds" :min="1" :max="15" class="w-full" />
         </UFormField>
-        <UFormField v-if="!playoffs" label="Tempo da rodada (min)">
+        <UFormField v-if="!isUntimed(settings, 'rounds')" label="Tempo da rodada (min)">
           <UInputNumber v-model="settings.roundMinutes" :min="10" :max="240" :step="5" class="w-full" />
         </UFormField>
-        <UFormField v-if="!playoffs && settings.topCut" label="Tempo do top cut (min)">
+        <UFormField v-if="topStages.length && !topStages.every(s => isUntimed(settings, s))" :label="playoffs ? 'Tempo das finais (min)' : 'Tempo do top cut (min)'">
           <UInputNumber v-model="settings.topCutMinutes" :min="10" :max="240" :step="5" class="w-full" />
         </UFormField>
       </div>
-      <p v-if="playoffs" class="text-sm text-tinta">
-        No Playoffs não há limite de tempo: o timer de cada rodada começa em 00:00 e conta para cima, sem acabar.
-      </p>
+      <UFormField
+        label="Sem limite de tempo"
+        :help="`O timer começa em 00:00 e conta para cima, sem acabar. Escolha o torneio todo ou só as etapas que não têm tempo.${roundStarted ? ' Vale na hora para a rodada em andamento, nos dois sentidos: o timer guarda o tempo já jogado (sem limite, continua contando dele; com tempo, mostra o que falta).' : ''}`"
+      >
+        <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Etapas sem limite de tempo">
+          <UButton
+            v-for="option in untimedOptions"
+            :key="option.key"
+            size="sm"
+            :variant="option.active ? 'solid' : 'outline'"
+            :icon="option.active ? 'ic:round-check' : 'ic:round-all-inclusive'"
+            :aria-pressed="option.active"
+            :label="option.label"
+            @click="option.toggle"
+          />
+        </div>
+      </UFormField>
     </section>
 
     <!-- Pareamento -->
@@ -173,16 +187,18 @@ import { PLAYOFFS_PLAYERS } from '~/domain/playoffs'
 import { suggestedSwissRounds } from '~/domain/pods'
 import { normalizeTag, normalizeTags } from '@countergamehouse/libs/evento/tags'
 import {
-  defaultPairDownGap, INCOMPLETE_POD_OPTIONS, matchingPreset, PAIRING_METHOD_OPTIONS, SCORING_PRESETS, SCORING_TYPE_OPTIONS,
-  SEATING_OPTIONS, TOP_CUT_OPTIONS,
+  defaultPairDownGap, INCOMPLETE_POD_OPTIONS, isFullyUntimed, isTopCutUntimed, isUntimed, matchingPreset, PAIRING_METHOD_OPTIONS,
+  SCORING_PRESETS, SCORING_TYPE_OPTIONS, SEATING_OPTIONS, setFullyUntimed, setTopCutUntimed, setUntimed, timeStagesOf, TOP_CUT_OPTIONS,
 } from '~/domain/settings'
-import type { ScoringConfig, TopCutSize, TournamentSettings } from '~/domain/types'
+import type { ScoringConfig, TimeStage, TopCutSize, TournamentSettings } from '~/domain/types'
 
 const props = defineProps<{
   playerCount?: number
   lockScoringType?: boolean
   /** Torneio já pareado: não dá para entrar no Playoffs nem sair dele. */
   started?: boolean
+  /** Rodada atual com o timer já iniciado: mudar o tempo vale na hora para ela. */
+  roundStarted?: boolean
 }>()
 const settings = defineModel<TournamentSettings>({ required: true })
 const playoffs = computed(() => settings.value.pairing.method === 'playoffs')
@@ -198,6 +214,33 @@ const methodHelp = computed(() => {
   }
   return undefined
 })
+
+// Sem limite de tempo: o torneio todo ou só algumas etapas (rodadas, semifinais, final).
+const stages = computed(() => timeStagesOf(settings.value))
+const topStages = computed(() => stages.value.filter(s => s !== 'rounds'))
+function stageLabel(stage: TimeStage): string {
+  if (stage === 'rounds') return playoffs.value ? 'Rodadas 1 e 2' : 'Rodadas'
+  if (stage === 'semifinal') return 'Semifinais'
+  return playoffs.value ? 'Finais' : 'Final'
+}
+const untimedOptions = computed(() => {
+  const all = isFullyUntimed(settings.value)
+  const options = [{ key: 'all', label: 'Torneio todo', active: all, toggle: () => setFullyUntimed(settings.value, !all) }]
+  if (stages.value.length < 2) return options
+  for (const stage of stages.value) {
+    // Com semifinais e final, um botão liga as duas de uma vez (no Top 4, "Final" já é o top cut todo).
+    if (stage === 'semifinal') {
+      const top = isTopCutUntimed(settings.value)
+      options.push({ key: 'top', label: 'Todo o top cut', active: top, toggle: () => setTopCutUntimed(settings.value, !top) })
+    }
+    const active = isUntimed(settings.value, stage)
+    options.push({ key: stage, label: stageLabel(stage), active, toggle: () => setUntimed(settings.value, stage, !active) })
+  }
+  return options
+})
+// Entrar no Playoffs ou sair dele volta ao padrão do formato (Playoffs: tudo sem limite; os outros: com tempo).
+watch(playoffs, () => { delete settings.value.untimedStages })
+
 const suggested = computed(() => suggestedSwissRounds(props.playerCount ?? 0))
 const radioUi = { fieldset: 'grid gap-2 sm:grid-cols-2 w-full', item: 'w-full' }
 

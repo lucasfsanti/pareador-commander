@@ -33,8 +33,13 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
     para todos até o fim, inclusive para o organizador**: a página de organizador mostra só "Enviada" ou "Sem
     lista", sem a lista nem o link, e a edição da inscrição não mexe nelas (`listsHiddenFromOrganizer`). O dado
     continua no navegador do organizador e no backup, porque é ele quem publica as listas no fim.
-  - **Tempo:** duração da rodada e duração do top cut. No Playoffs não há limite: o timer começa em 00:00 e conta
-    para cima (modo crescente do Time Walk, `roundTimeLimit` indefinido).
+  - **Tempo:** duração da rodada e duração do top cut (ou das finais, no Playoffs). Em **Sem limite de tempo**, o
+    organizador escolhe o torneio todo, todo o top cut (com semifinais) ou só algumas etapas: rodadas, semifinais (Top 10 e Top 16) e final. Nessas
+    etapas o timer começa em 00:00 e conta para cima, sem acabar (modo crescente do Time Walk, `roundTimeLimit`
+    indefinido), e o telão mostra "sem limite de tempo". Fica em `settings.untimedStages` (opcional): sem ele, tudo
+    tem tempo, e no Playoffs tudo é sem limite (padrão do formato). Dá para mudar nas Regras com o torneio em
+    andamento: com a rodada já iniciada, o timer guarda o tempo jogado (sem limite, continua contando a partir
+    dele; com tempo, mostra o que falta).
   - **Pontuação:** vitória/empate/derrota (modelos cEDH 5/1/0 e clássico 3/1/0) ou
     **por colocação** (ex.: 4/3/2/1); pontos do bye configuráveis.
   - **Top cut:** sem top cut, Top 4, Top 10 ou Top 16.
@@ -189,7 +194,8 @@ recarregar a página; o telão não atrasa quando fica em segundo plano. Mexa no
 controles do `useTimer` (`startTimer`, `stopTimer`, `currentTime`), não direto na lista.
 
 O timer da rodada tem a duração configurada no torneio (`duration` do Time Walk), então o
-botão/atalho de reiniciar volta para o tempo da rodada (ex.: 60 min), ou do top cut.
+botão/atalho de reiniciar volta para o tempo da rodada (ex.: 60 min), ou do top cut. Em etapa sem limite,
+volta para 00:00.
 
 ## Bibliotecas comuns (`@countergamehouse/components` e `@countergamehouse/libs`)
 
