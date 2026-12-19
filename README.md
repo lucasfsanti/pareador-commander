@@ -34,7 +34,7 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
     lista", sem a lista nem o link, e a edição da inscrição não mexe nelas (`listsHiddenFromOrganizer`). O dado
     continua no navegador do organizador e no backup, porque é ele quem publica as listas no fim.
   - **Tempo:** duração da rodada e duração do top cut (ou das finais, no Playoffs). Em **Sem limite de tempo**, o
-    organizador escolhe o torneio todo ou só algumas etapas: rodadas, semifinais (Top 10 e Top 16) e final. Nessas
+    organizador escolhe o torneio todo, todo o top cut (com semifinais) ou só algumas etapas: rodadas, semifinais (Top 10 e Top 16) e final. Nessas
     etapas o timer começa em 00:00 e conta para cima, sem acabar (modo crescente do Time Walk, `roundTimeLimit`
     indefinido), e o telão mostra "sem limite de tempo". Fica em `settings.untimedStages` (opcional): sem ele, tudo
     tem tempo, e no Playoffs tudo é sem limite (padrão do formato). Dá para mudar nas Regras com o torneio em

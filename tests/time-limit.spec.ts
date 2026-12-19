@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  isFullyUntimed, isUntimed, normalizeSettings, setFullyUntimed, setUntimed, timeStagesOf, untimedStagesOf,
+  isFullyUntimed, isTopCutUntimed, isUntimed, normalizeSettings, setFullyUntimed, setTopCutUntimed, setUntimed, timeStagesOf,
+  untimedStagesOf,
 } from '../app/domain/settings'
 import { createTournament, roundsSummary, roundsTimeLabel, roundTimeLimit, timeStageOf } from '../app/domain/tournament'
 import type { PairingMethod, TimeStage, TopCutSize } from '../app/domain/types'
@@ -103,5 +104,25 @@ describe('Sem limite de tempo: etapas', () => {
   it('backup com etapas repetidas ou desconhecidas é limpo; sem o campo, continua sem ele', () => {
     expect(normalizeSettings({ untimedStages: ['final', 'x' as TimeStage, 'final', 'rounds'] }).untimedStages).toEqual(['rounds', 'final'])
     expect('untimedStages' in normalizeSettings({})).toBe(false)
+  })
+})
+
+describe('Sem limite de tempo: todo o top cut', () => {
+  it('liga semifinais e final juntas e deixa as rodadas como estão', () => {
+    const t = tournament(['rounds'])
+    expect(isTopCutUntimed(t.settings)).toBe(false)
+    setTopCutUntimed(t.settings, true)
+    expect(t.settings.untimedStages).toEqual(['rounds', 'semifinal', 'final'])
+    expect(isTopCutUntimed(t.settings)).toBe(true)
+    setTopCutUntimed(t.settings, false)
+    expect(t.settings.untimedStages).toEqual(['rounds'])
+    expect(roundTimeLimit(t, semifinal)).toBe(90)
+    expect(roundTimeLimit(t, final)).toBe(90)
+  })
+
+  it('só a final sem limite não conta como todo o top cut; sem top cut, nunca', () => {
+    expect(isTopCutUntimed(tournament(['final']).settings)).toBe(false)
+    expect(isTopCutUntimed(tournament(['semifinal', 'final'], 'swiss', 0).settings)).toBe(false)
+    expect(isTopCutUntimed(tournament(['final'], 'swiss', 4).settings)).toBe(true)
   })
 })

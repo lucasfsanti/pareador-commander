@@ -93,6 +93,23 @@ export function isFullyUntimed(settings: TimeSettings): boolean {
   return timeStagesOf(settings).every(s => isUntimed(settings, s))
 }
 
+/** Etapas do top cut que o torneio tem (semifinais e final; no Playoffs, as finais). */
+export function topCutStagesOf(settings: Pick<TournamentSettings, 'pairing' | 'topCut'>): TimeStage[] {
+  return timeStagesOf(settings).filter(s => s !== 'rounds')
+}
+
+/** Todo o top cut sem limite (falso quando não há top cut). */
+export function isTopCutUntimed(settings: TimeSettings): boolean {
+  const stages = topCutStagesOf(settings)
+  return stages.length > 0 && stages.every(s => isUntimed(settings, s))
+}
+
+/** Liga ou desliga o "sem limite" em todas as etapas do top cut de uma vez; as rodadas ficam como estão. */
+export function setTopCutUntimed(settings: TimeSettings, untimed: boolean): void {
+  const rounds = isUntimed(settings, 'rounds')
+  settings.untimedStages = TIME_STAGES.filter(s => (s === 'rounds' ? rounds : untimed))
+}
+
 /** Liga ou desliga o "sem limite" em todas as etapas de uma vez. */
 export function setFullyUntimed(settings: TimeSettings, untimed: boolean): void {
   settings.untimedStages = untimed ? [...TIME_STAGES] : []

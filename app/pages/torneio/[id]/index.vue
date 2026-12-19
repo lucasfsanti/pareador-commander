@@ -214,7 +214,7 @@
       <section v-else-if="tab === 'settings'" class="cg-block settings">
         <div class="cg-block__head"><h2 class="cg-h2">Regras e dados</h2></div>
         <div class="cg-block__body">
-          <TournamentSettingsForm v-model="t.settings" :player-count="activeCount" :lock-scoring-type="anyResults" :started="t.rounds.length > 0" />
+          <TournamentSettingsForm v-model="t.settings" :player-count="activeCount" :lock-scoring-type="anyResults" :started="t.rounds.length > 0" :round-started="!!round?.startedAt && t.status !== 'finished'" />
         </div>
         <div class="settings__acts">
           <UButton variant="outline" icon="ic:round-save-alt" label="Exportar backup (JSON)" @click="exportBackup" />
