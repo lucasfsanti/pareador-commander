@@ -14,6 +14,15 @@ import type { Novidade } from '@countergamehouse/libs/evento/novidades'
 /** Avisos publicados, do mais recente para o mais antigo. */
 export const NOVIDADES: Novidade[] = [
   {
+    id: '2026-12-22',
+    itens: [
+      { titulo: 'Inscrição pelo cadastro do site, em todos os formatos:', texto: 'em Inscrições > "Nova inscrição", busque o jogador pelo nome ou pelo e-mail (quem já está inscrito não aparece). Não achou? Crie o login dele ali mesmo e passe a senha temporária.' },
+      { titulo: 'O e-mail da inscrição agora é o do cadastro no site,', texto: 'e não mais o da conta Wizards. Se for convidar os jogadores pelo EventLink, confira se o e-mail é o mesmo da conta Wizards de cada um.' },
+      { titulo: 'Estatísticas em qualquer ordem:', texto: 'em Eventos (Jogadores e Comandantes) e na página de cada comandante, clique no nome de uma coluna para ordenar por ela. As tabelas abrem pelo win rate, do maior para o menor.' },
+      { titulo: 'Timer igual no organizador e no telão:', texto: 'o tempo segue o horário de término da rodada, então continua certo depois de recarregar a página e não atrasa com o telão em segundo plano.' },
+    ],
+  },
+  {
     id: '2026-12-19',
     itens: [
       { titulo: 'Sem limite de tempo, no torneio todo ou só em algumas etapas:', texto: 'em Regras > "Sem limite de tempo", escolha o torneio todo, todo o top cut ou só as rodadas, as semifinais ou a final. Nessas etapas o timer começa em 00:00 e conta para cima, sem acabar, e o telão mostra "sem limite de tempo".' },
