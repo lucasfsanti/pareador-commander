@@ -14,6 +14,12 @@ import type { Novidade } from '@countergamehouse/libs/evento/novidades'
 /** Avisos publicados, do mais recente para o mais antigo. */
 export const NOVIDADES: Novidade[] = [
   {
+    id: '2026-12-26',
+    itens: [
+      { titulo: 'Redefinir a senha de um jogador:', texto: 'jogador esqueceu a senha? Clique em "Redefinir senha" na página dele ou em Minha conta > Senha de jogador, onde dá para buscar qualquer pessoa cadastrada, e confirme. Aparece a senha temporária para você passar a ele; no próximo acesso, o site pede para ele trocar a senha.' },
+    ],
+  },
+  {
     id: '2026-12-19',
     itens: [
       { titulo: 'Sem limite de tempo, no torneio todo ou só em algumas etapas:', texto: 'em Regras > "Sem limite de tempo", escolha o torneio todo, todo o top cut ou só as rodadas, as semifinais ou a final. Nessas etapas o timer começa em 00:00 e conta para cima, sem acabar, e o telão mostra "sem limite de tempo".' },

@@ -5,6 +5,10 @@
         <div class="cg-hero__chips">
           <NuxtLink :to="withTag('/eventos', { aba: 'jogadores' })" class="cg-chip cg-chip--ghost"><UIcon name="ic:round-arrow-back" />Eventos</NuxtLink>
           <span v-if="stats.titles" class="cg-chip cg-chip--y"><UIcon name="ic:round-emoji-events" />{{ stats.titles }} {{ stats.titles === 1 ? 'título' : 'títulos' }}</span>
+          <UButton
+            v-if="canResetPassword" size="sm" variant="outline" icon="ic:round-lock-reset" label="Redefinir senha"
+            class="ml-auto" @click="resetOpen = true"
+          />
         </div>
         <h1 class="cg-h1">{{ data.stats.name }}</h1>
         <p class="cg-lede cg-hero__lede">
@@ -60,6 +64,8 @@
       </div>
       <CgPager v-model:page="commanderPager.page" :total="commanderPager.total" :page-size="commanderPager.pageSize" />
     </section>
+
+    <RedefinirSenhaModal v-if="canResetPassword" v-model:open="resetOpen" :player="{ playerId: id, name: data.stats.name }" />
 
     <DeckListModal
       :open="!!viewing"
@@ -138,7 +144,7 @@ const { data, pending, error: fetchError } = useAsyncData(
   async () => {
     if (!sb) return null
     const [player, stats, entries, tags] = await Promise.all([
-      sb.from('players').select('id, name').eq('id', id.value).maybeSingle(),
+      sb.from('players').select('id, name, user_id').eq('id', id.value).maybeSingle(),
       sb.from('player_stats').select('*').eq('id', id.value).maybeSingle(),
       sb.from('tournament_entries')
         .select('tournament_id, id, commander, decklist, deck_url, rank, points, wins, draws, losses, top_cut_seed, champion, dropped_after_round, tournaments(name, date, player_count, status)')
@@ -149,12 +155,16 @@ const { data, pending, error: fetchError } = useAsyncData(
     if (failed) throw new Error(failed.message)
     if (!player.data) return null
     // As estatísticas só somam torneios encerrados; quem ainda não terminou nenhum aparece zerado.
-    const empty: PlayerStats = { ...player.data, tournaments: 0, titles: 0, top_cuts: 0, last_played: null, matches: 0, wins: 0, draws: 0, losses: 0 }
-    return { stats: (stats.data as PlayerStats | null) ?? empty, empty, entries: (entries.data ?? []) as unknown as EntryRow[], tags }
+    const { user_id: userId, ...base } = player.data
+    const empty: PlayerStats = { ...base, tournaments: 0, titles: 0, top_cuts: 0, last_played: null, matches: 0, wins: 0, draws: 0, losses: 0 }
+    return { stats: (stats.data as PlayerStats | null) ?? empty, empty, hasAccount: !!userId, entries: (entries.data ?? []) as unknown as EntryRow[], tags }
   },
   { server: false, watch: [() => cloud.isOrganizer.value] },
 )
 const isMe = computed(() => cloud.profile.value?.id === id.value)
+/** Organizador, na página de outro jogador com conta no site: pode redefinir a senha dele. */
+const canResetPassword = computed(() => cloud.isOrganizer.value && !!data.value?.hasAccount && !isMe.value)
+const resetOpen = ref(false)
 
 // ---------- tags ----------
 const tagFilter = useTagFilter()
