@@ -132,6 +132,10 @@ navegador sozinhas (continuam no site e são baixadas de novo ao abrir).
    19. [`supabase/migrations/20261219000000_novidades_lidas.sql`](../supabase/migrations/20261219000000_novidades_lidas.sql) —
        avisos de novidades lidos por organizador (`news_reads`): cada conta marca os seus, e o que um marca
        continua aparecendo para os outros, em qualquer computador. Sem ela, os lidos ficam só no navegador
+   20. [`supabase/migrations/20261220000000_redefinir_senha.sql`](../supabase/migrations/20261220000000_redefinir_senha.sql) —
+       `account_for_password_reset`, que diz à função `redefinir-senha` de qual conta é um jogador e se ela é
+       de organizador (só organizadores recebem a resposta). Sem ela, "Redefinir senha" responde que não
+       deu para redefinir (veja [Senha redefinida pelo organizador](#senha-redefinida-pelo-organizador))
 
    (Ou, com a [CLI do Supabase](https://supabase.com/docs/guides/cli): `supabase link` e `supabase db push`.)
 3. Autenticação, em **Authentication**:
@@ -234,6 +238,38 @@ Publicada com `--no-verify-jwt`, como as outras: a própria função confere o t
 segredo, a função responde que a criação de login ainda não está ativa. A senha temporária precisa
 seguir as regras de senha do projeto (**Authentication → Providers → Email**, tamanho mínimo).
 
+### Senha redefinida pelo organizador
+
+Jogador que esqueceu a senha: o organizador clica em **Redefinir senha** na página do jogador
+(`/jogador/:id`, só aparece para organizador, em jogador com conta que não seja ele mesmo) ou em **Minha
+conta → Senha de jogador**, onde busca qualquer jogador cadastrado pelo nome ou pelo e-mail. Uma janela
+pede a confirmação; confirmado, a Edge Function `redefinir-senha` (`supabase/functions/redefinir-senha`,
+regras em `_shared/redefinir-senha.ts`):
+
+1. confere se quem pede é organizador (`is_organizer` com o token do pedido);
+2. pergunta ao banco, com o mesmo token, de qual conta é o jogador (`account_for_password_reset`, migração
+   20). Jogador sem conta responde 409 ("crie o login pelo seletor de jogadores"); **conta de organizador
+   responde 403**: com uma senha conhecida, um organizador poderia entrar na conta de outro;
+3. troca a senha pela **senha de redefinição** (a mesma para todos, decidida pelo Lucas) e liga
+   `must_change_password: true` nos dados da conta, pela API de contas com a chave `service_role`;
+4. devolve a senha, que o organizador vê na tela e passa ao jogador.
+
+A senha antiga deixa de valer na hora. No próximo acesso, o site abre "Troque sua senha"
+(`TrocarSenhaModal.vue`, a mesma do login criado pelo organizador) até o jogador escolher a dele. Quem
+já estava logado em algum aparelho continua logado e vê a janela quando a sessão se renova. Nenhum
+e-mail é enviado.
+
+A senha de redefinição é um segredo da função, separado da senha temporária do `criar-login` (podem ser
+iguais ou diferentes):
+
+```bash
+supabase functions deploy redefinir-senha --no-verify-jwt
+supabase secrets set SENHA_REDEFINIDA='a senha de redefinição'
+```
+
+Sem o segredo, a função responde que a redefinição ainda não está ativa. A senha precisa seguir as
+regras de senha do projeto (**Authentication → Providers → Email**, tamanho mínimo).
+
 ### Sincronização ao vivo
 
 Com a migração 18, gravar em `tournaments`, `registrations` ou `result_reports` dispara
@@ -315,7 +351,9 @@ senha"**. Consequências:
   públicos, então o risco é baixo). Se acontecer, corrija pelo **Authentication → Users** (apague a
   conta indevida) e ajuste `players.user_id` no **Table Editor**.
 - **Senha esquecida.** Quem lembra a senha atual troca em **Minha conta → Alterar senha**. Quem esqueceu
-  é orientado a falar com o organizador; para definir uma senha nova, no **SQL Editor**:
+  é orientado a falar com o organizador, que redefine a senha pelo site (veja
+  [Senha redefinida pelo organizador](#senha-redefinida-pelo-organizador)). Contas de organizador não
+  são redefinidas por ali; para definir uma senha nova nelas, no **SQL Editor**:
 
   ```sql
   update auth.users

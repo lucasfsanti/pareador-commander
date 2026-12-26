@@ -111,6 +111,24 @@
       </section>
 
       <section v-if="cloud.isOrganizer.value" class="cg-block box">
+        <div class="cg-block__head"><h2 class="cg-h2">Senha de jogador</h2></div>
+        <div class="cg-block__body form">
+          <p class="cg-muted">
+            Jogador esqueceu a senha? Redefina para a senha temporária e passe a ele. No próximo acesso, o
+            site pede para ele escolher uma senha nova.
+          </p>
+          <PlayerPicker v-model="resetTarget" :allow-create="false" placeholder="Buscar jogador por nome ou e-mail" />
+          <div class="flex flex-wrap gap-2">
+            <UButton icon="ic:round-lock-reset" label="Redefinir senha" :disabled="!resetTarget.playerId" @click="resetOpen = true" />
+          </div>
+        </div>
+        <RedefinirSenhaModal
+          v-if="resetTarget.playerId" v-model:open="resetOpen"
+          :player="{ playerId: resetTarget.playerId, name: resetTarget.name, email: resetTarget.email || undefined }"
+        />
+      </section>
+
+      <section v-if="cloud.isOrganizer.value" class="cg-block box">
         <div class="cg-block__head"><h2 class="cg-h2">Sincronização</h2></div>
         <div class="cg-block__body status">
           <p class="cg-muted">
@@ -137,6 +155,7 @@
 
 <script setup lang="ts">
 import type { TournamentStatus } from '~/domain/types'
+import type { RosterEntry } from '~/domain/playoffs'
 
 const MODES = [
   { value: 'signin', label: 'Entrar', action: 'Entrar', icon: 'ic:round-login' },
@@ -158,6 +177,9 @@ const sentTo = ref('')
 const profileName = ref('')
 const pw = reactive({ current: '', next: '', repeat: '' })
 const pwMismatch = computed(() => !!pw.repeat && pw.next !== pw.repeat)
+/** Organizador: jogador escolhido para redefinir a senha. */
+const resetTarget = ref<RosterEntry>({ name: '', email: '' })
+const resetOpen = ref(false)
 
 async function changePassword() {
   if (await run(() => cloud.changePassword(pw.current, pw.next), 'Senha alterada')) {

@@ -7,7 +7,7 @@
       :loading="loading"
       ignore-filter
       open-on-focus
-      :create-item="canCreate ? 'always' : false"
+      :create-item="canCreate && allowCreate ? 'always' : false"
       icon="ic:round-person-search"
       :placeholder="placeholder"
       class="w-full"
@@ -41,7 +41,9 @@ const props = withDefaults(defineProps<{
   /** Jogadores já escolhidos em outras linhas (não aparecem na busca). */
   exclude?: string[]
   placeholder?: string
-}>(), { exclude: () => [], placeholder: 'Buscar jogador por nome ou e-mail' })
+  /** Oferece "Criar login" (ou, sem conexão, o nome digitado). Desligado, só escolhe quem já tem cadastro. */
+  allowCreate?: boolean
+}>(), { exclude: () => [], placeholder: 'Buscar jogador por nome ou e-mail', allowCreate: true })
 const entry = defineModel<RosterEntry>({ required: true })
 
 type Item = { label: string; description?: string; player: RegisteredPlayer }

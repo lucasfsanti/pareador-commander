@@ -122,6 +122,10 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
   anuncia o campeão.
 - **Eventos online** (opcional, [Supabase](docs/SUPABASE.md)):
   - **contas de jogador** (`/conta`): nome e e-mail vêm do cadastro, não da inscrição de cada torneio;
+    **jogador esqueceu a senha**: o organizador clica em **Redefinir senha** na página do jogador ou em
+    **Minha conta → Senha de jogador** (busca qualquer jogador cadastrado), confirma na janela e recebe a
+    senha temporária para passar a ele; no próximo acesso o site pede a troca (Edge Function
+    `redefinir-senha`, secret `SENHA_REDEFINIDA`; contas de organizador ficam de fora; veja docs/SUPABASE.md);
   - **inscrição pelo celular** na página pública do evento (`/eventos/:id`), com a lista validada na hora;
     o app do organizador recebe as inscrições sozinho. O jogador pode **reaproveitar uma lista que já
     inscreveu**, escolhida num menu que mostra o comandante e o nome e a data do último torneio em que
@@ -310,7 +314,7 @@ app/
   pages/         organizador: torneios, novo torneio, inscrição, gestão do torneio, telão
                  público: eventos (lista e página do evento), jogador, conta
 supabase/          migrações do banco (tabelas, regras de acesso, contas, inscrições, save_tournament)
-  functions/       Edge Functions: importar-moxfield, importar-archidekt, criar-login; _shared/importar-deck.ts (genérica), _shared/criar-login.ts
+  functions/       Edge Functions: importar-moxfield, importar-archidekt, criar-login, redefinir-senha; _shared/importar-deck.ts (genérica), _shared/criar-login.ts, _shared/redefinir-senha.ts
 docs/              estudo do EventLink, configuração do Supabase
 tests/             vitest
 ```
