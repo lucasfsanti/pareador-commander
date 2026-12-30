@@ -57,9 +57,9 @@
       </section>
 
       <section v-else class="cg-block tv__players">
-        <header class="cg-block__head"><span class="cg-h3">Inscritos · {{ t.players.length }}</span></header>
+        <header class="cg-block__head"><span class="cg-h3">Inscritos · {{ t.players.length }}</span><span v-if="!commandersPublic" class="cg-muted">Os comandantes aparecem no sorteio da 1ª rodada</span></header>
         <div class="tv__players-grid">
-          <PlayerName v-for="p in t.players" :key="p.id" :player="p" size="tv" />
+          <PlayerName v-for="p in registrants" :key="p.id" :player="p" size="tv" />
         </div>
       </section>
     </div>
@@ -75,6 +75,7 @@
 
 <script setup lang="ts">
 import submarca from '@countergamehouse/components/app/assets/img/brand/submarca-escura.png'
+import { commandersArePublic } from '~/domain/cloud'
 import { PAIRING_METHOD_OPTIONS } from '~/domain/settings'
 import { outcomeFor, recordsBeforeRounds } from '~/domain/standings'
 import { isPlayoffs } from '~/domain/playoffs'
@@ -89,6 +90,9 @@ const t = useTournament(() => String(route.params.id))
 const round = computed(() => (t.value ? currentRound(t.value) : undefined))
 /** Torneio encerrado: o telão mostra a classificação final no lugar do timer e das mesas. */
 const finished = computed(() => t.value?.status === 'finished')
+/** O telão é público: antes do sorteio da 1ª rodada, os inscritos aparecem sem o comandante. */
+const commandersPublic = computed(() => (t.value ? commandersArePublic(t.value) : false))
+const registrants = computed(() => (t.value?.players ?? []).map(p => (commandersPublic.value ? p : { ...p, commander: undefined })))
 /** `?colunas=1` ou `?colunas=2` força o layout da classificação final; sem isso, decide pelo número de jogadores. */
 const forcedColumns = computed(() => {
   const c = Number(route.query.colunas)

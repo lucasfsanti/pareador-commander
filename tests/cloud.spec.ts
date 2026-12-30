@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { contentHash, publicLinkRedirect, publicTournament, toCloudPayload } from '../app/domain/cloud'
+import { commandersArePublic, contentHash, publicLinkRedirect, publicTournament, toCloudPayload } from '../app/domain/cloud'
 import { seededRng } from '@countergamehouse/libs/evento/random'
 import { addPlayer, advance, createTournament, currentRound, dropPlayer, reportResult } from '../app/domain/tournament'
 import type { Tournament } from '../app/domain/types'
@@ -66,6 +66,32 @@ describe('envio para o histórico (Supabase)', () => {
     const closed = toCloudPayload(t)
     expect(closed.tournament.data.players[0]!.deckUrl).toBe('https://moxfield.com/decks/abc')
     expect(closed.entries[0]!.deck_url).toBe('https://moxfield.com/decks/abc')
+  })
+
+  it('comandantes ficam secretos até o sorteio da 1ª rodada', () => {
+    const rng = seededRng(2)
+    const t = createTournament({ name: 'Liga', date: '2026-12-04', swissRounds: 1 })
+    for (const name of ['Ana', 'Bia', 'Caio', 'Duda'])
+      addPlayer(t, { name, commander: `Comandante de ${name}`, decklist: `1 Comandante de ${name}\n\n99 Island` }, rng)
+    t.artFocus = { 'comandante de ana': { fx: 0.3, fy: 0.4 } }
+    expect(commandersArePublic(t)).toBe(false)
+
+    const open = toCloudPayload(t)
+    expect(JSON.stringify(open.tournament.data)).not.toMatch(/Comandante de/i)
+    expect(open.tournament.data.artFocus).toBeUndefined()
+    expect(open.entries.map(e => e.commander)).toEqual([null, null, null, null])
+    // O documento do organizador continua completo.
+    expect(open.doc.players[0]!.commander).toBe('Comandante de Ana')
+    expect(open.doc.artFocus).toEqual(t.artFocus)
+
+    advance(t, rng)
+    expect(commandersArePublic(t)).toBe(true)
+    const paired = toCloudPayload(t)
+    expect(paired.tournament.data.players.map(p => p.commander)).toEqual(t.players.map(p => p.commander))
+    expect(paired.tournament.data.artFocus).toEqual(t.artFocus)
+    expect(paired.entries[0]!.commander).toBe('Comandante de Ana')
+    // A lista continua secreta até o fim.
+    expect(JSON.stringify(paired.tournament.data)).not.toContain('Island')
   })
 
   it('monta inscrições com classificação, top cut e campeão', () => {

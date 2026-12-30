@@ -14,11 +14,19 @@
       <div class="cg-hero__acts">
         <UButton v-if="cloud.isInCloud(t.id)" variant="outline" icon="ic:round-share" label="Link da inscrição" @click="sharePublic" />
         <EventLinkExportModal :players="activePlayersList" :file-base="fileBase" />
-        <UButton v-if="!listsHidden" variant="outline" icon="ic:round-description" label="Baixar listas (.txt)" :disabled="!withDeck" @click="downloadDecklists" />
+        <UButton v-if="!listsHidden && !commandersHidden" variant="outline" icon="ic:round-description" label="Baixar listas (.txt)" :disabled="!withDeck" @click="downloadDecklists" />
         <UButton :to="`/torneio/${t.id}`" size="lg" icon="ic:round-table-restaurant" label="Ir para as rodadas" />
       </div>
     </section>
 
+    <UAlert
+      v-if="commandersHidden"
+      color="info"
+      variant="subtle"
+      icon="ic:round-visibility-off"
+      title="Comandantes secretos até o sorteio da 1ª rodada"
+      description="Até a rodada 1 ser pareada, ninguém vê o comandante dos outros, nem o organizador: aqui aparece só o seu. Como a lista mostra o comandante, as listas dos outros também ficam fechadas até lá. Numa inscrição nova você digita o comandante e a lista normalmente; ao salvar, eles somem da tela."
+    />
     <UAlert
       v-if="listsHidden"
       color="info"
@@ -91,7 +99,10 @@
             <UInput v-model="form.email" size="lg" type="email" class="w-full" placeholder="jogador@email.com" autocomplete="off" :disabled="nameLocked" />
           </UFormField>
           </template>
-          <template v-if="!listsHidden">
+          <p v-if="formSecret" class="cg-muted">
+            O comandante, a lista e o link de {{ form.name || 'quem você está editando' }} ficam escondidos até o sorteio da 1ª rodada e continuam como estão.
+          </p>
+          <template v-if="!formDeckHidden">
           <DeckUrlField
             ref="deckUrlField"
             v-model="form.deckUrl"
@@ -110,14 +121,14 @@
           </template>
 
 
-          <UFormField v-if="!deck?.commanders.length" label="Comandante" help="Opcional quando a lista não identifica o comandante. Busque e escolha na lista do Scryfall; para partner ou Background, escolha os dois.">
+          <UFormField v-if="!deck?.commanders.length && !formSecret" label="Comandante" help="Opcional quando a lista não identifica o comandante. Busque e escolha na lista do Scryfall; para partner ou Background, escolha os dois.">
             <CommanderPicker v-model="form.commander" />
           </UFormField>
 
           <div v-if="previewCommander || form.name.trim()" class="preview">
             <PlayerName :name="form.name.trim() || 'Nome do jogador'" :commander="previewCommander" />
           </div>
-          <ArtFocusEditor v-if="previewCommander" :commander="previewCommander" @change="rememberFocus" />
+          <ArtFocusEditor v-if="previewCommander && !formSecret" :commander="previewCommander" @change="rememberFocus" />
 
           <div class="flex justify-end gap-2 pt-2">
             <UButton v-if="editingId || selfRegistering" variant="outline" :label="editingId ? 'Cancelar edição' : 'Cancelar'" @click="resetForm" />
@@ -146,15 +157,15 @@
           class="urow"
           :class="{ 'urow--drop': p.droppedAfterRound !== undefined, 'urow--editing': p.id === editingId }"
         >
-          <PlayerName :player="p" :sub="[p.email || 'sem e-mail', commanderLabel(p.commander)].filter(Boolean).join(' · ')">
+          <PlayerName :player="visible(p)" :sub="[p.email || 'sem e-mail', showsCommander(t, p, myPlayerId) ? commanderLabel(p.commander) : 'comandante secreto'].filter(Boolean).join(' · ')">
             <template #tags>
               <span v-if="p.source === 'online'" class="cg-tag cg-tag--mana">online</span>
-              <span v-if="!listsHidden && deckStatus(p).kind === 'ok'" class="cg-tag cg-tag--dark">lista ok</span>
-              <span v-else-if="!listsHidden && deckStatus(p).kind === 'warn'" class="cg-tag cg-tag--warn">{{ deckStatus(p).count }} aviso(s)</span>
+              <span v-if="seesDeck(p) && deckStatus(p).kind === 'ok'" class="cg-tag cg-tag--dark">lista ok</span>
+              <span v-else-if="seesDeck(p) && deckStatus(p).kind === 'warn'" class="cg-tag cg-tag--warn">{{ deckStatus(p).count }} aviso(s)</span>
             </template>
           </PlayerName>
           <div class="urow__acts">
-            <DeckListButton :available="!!(p.decklist || p.deckUrl)" :secret="listsHidden" @open="viewing = p" />
+            <DeckListButton :available="!!(p.decklist || p.deckUrl)" :secret="!seesDeck(p)" :secret-until="listsHidden ? undefined : 'o sorteio da 1ª rodada'" @open="viewing = p" />
             <UButton size="xs" variant="outline" icon="ic:round-edit" label="Editar" @click="edit(p)" />
             <UButton
               v-if="!hasPlayed(p.id)"
@@ -192,6 +203,7 @@ import { checkDeckUrl, looksLikeDeckUrl, normalizeDeckUrl } from '~/domain/deckU
 import { importableLink, parseDeckLink } from '~~/supabase/functions/_shared/importar-deck'
 import { decklistsText } from '~/domain/exporters'
 import { isPlayoffs, listsHiddenFromOrganizer, PLAYOFFS_PLAYERS, type RosterEntry } from '~/domain/playoffs'
+import { commandersArePublic, organizerSeesDeck, showsCommander, withVisibleCommander } from '~/domain/secrecy'
 import { activePlayers, addPlayer, findDuplicate, removePlayer } from '~/domain/tournament'
 import type { Player } from '~/domain/types'
 
@@ -217,6 +229,16 @@ const { deck, checking: checkingNames } = useDeckNameCheck(parsedDeck)
 const deckUrlCheck = computed(() => checkDeckUrl(form.deckUrl))
 /** Playoffs antes do fim: nem o organizador vê ou edita as listas (o jogador manda a dele pelo site). */
 const listsHidden = computed(() => (t.value ? listsHiddenFromOrganizer(t.value) : false))
+/** Antes do sorteio da 1ª rodada: o organizador também só vê o próprio comandante (e a própria lista). */
+const commandersHidden = computed(() => (t.value ? !commandersArePublic(t.value) : false))
+const myPlayerId = computed(() => cloud.profile.value?.id)
+const visible = (p: Player) => withVisibleCommander(t.value!, p, myPlayerId.value)
+const seesDeck = (p: Player) => organizerSeesDeck(t.value!, p, myPlayerId.value)
+const editingPlayer = computed(() => (editingId.value ? t.value?.players.find(p => p.id === editingId.value) : undefined))
+/** Editando a inscrição de outro jogador antes do sorteio: o formulário não mostra o comandante, a lista nem o link. */
+const formSecret = computed(() => !!editingPlayer.value && !!t.value && !showsCommander(t.value, editingPlayer.value, myPlayerId.value))
+/** O formulário sem os campos da lista: Playoffs antes do fim, ou a inscrição de outro jogador antes do sorteio. */
+const formDeckHidden = computed(() => listsHidden.value || formSecret.value)
 const canRegister = computed(() => t.value?.status === 'registration' || (t.value?.status === 'swiss' && !isPlayoffs(t.value)))
 const activePlayersList = computed(() => (t.value ? activePlayers(t.value) : []))
 const withDeck = computed(() => t.value?.players.filter(p => p.decklist || p.deckUrl).length ?? 0)
@@ -225,7 +247,8 @@ const fileBase = computed(() => `${slugify(t.value?.settings.name ?? 'torneio')}
 const filteredPlayers = computed(() => {
   const q = search.value.trim().toLowerCase()
   const list = t.value?.players ?? []
-  return q ? list.filter(p => [p.name, p.email, p.commander].some(v => v?.toLowerCase().includes(q))) : list
+  // O comandante secreto não entra na busca (achar pelo nome dele revelaria quem joga com ele).
+  return q ? list.filter(p => [p.name, p.email, visible(p).commander].some(v => v?.toLowerCase().includes(q))) : list
 })
 
 const deckCache = new Map<string, ReturnType<typeof parseArenaDecklist>>()
@@ -335,11 +358,13 @@ async function save() {
     const data = {
       name: form.name.trim(),
       email: form.email.trim() || undefined,
-      // Listas secretas (Playoffs): o formulário não as mostra, então a lista e o link do jogador ficam como estão.
-      decklist: listsHidden.value ? editing?.decklist : form.decklist.trim() || undefined,
-      deckUrl: listsHidden.value ? editing?.deckUrl : deckUrlCheck.value.ok ? deckUrlCheck.value.url : undefined,
-      // Só nomes que o Scryfall reconhece como comandante, gravados com o nome oficial.
-      commander: await canonicalCommander(deck.value?.commanders.length ? deck.value.commanders : splitCommanders(form.commander)),
+      // Listas secretas (Playoffs, ou de outro jogador antes do sorteio): o formulário não as mostra, então a lista e o link ficam como estão.
+      decklist: formDeckHidden.value ? editing?.decklist : form.decklist.trim() || undefined,
+      deckUrl: formDeckHidden.value ? editing?.deckUrl : deckUrlCheck.value.ok ? deckUrlCheck.value.url : undefined,
+      // Só nomes que o Scryfall reconhece como comandante, gravados com o nome oficial. Comandante secreto: fica como está.
+      commander: formSecret.value
+        ? editing?.commander
+        : await canonicalCommander(deck.value?.commanders.length ? deck.value.commanders : splitCommanders(form.commander)),
     }
     if (editingId.value) {
       const player = tournament.players.find(p => p.id === editingId.value)!
@@ -354,7 +379,7 @@ async function save() {
       const playerId = selfRegistering.value ? cloud.profile.value?.id : usePicker.value ? picked.value.playerId : undefined
       const added = addPlayer(tournament, { ...data, source: 'manual', playerId })
       if (!added) throw new Error('Jogador já inscrito (mesmo e-mail ou nome).')
-      toast.add({ title: 'Inscrito!', description: `${added.name}${added.commander ? ` — ${added.commander}` : ''}`, color: 'success' })
+      toast.add({ title: 'Inscrito!', description: `${added.name}${added.commander && showsCommander(tournament, added, myPlayerId.value) ? ` — ${added.commander}` : ''}`, color: 'success' })
     }
     resetForm()
   }
@@ -383,10 +408,13 @@ function edit(p: Player) {
   editingId.value = p.id
   form.name = p.name
   form.email = p.email ?? ''
-  // Listas secretas: o formulário não recebe a lista nem o link; o comandante (público) pode ser corrigido.
-  form.decklist = listsHidden.value ? '' : p.decklist ?? ''
-  form.deckUrl = listsHidden.value ? '' : p.deckUrl ?? ''
-  form.commander = p.decklist && !listsHidden.value ? '' : p.commander ?? ''
+  // Listas secretas (Playoffs): o formulário não recebe a lista nem o link; o comandante (público) pode ser corrigido.
+  // Antes do sorteio, a inscrição de outro jogador não traz nem o comandante.
+  const secret = !showsCommander(t.value!, p, myPlayerId.value)
+  const deckHidden = listsHidden.value || secret
+  form.decklist = deckHidden ? '' : p.decklist ?? ''
+  form.deckUrl = deckHidden ? '' : p.deckUrl ?? ''
+  form.commander = secret || (p.decklist && !deckHidden) ? '' : p.commander ?? ''
 }
 
 function hasPlayed(id: string) {

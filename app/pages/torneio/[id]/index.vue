@@ -143,7 +143,7 @@
         </div>
         <p v-if="!t.players.length" class="cg-block__body cg-muted">Ninguém inscrito ainda.</p>
         <div v-for="p in t.players" :key="p.id" class="prow" :class="{ 'prow--drop': p.droppedAfterRound !== undefined }">
-          <PlayerName :player="p" :sub="commanderLabel(p.commander) || 'sem comandante'">
+          <PlayerName :player="visible(p)" :sub="showsCommander(t, p, myPlayerId) ? commanderLabel(p.commander) || 'sem comandante' : 'comandante secreto'">
             <template v-if="p.droppedAfterRound !== undefined" #tags>
               <span class="cg-tag cg-tag--line">drop R{{ p.droppedAfterRound }}</span>
             </template>
@@ -153,7 +153,7 @@
             <span class="cg-tag cg-tag--line">{{ SOURCE_LABEL[p.source] }}</span>
           </div>
           <div class="prow__acts">
-            <DeckListButton :available="!!(p.decklist || p.deckUrl)" :secret="listsHidden" @open="viewing = p" />
+            <DeckListButton :available="!!(p.decklist || p.deckUrl)" :secret="!organizerSeesDeck(t, p, myPlayerId)" :secret-until="listsHidden ? undefined : 'o sorteio da 1ª rodada'" @open="viewing = p" />
             <UButton :to="`/torneio/${t.id}/inscricao?editar=${p.id}`" size="xs" variant="outline" icon="ic:round-edit" label="Editar" />
             <template v-if="t.rounds.length">
               <UButton
@@ -248,6 +248,7 @@ import { commanderLabel, splitCommanders } from '~/domain/commanders'
 import { pendingTables, podReports } from '~/domain/resultReports'
 import { consolationWinnerId, finalCutLine, finalistIds, finalStandings, recordsBeforeRounds } from '~/domain/standings'
 import { canSwapPlayers, FINALS_ROUND_LABEL, isPlayoffs, listsHiddenFromOrganizer, swapPlayers } from '~/domain/playoffs'
+import { organizerSeesDeck, showsCommander, withVisibleCommander } from '~/domain/secrecy'
 import { PAIRING_METHOD_OPTIONS, SCORING_TYPE_OPTIONS, TOP_CUT_OPTIONS } from '~/domain/settings'
 import {
   activePlayers, addPlayer, advance, currentRound, dropPlayer, hasReportedResults, nextStep, removePlayer, reopen,
@@ -334,6 +335,9 @@ const cutSize = computed(() => (t.value ? topCutSize(t.value) || undefined : und
 const playoffs = computed(() => (t.value ? isPlayoffs(t.value) : false))
 /** Playoffs antes do fim: as listas ficam secretas também para o organizador. */
 const listsHidden = computed(() => (t.value ? listsHiddenFromOrganizer(t.value) : false))
+/** Antes do sorteio da 1ª rodada, o organizador também só vê o próprio comandante (`domain/secrecy.ts`). */
+const myPlayerId = computed(() => cloud.profile.value?.id)
+const visible = (p: Player) => withVisibleCommander(t.value!, p, myPlayerId.value)
 /** Playoffs: trocar jogadores de mesa na rodada 1 ou 2 (montar as mesas à mão). */
 const swappable = computed(() => (t.value ? canSwapPlayers(t.value, round.value) : false))
 const swapPick = ref<string | null>(null)
@@ -436,7 +440,7 @@ function exportBackup() {
 function exportPlayers() {
   downloadFile(`${fileBase.value}-jogadores.csv`, toCsv([
     ['nome', 'email', 'comandante'],
-    ...t.value!.players.map(p => [p.name, p.email, p.commander]),
+    ...t.value!.players.map(p => [p.name, p.email, visible(p).commander]),
   ]), 'text/csv')
 }
 

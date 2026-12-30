@@ -4,12 +4,19 @@
  * resultado para a função `save_tournament` do banco.
  */
 import { finalStandings, outcomeFor, placementOf } from './standings'
+import { commandersArePublic } from './secrecy'
 import type { Player, PodResult, RoundStage, Tournament, TournamentStatus } from './types'
 
 /** Impressão digital do conteúdo do torneio, para saber o que mudou desde o último envio. */
 export { contentHash } from '@countergamehouse/libs/nuvem/contentHash'
+/** Comandantes só ficam públicos depois que a 1ª rodada é sorteada (`domain/secrecy.ts`). */
+export { commandersArePublic }
 
-/** Jogador como aparece para o público: sem e-mail nem id externo (EventLink); a lista e o link do deck só depois do fim do torneio. */
+/**
+ * Jogador como aparece para o público: sem e-mail nem id externo (EventLink); o
+ * comandante só depois do sorteio da 1ª rodada; a lista e o link do deck só
+ * depois do fim do torneio.
+ */
 export type PublicPlayer = Omit<Player, 'email' | 'externalId'>
 export type PublicTournament = Omit<Tournament, 'players'> & { players: PublicPlayer[] }
 
@@ -23,6 +30,7 @@ export interface CloudEntry {
   email: string | null
   /** Privado: id do jogador no EventLink, também usado para ligar ao cadastro. */
   external_id: string | null
+  /** Só vai para o banco depois do sorteio da 1ª rodada: antes disso os comandantes são secretos. */
   commander: string | null
   /** Só vai para o banco com o torneio encerrado: antes disso as listas são secretas. */
   decklist: string | null
@@ -100,10 +108,15 @@ export function publicLinkRedirect(id: string, opts: { cloudEnabled: boolean; lo
 
 export function publicTournament(t: Tournament): PublicTournament {
   const lists = listsArePublic(t)
+  const commanders = commandersArePublic(t)
+  // O foco das artes é guardado pelo nome da carta: antes do sorteio, ele também revelaria os comandantes.
+  const { artFocus, ...base } = t
   return {
-    ...t,
-    players: t.players.map(({ email: _email, externalId: _externalId, decklist, deckUrl, ...rest }) => ({
+    ...base,
+    ...(commanders && artFocus ? { artFocus } : {}),
+    players: t.players.map(({ email: _email, externalId: _externalId, commander, decklist, deckUrl, ...rest }) => ({
       ...rest,
+      ...(commanders && commander ? { commander } : {}),
       ...(lists && decklist ? { decklist } : {}),
       ...(lists && deckUrl ? { deckUrl } : {}),
     })),
@@ -118,6 +131,7 @@ export function toCloudPayload(t: Tournament): CloudPayload {
   const inTopCut = new Set(t.rounds.filter(r => r.stage === 'top').flatMap(r => [...r.pods.flatMap(p => p.playerIds), ...(r.advancedIds ?? [])]))
 
   const lists = listsArePublic(t)
+  const commanders = commandersArePublic(t)
   const entries: CloudEntry[] = t.players.map((p) => {
     const s = standings.get(p.id)!
     const seed = inTopCut.has(p.id) ? seeds.indexOf(p.id) : -1
@@ -127,7 +141,7 @@ export function toCloudPayload(t: Tournament): CloudPayload {
       name: p.name,
       email: p.email?.trim().toLowerCase() || null,
       external_id: p.externalId ?? null,
-      commander: p.commander ?? null,
+      commander: commanders ? p.commander ?? null : null,
       decklist: lists ? p.decklist ?? null : null,
       deck_url: lists ? p.deckUrl ?? null : null,
       dropped_after_round: p.droppedAfterRound ?? null,
