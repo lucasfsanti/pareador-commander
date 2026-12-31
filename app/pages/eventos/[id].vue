@@ -121,14 +121,22 @@
           :help="`${required.includes('decklist') ? 'O' : 'Opcional: o'} endereço do seu deck no site onde ele está cadastrado (Moxfield, Archidekt, LigaMagic…), para os outros jogadores verem o deck com as cartas. Como a lista, só fica público quando o torneio terminar. Do Moxfield e do Archidekt, “Importar lista” preenche a lista abaixo.`"
           @imported="form.decklist = $event"
         />
-        <UFormField label="Lista do deck (MTG Arena ou texto simples)" help="Importe pelo link acima (Moxfield, Archidekt) ou cole a lista exportada: no Moxfield/Archidekt, Export → MTG Arena ou texto simples; na LigaMagic, abra o deck, clique em Exportar → Magic Arena (MTGA) e copie o texto. Uma carta por linha (“1 Sol Ring”), com o nome em português ou inglês; inclua a seção “Commander”. Exatamente 100 cartas contando o(s) comandante(s), ou 101 com companion. Em branco: sem lista. A lista só fica pública quando o torneio terminar.">
+        <UFormField label="Lista do deck (MTG Arena ou texto simples)" :required="needs('decklist')">
+          <template #help>
+            <b v-if="needs('decklist')" class="req">* {{ REQUIRED_HINTS.decklist }}</b>
+            Importe pelo link acima (Moxfield, Archidekt) ou cole a lista exportada: no Moxfield/Archidekt, Export → MTG Arena ou texto simples; na LigaMagic, abra o deck, clique em Exportar → Magic Arena (MTGA) e copie o texto. Uma carta por linha (“1 Sol Ring”), com o nome em português ou inglês; inclua a seção “Commander”. Exatamente 100 cartas contando o(s) comandante(s), ou 101 com companion.<template v-if="!needs('decklist')"> Em branco: sem lista.</template> A lista só fica pública quando o torneio terminar.
+          </template>
           <template #hint>
             <CgPasteButton empty-hint="Copie a lista no site do deck e tente de novo." @paste="pasteDecklist" />
           </template>
           <DeckTextarea v-model="form.decklist" :issues="deck?.lineIssues" :placeholder="DECK_PLACEHOLDER" />
         </UFormField>
         <DeckCheck v-if="deck" :deck="deck" />
-        <UFormField v-if="!deck?.commanders.length" label="Comandante" help="Quando a lista não identifica o comandante. Busque e escolha na lista do Scryfall; para partner ou Background, escolha os dois.">
+        <UFormField v-if="!deck?.commanders.length" label="Comandante" :required="needs('commander')">
+          <template #help>
+            <b v-if="needs('commander')" class="req">* {{ REQUIRED_HINTS.commander }}</b>
+            Quando a lista não identifica o comandante. Busque e escolha na lista do Scryfall; para partner ou Background, escolha os dois.
+          </template>
           <CommanderPicker v-model="form.commander" />
         </UFormField>
         <div v-if="formCommander" class="preview">
@@ -246,7 +254,7 @@
 <script setup lang="ts">
 import type { PublicPlayer, PublicTournament } from '~/domain/cloud'
 import { commandersArePublic, listsArePublic } from '~/domain/cloud'
-import { missingRequirements, missingSentence, requirementsOf, requirementsSentence } from '~/domain/requirements'
+import { missingRequirements, missingSentence, REQUIRED_HINTS, requirementsOf, requirementsSentence, type Requirement } from '~/domain/requirements'
 import { canonicalCommander } from '~/composables/useScryfallCommanders'
 import { commanderLabel, splitCommanders } from '~/domain/commanders'
 import { deckKey, savedDecks, type DeckUse, type SavedDeck } from '~/domain/deckHistory'
@@ -451,6 +459,7 @@ function pasteDecklist(text: string) {
 const formCommander = computed(() => (deck.value?.commanders.length ? deck.value.commanders.join(' + ') : form.commander.trim() || undefined))
 /** Comandante e/ou lista obrigatórios neste torneio (regra do organizador) e o que ainda falta no formulário. */
 const required = computed(() => (t.value ? requirementsOf(t.value.settings) : []))
+const needs = (r: Requirement) => required.value.includes(r)
 const missing = computed(() => (t.value
   ? missingRequirements(t.value.settings, { commander: formCommander.value, decklist: form.decklist, deckUrl: deckUrlCheck.value.ok ? deckUrlCheck.value.url : undefined })
   : []))
@@ -692,6 +701,7 @@ async function share() {
 .register { max-width: 860px; }
 .register__cta { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
 .register__rule { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--tinta); }
+.req { display: block; color: var(--tinta); }
 .register__missing { margin: 0; padding: 10px 14px; border-radius: 12px; background: #FFF3C4; color: #6B4B00; font-size: 14px; }
 .saved__pick { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; text-align: left; }
 .saved__pick b { font-weight: 600; }

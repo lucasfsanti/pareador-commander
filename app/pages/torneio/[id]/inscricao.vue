@@ -110,7 +110,11 @@
             @imported="form.decklist = $event"
           />
 
-          <UFormField label="Lista do deck (MTG Arena ou texto simples)" help="Importe pelo link acima (Moxfield, Archidekt) ou cole a lista exportada: no Moxfield/Archidekt, Export → MTG Arena ou texto simples; na LigaMagic, abra o deck, clique em Exportar → Magic Arena (MTGA) e copie o texto. Uma carta por linha (“1 Sol Ring”), com o nome em português ou inglês; inclua a seção “Commander”. Exatamente 100 cartas contando o(s) comandante(s), ou 101 com companion. Em branco: sem lista.">
+          <UFormField label="Lista do deck (MTG Arena ou texto simples)" :required="needs('decklist')">
+            <template #help>
+              <b v-if="needs('decklist')" class="req">* {{ REQUIRED_HINTS.decklist }}</b>
+              Importe pelo link acima (Moxfield, Archidekt) ou cole a lista exportada: no Moxfield/Archidekt, Export → MTG Arena ou texto simples; na LigaMagic, abra o deck, clique em Exportar → Magic Arena (MTGA) e copie o texto. Uma carta por linha (“1 Sol Ring”), com o nome em português ou inglês; inclua a seção “Commander”. Exatamente 100 cartas contando o(s) comandante(s), ou 101 com companion.<template v-if="!needs('decklist')"> Em branco: sem lista.</template>
+            </template>
             <template #hint>
               <CgPasteButton empty-hint="Copie a lista no site do deck e tente de novo." @paste="pasteDecklist" />
             </template>
@@ -121,7 +125,11 @@
           </template>
 
 
-          <UFormField v-if="!deck?.commanders.length && !formSecret" label="Comandante" help="Opcional quando a lista não identifica o comandante. Busque e escolha na lista do Scryfall; para partner ou Background, escolha os dois.">
+          <UFormField v-if="!deck?.commanders.length && !formSecret" label="Comandante" :required="needs('commander')">
+            <template #help>
+              <b v-if="needs('commander')" class="req">* {{ REQUIRED_HINTS.commander }}</b>
+              {{ needs('commander') ? 'Quando' : 'Opcional quando' }} a lista não identifica o comandante. Busque e escolha na lista do Scryfall; para partner ou Background, escolha os dois.
+            </template>
             <CommanderPicker v-model="form.commander" />
           </UFormField>
 
@@ -208,7 +216,7 @@ import { checkDeckUrl, looksLikeDeckUrl, normalizeDeckUrl } from '~/domain/deckU
 import { importableLink, parseDeckLink } from '~~/supabase/functions/_shared/importar-deck'
 import { decklistsText } from '~/domain/exporters'
 import { isPlayoffs, listsHiddenFromOrganizer, PLAYOFFS_PLAYERS, type RosterEntry } from '~/domain/playoffs'
-import { missingRequirements, missingSentence } from '~/domain/requirements'
+import { missingRequirements, missingSentence, REQUIRED_HINTS, requirementsOf, type Requirement } from '~/domain/requirements'
 import { commandersArePublic, organizerSeesDeck, showsCommander, withVisibleCommander } from '~/domain/secrecy'
 import { activePlayers, addPlayer, findDuplicate, removePlayer } from '~/domain/tournament'
 import type { Player } from '~/domain/types'
@@ -249,6 +257,13 @@ const formDeckHidden = computed(() => listsHidden.value || formSecret.value)
  * Comandante/lista obrigatórios (regras do torneio): o que falta no formulário. Só conta o que o
  * formulário mostra: no Playoffs a lista vem do jogador, e a inscrição secreta de outro fica como está.
  */
+/** O que o formulário pede como obrigatório (o mesmo critério de `formMissing`). */
+const formRequired = computed(() => {
+  if (!t.value || formSecret.value) return []
+  const list = requirementsOf(t.value.settings)
+  return formDeckHidden.value ? list.filter(r => r !== 'decklist') : list
+})
+const needs = (r: Requirement) => formRequired.value.includes(r)
 const formMissing = computed(() => {
   if (!t.value || formSecret.value) return []
   const missing = missingRequirements(t.value.settings, {
@@ -473,5 +488,6 @@ function downloadDecklists() {
 .urow--editing { background: var(--nevoa); }
 .urow__acts { display: flex; align-items: center; gap: 6px; padding: 8px 16px; margin-left: auto; }
 .cg-tag--warn { background: #FFF3C4; color: #6B4B00; }
+.req { display: block; color: var(--tinta); }
 .missing { margin: 0; padding: 10px 14px; border-radius: 12px; background: #FFF3C4; color: #6B4B00; font-size: 14px; }
 </style>

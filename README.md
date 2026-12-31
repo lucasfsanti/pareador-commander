@@ -79,7 +79,7 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
   na área de transferência; se for um link, ele vai para o campo do link e a lista é importada.
 - **Comandante e lista obrigatórios** (opcional, em Regras → Inscrição → "O que é obrigatório"): **Livre**
   (padrão, nada obrigatório), **Comandante** ou **Lista** (a lista do deck e o comandante). A página do evento
-  diz o que é obrigatório e só deixa se inscrever com o que falta preenchido (a lista conta com o texto ou só
+  marca os campos obrigatórios com asterisco (e a explicação embaixo), diz o que é obrigatório e só deixa se inscrever com o que falta preenchido (a lista conta com o texto ou só
   com o link; o comandante, escolhido ou lido da lista), e o banco confere o mesmo (`register_for_tournament`).
   A tela de inscrição do organizador também pede (no Playoffs, só o comandante, porque a lista vem do
   jogador). Ao parear a rodada 1, o app lista quem ainda não cumpre e pede confirmação (`app/domain/requirements.ts`).

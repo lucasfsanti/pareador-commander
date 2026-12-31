@@ -41,6 +41,12 @@ export function missingRequirements(settings: RequirementSettings, entry: EntryD
 
 const NAMES: Record<Requirement, string> = { commander: 'o comandante', decklist: 'a lista do deck (ou o link dele)' }
 
+/** Explicação embaixo do campo obrigatório (marcado com asterisco). */
+export const REQUIRED_HINTS: Record<Requirement, string> = {
+  commander: 'Obrigatório neste torneio: escolha aqui ou mande uma lista com a seção “Commander”.',
+  decklist: 'Obrigatória neste torneio: cole a lista aqui ou informe o link do deck acima.',
+}
+
 /** "Neste torneio, o comandante e a lista do deck (ou o link dele) são obrigatórios." */
 export function requirementsSentence(list: Requirement[]): string {
   if (!list.length) return ''
