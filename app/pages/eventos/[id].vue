@@ -94,7 +94,6 @@
           {{ playoffsEvent ? 'Mandando a lista como' : 'Inscrevendo como' }} <strong>{{ cloud.profile.value?.name ?? '…' }}</strong>
           ({{ cloud.session.value.user.email }}) · <NuxtLink to="/conta" class="underline">alterar nome</NuxtLink>
         </p>
-        <p v-if="required.length" class="register__rule"><UIcon name="ic:round-rule" />{{ requirementsSentence(required) }}</p>
         <UFormField v-if="myDecks.length" label="Usar uma lista que você já inscreveu" help="A lista escolhida aparece no campo abaixo; confira ou edite antes de se inscrever.">
           <USelectMenu
             v-model="selectedDeckKey"
@@ -123,7 +122,6 @@
         />
         <UFormField label="Lista do deck (MTG Arena ou texto simples)" :required="needs('decklist')">
           <template #help>
-            <b v-if="needs('decklist')" class="req">* {{ REQUIRED_HINTS.decklist }}</b>
             Importe pelo link acima (Moxfield, Archidekt) ou cole a lista exportada: no Moxfield/Archidekt, Export → MTG Arena ou texto simples; na LigaMagic, abra o deck, clique em Exportar → Magic Arena (MTGA) e copie o texto. Uma carta por linha (“1 Sol Ring”), com o nome em português ou inglês; inclua a seção “Commander”. Exatamente 100 cartas contando o(s) comandante(s), ou 101 com companion.<template v-if="!needs('decklist')"> Em branco: sem lista.</template> A lista só fica pública quando o torneio terminar.
           </template>
           <template #hint>
@@ -134,7 +132,6 @@
         <DeckCheck v-if="deck" :deck="deck" />
         <UFormField v-if="!deck?.commanders.length" label="Comandante" :required="needs('commander')">
           <template #help>
-            <b v-if="needs('commander')" class="req">* {{ REQUIRED_HINTS.commander }}</b>
             Quando a lista não identifica o comandante. Busque e escolha na lista do Scryfall; para partner ou Background, escolha os dois.
           </template>
           <CommanderPicker v-model="form.commander" />
@@ -142,7 +139,7 @@
         <div v-if="formCommander" class="preview">
           <PlayerName :name="cloud.profile.value?.name ?? ''" :commander="formCommander" />
         </div>
-        <p v-if="missing.length && !checkingNames" class="register__missing" role="status">{{ missingSentence(missing) }}</p>
+        <p v-if="required.length" class="req-foot"><span class="req-foot__star">*</span> Campo obrigatório</p>
         <div class="flex flex-wrap justify-end gap-2 pt-2">
           <UButton v-if="myRegistration && !playoffsEvent" variant="outline" color="error" icon="ic:round-cancel" label="Cancelar inscrição" :loading="saving" @click="withdraw" />
           <UButton
@@ -254,7 +251,7 @@
 <script setup lang="ts">
 import type { PublicPlayer, PublicTournament } from '~/domain/cloud'
 import { commandersArePublic, listsArePublic } from '~/domain/cloud'
-import { missingRequirements, missingSentence, REQUIRED_HINTS, requirementsOf, requirementsSentence, type Requirement } from '~/domain/requirements'
+import { missingRequirements, requirementsOf, type Requirement } from '~/domain/requirements'
 import { canonicalCommander } from '~/composables/useScryfallCommanders'
 import { commanderLabel, splitCommanders } from '~/domain/commanders'
 import { deckKey, savedDecks, type DeckUse, type SavedDeck } from '~/domain/deckHistory'
@@ -700,9 +697,8 @@ async function share() {
 
 .register { max-width: 860px; }
 .register__cta { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
-.register__rule { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--tinta); }
-.req { display: block; color: var(--tinta); }
-.register__missing { margin: 0; padding: 10px 14px; border-radius: 12px; background: #FFF3C4; color: #6B4B00; font-size: 14px; }
+.req-foot { margin: 0; font-size: 14px; color: var(--tinta-2); }
+.req-foot__star { color: var(--ui-error); }
 .saved__pick { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; text-align: left; }
 .saved__pick b { font-weight: 600; }
 .preview { display: flex; margin: 4px -24px 0; border-top: 2px solid var(--lilas); }

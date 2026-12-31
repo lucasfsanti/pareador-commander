@@ -112,7 +112,6 @@
 
           <UFormField label="Lista do deck (MTG Arena ou texto simples)" :required="needs('decklist')">
             <template #help>
-              <b v-if="needs('decklist')" class="req">* {{ REQUIRED_HINTS.decklist }}</b>
               Importe pelo link acima (Moxfield, Archidekt) ou cole a lista exportada: no Moxfield/Archidekt, Export → MTG Arena ou texto simples; na LigaMagic, abra o deck, clique em Exportar → Magic Arena (MTGA) e copie o texto. Uma carta por linha (“1 Sol Ring”), com o nome em português ou inglês; inclua a seção “Commander”. Exatamente 100 cartas contando o(s) comandante(s), ou 101 com companion.<template v-if="!needs('decklist')"> Em branco: sem lista.</template>
             </template>
             <template #hint>
@@ -127,7 +126,6 @@
 
           <UFormField v-if="!deck?.commanders.length && !formSecret" label="Comandante" :required="needs('commander')">
             <template #help>
-              <b v-if="needs('commander')" class="req">* {{ REQUIRED_HINTS.commander }}</b>
               {{ needs('commander') ? 'Quando' : 'Opcional quando' }} a lista não identifica o comandante. Busque e escolha na lista do Scryfall; para partner ou Background, escolha os dois.
             </template>
             <CommanderPicker v-model="form.commander" />
@@ -138,7 +136,7 @@
           </div>
           <ArtFocusEditor v-if="previewCommander && !formSecret" :commander="previewCommander" @change="rememberFocus" />
 
-          <p v-if="formMissing.length && !checkingNames && form.name.trim()" class="missing" role="status">{{ missingSentence(formMissing) }}</p>
+          <p v-if="formRequired.length" class="req-foot"><span class="req-foot__star">*</span> Campo obrigatório</p>
           <div class="flex justify-end gap-2 pt-2">
             <UButton v-if="editingId || selfRegistering" variant="outline" :label="editingId ? 'Cancelar edição' : 'Cancelar'" @click="resetForm" />
             <UButton
@@ -216,7 +214,7 @@ import { checkDeckUrl, looksLikeDeckUrl, normalizeDeckUrl } from '~/domain/deckU
 import { importableLink, parseDeckLink } from '~~/supabase/functions/_shared/importar-deck'
 import { decklistsText } from '~/domain/exporters'
 import { isPlayoffs, listsHiddenFromOrganizer, PLAYOFFS_PLAYERS, type RosterEntry } from '~/domain/playoffs'
-import { missingRequirements, missingSentence, REQUIRED_HINTS, requirementsOf, type Requirement } from '~/domain/requirements'
+import { missingRequirements, requirementsOf, type Requirement } from '~/domain/requirements'
 import { commandersArePublic, organizerSeesDeck, showsCommander, withVisibleCommander } from '~/domain/secrecy'
 import { activePlayers, addPlayer, findDuplicate, removePlayer } from '~/domain/tournament'
 import type { Player } from '~/domain/types'
@@ -488,6 +486,6 @@ function downloadDecklists() {
 .urow--editing { background: var(--nevoa); }
 .urow__acts { display: flex; align-items: center; gap: 6px; padding: 8px 16px; margin-left: auto; }
 .cg-tag--warn { background: #FFF3C4; color: #6B4B00; }
-.req { display: block; color: var(--tinta); }
-.missing { margin: 0; padding: 10px 14px; border-radius: 12px; background: #FFF3C4; color: #6B4B00; font-size: 14px; }
+.req-foot { margin: 0; font-size: 14px; color: var(--tinta-2); }
+.req-foot__star { color: var(--ui-error); }
 </style>

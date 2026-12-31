@@ -41,23 +41,10 @@ export function missingRequirements(settings: RequirementSettings, entry: EntryD
 
 const NAMES: Record<Requirement, string> = { commander: 'o comandante', decklist: 'a lista do deck (ou o link dele)' }
 
-/** Explicação embaixo do campo obrigatório (marcado com asterisco). */
-export const REQUIRED_HINTS: Record<Requirement, string> = {
-  commander: 'Obrigatório neste torneio: escolha aqui ou mande uma lista com a seção “Commander”.',
-  decklist: 'Obrigatória neste torneio: cole a lista aqui ou informe o link do deck acima.',
-}
-
-/** "Neste torneio, o comandante e a lista do deck (ou o link dele) são obrigatórios." */
-export function requirementsSentence(list: Requirement[]): string {
-  if (!list.length) return ''
-  const names = list.map(r => NAMES[r])
-  return `Neste torneio, ${names.join(' e ')} ${list.length > 1 ? 'são obrigatórios' : list[0] === 'commander' ? 'é obrigatório' : 'é obrigatória'}.`
-}
-
-/** "Falta o comandante, obrigatório neste torneio." */
+/** "Falta o comandante, obrigatório neste torneio." (o mesmo texto do erro do banco) */
 export function missingSentence(list: Requirement[]): string {
   if (!list.length) return ''
-  const names = list.map(r => (r === 'commander' ? 'o comandante' : 'a lista do deck (ou o link dele)'))
+  const names = list.map(r => NAMES[r])
   const rule = list.length > 1 ? 'obrigatórios' : list[0] === 'commander' ? 'obrigatório' : 'obrigatória'
   return `Falta ${names.join(' e ')}, ${rule} neste torneio.`
 }

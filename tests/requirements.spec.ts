@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { missingRequirements, missingSentence, playersMissingRequirements, requirementsOf, requirementsSentence } from '../app/domain/requirements'
+import { missingRequirements, missingSentence, playersMissingRequirements, requirementsOf } from '../app/domain/requirements'
 import { normalizeSettings } from '../app/domain/settings'
 
 describe('comandante e lista obrigatórios na inscrição', () => {
@@ -28,10 +28,7 @@ describe('comandante e lista obrigatórios na inscrição', () => {
     expect(missingRequirements({ deckRequirement: 'none' }, {})).toEqual([])
   })
 
-  it('frases para o jogador e para o organizador', () => {
-    expect(requirementsSentence(['commander'])).toBe('Neste torneio, o comandante é obrigatório.')
-    expect(requirementsSentence(['decklist'])).toBe('Neste torneio, a lista do deck (ou o link dele) é obrigatória.')
-    expect(requirementsSentence(['commander', 'decklist'])).toBe('Neste torneio, o comandante e a lista do deck (ou o link dele) são obrigatórios.')
+  it('a mensagem é a mesma do erro do banco', () => {
     expect(missingSentence(['decklist'])).toBe('Falta a lista do deck (ou o link dele), obrigatória neste torneio.')
     expect(missingSentence([])).toBe('')
   })
