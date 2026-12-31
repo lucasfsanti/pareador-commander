@@ -143,7 +143,9 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
     um vê só o próprio, inclusive o organizador (na página pública, na de jogador, nas telas de organizador e no
     telão). Como a lista revela o comandante, nesse período o organizador também não abre as listas dos outros
     nem as baixa, e ao editar a inscrição de outro jogador o formulário não mostra o comandante, a lista nem o
-    link (eles ficam como estão). O dado continua no navegador do organizador, que publica os comandantes no
+    link (eles ficam como estão). Para saber quem já cadastrou, as telas de organizador mostram à direita do nome
+    as etiquetas **Comandante** e **Lista** (marcada quando existe, apagada quando falta), sem o conteúdo, e o
+    topo da inscrição conta quantos estão com comandante (`SecretEntryTags.vue`). O dado continua no navegador do organizador, que publica os comandantes no
     sorteio (`app/domain/secrecy.ts`; no banco, migração `20261221000000_comandantes_secretos.sql`). No celular o topo fica enxuto (só o nome do torneio e os botões, em
     ícone) para o card "Sua mesa" caber inteiro na tela, com as abas logo abaixo;
   - **cabeçalho**: dois botões separados, **Salvar online** (só organizadores: mostra o envio ao histórico

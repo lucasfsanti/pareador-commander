@@ -8,7 +8,7 @@
         </div>
         <h1 class="cg-h1">Inscrição</h1>
         <p class="cg-lede cg-hero__lede">
-          {{ formatDate(t.settings.date) }} · {{ t.players.length }}{{ isPlayoffs(t) ? ` de ${PLAYOFFS_PLAYERS}` : '' }} inscritos · {{ withDeck }} {{ listsHidden ? 'mandaram a lista' : 'com lista' }}
+          {{ formatDate(t.settings.date) }} · {{ t.players.length }}{{ isPlayoffs(t) ? ` de ${PLAYOFFS_PLAYERS}` : '' }} inscritos · {{ withDeck }} {{ listsHidden ? 'mandaram a lista' : 'com lista' }}{{ commandersHidden ? ` · ${withCommander} com comandante` : '' }}
         </p>
       </div>
       <div class="cg-hero__acts">
@@ -157,11 +157,15 @@
           class="urow"
           :class="{ 'urow--drop': p.droppedAfterRound !== undefined, 'urow--editing': p.id === editingId }"
         >
-          <PlayerName :player="visible(p)" :sub="[p.email || 'sem e-mail', showsCommander(t, p, myPlayerId) ? commanderLabel(p.commander) : 'comandante secreto'].filter(Boolean).join(' · ')">
+          <PlayerName :player="visible(p)" :sub="[p.email || 'sem e-mail', showsCommander(t, p, myPlayerId) ? commanderLabel(p.commander) : ''].filter(Boolean).join(' · ')">
             <template #tags>
               <span v-if="p.source === 'online'" class="cg-tag cg-tag--mana">online</span>
               <span v-if="seesDeck(p) && deckStatus(p).kind === 'ok'" class="cg-tag cg-tag--dark">lista ok</span>
               <span v-else-if="seesDeck(p) && deckStatus(p).kind === 'warn'" class="cg-tag cg-tag--warn">{{ deckStatus(p).count }} aviso(s)</span>
+            </template>
+            <!-- Antes do sorteio: só se o jogador já cadastrou o comandante e a lista, sem mostrar o conteúdo. -->
+            <template v-if="commandersHidden" #end>
+              <SecretEntryTags :player="p" />
             </template>
           </PlayerName>
           <div class="urow__acts">
@@ -242,6 +246,7 @@ const formDeckHidden = computed(() => listsHidden.value || formSecret.value)
 const canRegister = computed(() => t.value?.status === 'registration' || (t.value?.status === 'swiss' && !isPlayoffs(t.value)))
 const activePlayersList = computed(() => (t.value ? activePlayers(t.value) : []))
 const withDeck = computed(() => t.value?.players.filter(p => p.decklist || p.deckUrl).length ?? 0)
+const withCommander = computed(() => t.value?.players.filter(p => p.commander?.trim()).length ?? 0)
 const fileBase = computed(() => `${slugify(t.value?.settings.name ?? 'torneio')}-${t.value?.settings.date}`)
 
 const filteredPlayers = computed(() => {

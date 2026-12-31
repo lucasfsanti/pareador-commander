@@ -143,9 +143,13 @@
         </div>
         <p v-if="!t.players.length" class="cg-block__body cg-muted">Ninguém inscrito ainda.</p>
         <div v-for="p in t.players" :key="p.id" class="prow" :class="{ 'prow--drop': p.droppedAfterRound !== undefined }">
-          <PlayerName :player="visible(p)" :sub="showsCommander(t, p, myPlayerId) ? commanderLabel(p.commander) || 'sem comandante' : 'comandante secreto'">
+          <PlayerName :player="visible(p)" :sub="showsCommander(t, p, myPlayerId) ? commanderLabel(p.commander) || 'sem comandante' : false">
             <template v-if="p.droppedAfterRound !== undefined" #tags>
               <span class="cg-tag cg-tag--line">drop R{{ p.droppedAfterRound }}</span>
+            </template>
+            <!-- Antes do sorteio: só se o jogador já cadastrou o comandante e a lista, sem mostrar o conteúdo. -->
+            <template v-if="!commandersArePublic(t)" #end>
+              <SecretEntryTags :player="p" />
             </template>
           </PlayerName>
           <div class="prow__meta">
@@ -248,7 +252,7 @@ import { commanderLabel, splitCommanders } from '~/domain/commanders'
 import { pendingTables, podReports } from '~/domain/resultReports'
 import { consolationWinnerId, finalCutLine, finalistIds, finalStandings, recordsBeforeRounds } from '~/domain/standings'
 import { canSwapPlayers, FINALS_ROUND_LABEL, isPlayoffs, listsHiddenFromOrganizer, swapPlayers } from '~/domain/playoffs'
-import { organizerSeesDeck, showsCommander, withVisibleCommander } from '~/domain/secrecy'
+import { commandersArePublic, organizerSeesDeck, showsCommander, withVisibleCommander } from '~/domain/secrecy'
 import { PAIRING_METHOD_OPTIONS, SCORING_TYPE_OPTIONS, TOP_CUT_OPTIONS } from '~/domain/settings'
 import {
   activePlayers, addPlayer, advance, currentRound, dropPlayer, hasReportedResults, nextStep, removePlayer, reopen,
