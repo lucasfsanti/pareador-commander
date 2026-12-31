@@ -40,7 +40,7 @@
         <NuxtLink v-if="e.commander && !e.privateList" :to="withTag(commanderPath(e.commander))" class="erow__cmd cmd-link">
           <PlayerName :name="commanderLabel(e.commander)" :commander="e.commander" :sub="false" size="sm" />
         </NuxtLink>
-        <PlayerName v-else class="erow__cmd" :name="commanderLabel(e.commander ?? undefined) || 'sem comandante'" :commander="e.commander ?? undefined" :sub="false" size="sm" />
+        <PlayerName v-else class="erow__cmd" :name="commanderLabel(e.commander ?? undefined) || (e.secretCommander ? 'comandante secreto' : 'sem comandante')" :commander="e.commander ?? undefined" :sub="false" size="sm" />
         <div class="erow__res">
           <span class="cg-tag" :class="e.champion ? 'cg-tag--dark' : 'cg-tag--line'">{{ finish(e) }}</span>
           <span v-if="!e.registrationOnly" class="cg-muted cg-num">{{ e.points }} pts · {{ e.wins }}-{{ e.draws }}-{{ e.losses }}</span>
@@ -121,7 +121,10 @@ interface EntryRow {
   privateList?: boolean
   /** Inscrição online que ainda não entrou no torneio. */
   registrationOnly?: boolean
+  /** Torneio ainda nas inscrições: o comandante só aparece no sorteio da 1ª rodada. */
+  secretCommander?: boolean
 }
+interface MyCommander { tournament_id: string; entry_id: string | null; commander: string | null }
 interface MyDecklist {
   tournament_id: string
   entry_id: string | null
@@ -195,11 +198,25 @@ const { data: myLists } = useAsyncData(
   { server: false, watch: [isMe] },
 )
 
+// Antes do sorteio da 1ª rodada, o banco não mostra os comandantes; o jogador vê os próprios à parte.
+const { data: myCommanders } = useAsyncData(
+  () => `meus-comandantes-${id.value}`,
+  async () => {
+    if (!sb || !isMe.value) return []
+    const { data: rows, error: e } = await sb.rpc('my_commanders')
+    return e ? [] : (rows ?? []) as MyCommander[]
+  },
+  { server: false, watch: [isMe] },
+)
+
 const entries = computed(() => {
   const own = myLists.value ?? []
   const rows: EntryRow[] = (data.value?.entries ?? []).filter(e => tagFilter.matches(tagsOf(e.tournament_id))).map((e) => {
     const mine = own.find(m => m.tournament_id === e.tournament_id && m.entry_id === e.id)
-    return mine && !e.decklist && !e.deck_url ? { ...e, decklist: mine.decklist, deck_url: mine.deck_url, privateList: true } : e
+    const row = mine && !e.decklist && !e.deck_url ? { ...e, decklist: mine.decklist, deck_url: mine.deck_url, privateList: true } : e
+    if (row.tournaments.status !== 'registration' || row.commander) return row
+    const commander = myCommanders.value?.find(c => c.tournament_id === e.tournament_id && c.entry_id === e.id)?.commander
+    return commander ? { ...row, commander } : isMe.value ? row : { ...row, secretCommander: true }
   })
   for (const m of own) {
     if (m.entry_id || rows.some(r => r.tournament_id === m.tournament_id) || !tagFilter.matches(tagsOf(m.tournament_id))) continue

@@ -136,6 +136,19 @@ navegador sozinhas (continuam no site e são baixadas de novo ao abrir).
        `account_for_password_reset`, que diz à função `redefinir-senha` de qual conta é um jogador e se ela é
        de organizador (só organizadores recebem a resposta). Sem ela, "Redefinir senha" responde que não
        deu para redefinir (veja [Senha redefinida pelo organizador](#senha-redefinida-pelo-organizador))
+   21. [`supabase/migrations/20261221000000_comandantes_secretos.sql`](../supabase/migrations/20261221000000_comandantes_secretos.sql) —
+       comandantes secretos até o sorteio da 1ª rodada: `save_tournament` tira os comandantes (e o foco das
+       artes, guardado pelo nome da carta) do documento público e de `tournament_entries` enquanto o torneio
+       está nas inscrições; `registered_players` só devolve o comandante do próprio jogador; `my_commanders`
+       devolve ao jogador logado os comandantes dele nesses torneios. Também limpa os torneios que já estão
+       nas inscrições. Sem ela, o site novo já não envia nem mostra os comandantes antes do sorteio, mas a
+       consulta pública das inscrições online (`registered_players`) ainda os devolve, e o jogador não vê o
+       próprio antes do sorteio
+   22. [`supabase/migrations/20261222000000_comandante_e_lista_obrigatorios.sql`](../supabase/migrations/20261222000000_comandante_e_lista_obrigatorios.sql) —
+       comandante e/ou lista obrigatórios (regras do torneio, `deckRequirement`: Livre, Comandante ou Lista):
+       `register_for_tournament` recusa a inscrição online sem o que o torneio exige (a lista conta com o texto
+       ou só com o link). Sem ela, o site novo já bloqueia no formulário, mas o banco aceitaria uma inscrição
+       feita por fora do site
 
    (Ou, com a [CLI do Supabase](https://supabase.com/docs/guides/cli): `supabase link` e `supabase db push`.)
 3. Autenticação, em **Authentication**:

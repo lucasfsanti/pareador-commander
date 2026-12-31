@@ -77,6 +77,12 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
   [docs/SUPABASE.md](docs/SUPABASE.md#importar-a-lista-pelo-link)). Com o link da LigaMagic, que recusa buscas
   automáticas, o campo explica como exportar a lista. O botão **Colar** do campo da lista põe ali o que está
   na área de transferência; se for um link, ele vai para o campo do link e a lista é importada.
+- **Comandante e lista obrigatórios** (opcional, em Regras → Inscrição → "O que é obrigatório"): **Livre**
+  (padrão, nada obrigatório), **Comandante** ou **Lista** (a lista do deck e o comandante). A página do evento
+  marca os campos obrigatórios com asterisco ("* Campo obrigatório" no fim do formulário) e só deixa se inscrever com o que falta preenchido (a lista conta com o texto ou só
+  com o link; o comandante, escolhido ou lido da lista), e o banco confere o mesmo (`register_for_tournament`).
+  A tela de inscrição do organizador também pede (no Playoffs, só o comandante, porque a lista vem do
+  jogador). Ao parear a rodada 1, o app lista quem ainda não cumpre e pede confirmação (`app/domain/requirements.ts`).
 - **Comandante só do Scryfall**: sem lista, o comandante é escolhido num seletor que busca no
   Scryfall enquanto se digita (até 2, para partner/Background). Na hora de salvar, os comandantes —
   escolhidos ou lidos da lista — são conferidos no Scryfall (`!"nome" is:commander`) e gravados com o
@@ -139,7 +145,14 @@ timer das rodadas e a identidade visual das [Ligas da Counter](https://liga.bolt
   - **acompanhamento ao vivo**: a mesma página mostra a mesa e o assento do jogador, a classificação e
     as rodadas, e se atualiza na hora quando o organizador salva, alguém se inscreve ou lança um resultado
     (aviso do banco pelo Realtime; sem ele, a cada 10 s); **listas só ficam públicas com o torneio encerrado** (antes disso, só o próprio jogador vê
-    a dele, na página de jogador). No celular o topo fica enxuto (só o nome do torneio e os botões, em
+    a dele, na página de jogador). **Comandantes ficam secretos até o sorteio da 1ª rodada**: antes disso, cada
+    um vê só o próprio, inclusive o organizador (na página pública, na de jogador, nas telas de organizador e no
+    telão). Como a lista revela o comandante, nesse período o organizador também não abre as listas dos outros
+    nem as baixa, e ao editar a inscrição de outro jogador o formulário não mostra o comandante, a lista nem o
+    link (eles ficam como estão). Para saber quem já cadastrou, as telas de organizador mostram à direita do nome
+    as etiquetas **Comandante** e **Lista** (marcada quando existe, apagada quando falta), sem o conteúdo, e o
+    topo da inscrição conta quantos estão com comandante (`SecretEntryTags.vue`). O dado continua no navegador do organizador, que publica os comandantes no
+    sorteio (`app/domain/secrecy.ts`; no banco, migração `20261221000000_comandantes_secretos.sql`). No celular o topo fica enxuto (só o nome do torneio e os botões, em
     ícone) para o card "Sua mesa" caber inteiro na tela, com as abas logo abaixo;
   - **cabeçalho**: dois botões separados, **Salvar online** (só organizadores: mostra o envio ao histórico
     online e envia na hora o que estiver pendente) e a **conta** (nome do usuário ou *Entrar*, abre o menu

@@ -111,6 +111,9 @@ export type TopCutSize = 0 | 4 | 10 | 16
  */
 export type TimeStage = 'rounds' | 'semifinal' | 'final'
 
+/** Níveis de exigência na inscrição, do mais livre ao mais exigente. */
+export type DeckRequirement = 'none' | 'commander' | 'decklist'
+
 export interface TournamentSettings {
   name: string
   date: string
@@ -130,6 +133,11 @@ export interface TournamentSettings {
   opponentWinFloor: number
   /** Tags do torneio (ex.: cEDH, Bracket 3, Liga Mensal): separa estatísticas e filtra o histórico. Veja `@countergamehouse/libs/evento/tags`. */
   tags?: string[]
+  /**
+   * O que é obrigatório na inscrição: nada (`none`, livre), o comandante, ou a
+   * lista do deck e o comandante (`decklist`). Ausente: livre. Veja `domain/requirements.ts`.
+   */
+  deckRequirement?: DeckRequirement
 }
 
 export type TournamentStatus = 'registration' | 'swiss' | 'top' | 'finished'

@@ -143,9 +143,13 @@
         </div>
         <p v-if="!t.players.length" class="cg-block__body cg-muted">Ninguém inscrito ainda.</p>
         <div v-for="p in t.players" :key="p.id" class="prow" :class="{ 'prow--drop': p.droppedAfterRound !== undefined }">
-          <PlayerName :player="p" :sub="commanderLabel(p.commander) || 'sem comandante'">
+          <PlayerName :player="visible(p)" :sub="showsCommander(t, p, myPlayerId) ? commanderLabel(p.commander) || 'sem comandante' : false">
             <template v-if="p.droppedAfterRound !== undefined" #tags>
               <span class="cg-tag cg-tag--line">drop R{{ p.droppedAfterRound }}</span>
+            </template>
+            <!-- Antes do sorteio: só se o jogador já cadastrou o comandante e a lista, sem mostrar o conteúdo. -->
+            <template v-if="!commandersArePublic(t)" #end>
+              <SecretEntryTags :player="p" />
             </template>
           </PlayerName>
           <div class="prow__meta">
@@ -153,7 +157,7 @@
             <span class="cg-tag cg-tag--line">{{ SOURCE_LABEL[p.source] }}</span>
           </div>
           <div class="prow__acts">
-            <DeckListButton :available="!!(p.decklist || p.deckUrl)" :secret="listsHidden" @open="viewing = p" />
+            <DeckListButton :available="!!(p.decklist || p.deckUrl)" :secret="!organizerSeesDeck(t, p, myPlayerId)" :secret-until="listsHidden ? undefined : 'o sorteio da 1ª rodada'" @open="viewing = p" />
             <UButton :to="`/torneio/${t.id}/inscricao?editar=${p.id}`" size="xs" variant="outline" icon="ic:round-edit" label="Editar" />
             <template v-if="t.rounds.length">
               <UButton
@@ -248,6 +252,8 @@ import { commanderLabel, splitCommanders } from '~/domain/commanders'
 import { pendingTables, podReports } from '~/domain/resultReports'
 import { consolationWinnerId, finalCutLine, finalistIds, finalStandings, recordsBeforeRounds } from '~/domain/standings'
 import { canSwapPlayers, FINALS_ROUND_LABEL, isPlayoffs, listsHiddenFromOrganizer, swapPlayers } from '~/domain/playoffs'
+import { playersMissingRequirements } from '~/domain/requirements'
+import { commandersArePublic, organizerSeesDeck, showsCommander, withVisibleCommander } from '~/domain/secrecy'
 import { PAIRING_METHOD_OPTIONS, SCORING_TYPE_OPTIONS, TOP_CUT_OPTIONS } from '~/domain/settings'
 import {
   activePlayers, addPlayer, advance, currentRound, dropPlayer, hasReportedResults, nextStep, removePlayer, reopen,
@@ -334,6 +340,9 @@ const cutSize = computed(() => (t.value ? topCutSize(t.value) || undefined : und
 const playoffs = computed(() => (t.value ? isPlayoffs(t.value) : false))
 /** Playoffs antes do fim: as listas ficam secretas também para o organizador. */
 const listsHidden = computed(() => (t.value ? listsHiddenFromOrganizer(t.value) : false))
+/** Antes do sorteio da 1ª rodada, o organizador também só vê o próprio comandante (`domain/secrecy.ts`). */
+const myPlayerId = computed(() => cloud.profile.value?.id)
+const visible = (p: Player) => withVisibleCommander(t.value!, p, myPlayerId.value)
 /** Playoffs: trocar jogadores de mesa na rodada 1 ou 2 (montar as mesas à mão). */
 const swappable = computed(() => (t.value ? canSwapPlayers(t.value, round.value) : false))
 const swapPick = ref<string | null>(null)
@@ -394,6 +403,14 @@ function undoRound() {
 }
 
 function runNextStep() {
+  // Comandante/lista obrigatórios: quem se inscreveu antes da regra (ou foi digitado sem eles) fica avisado aqui.
+  if (t.value!.status === 'registration') {
+    const missing = playersMissingRequirements(t.value!.settings, t.value!.players)
+    if (missing.length) {
+      const names = missing.map(m => `• ${m.player.name}: ${m.missing.map(r => (r === 'commander' ? 'sem comandante' : 'sem lista')).join(' e ')}`).join('\n')
+      if (!confirm(`${missing.length === 1 ? 'Um inscrito não cumpre' : `${missing.length} inscritos não cumprem`} as regras de inscrição deste torneio:\n${names}\n\nParear a rodada 1 mesmo assim?`)) return
+    }
+  }
   guard(() => {
     const created = advance(t.value!)
     if (created) {
@@ -436,7 +453,7 @@ function exportBackup() {
 function exportPlayers() {
   downloadFile(`${fileBase.value}-jogadores.csv`, toCsv([
     ['nome', 'email', 'comandante'],
-    ...t.value!.players.map(p => [p.name, p.email, p.commander]),
+    ...t.value!.players.map(p => [p.name, p.email, visible(p).commander]),
   ]), 'text/csv')
 }
 

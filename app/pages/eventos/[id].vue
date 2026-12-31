@@ -117,22 +117,29 @@
         <DeckUrlField
           ref="deckUrlField"
           v-model="form.deckUrl"
-          help="Opcional: o endereço do seu deck no site onde ele está cadastrado (Moxfield, Archidekt, LigaMagic…), para os outros jogadores verem o deck com as cartas. Como a lista, só fica público quando o torneio terminar. Do Moxfield e do Archidekt, “Importar lista” preenche a lista abaixo."
+          :help="`${required.includes('decklist') ? 'O' : 'Opcional: o'} endereço do seu deck no site onde ele está cadastrado (Moxfield, Archidekt, LigaMagic…), para os outros jogadores verem o deck com as cartas. Como a lista, só fica público quando o torneio terminar. Do Moxfield e do Archidekt, “Importar lista” preenche a lista abaixo.`"
           @imported="form.decklist = $event"
         />
-        <UFormField label="Lista do deck (MTG Arena ou texto simples)" help="Importe pelo link acima (Moxfield, Archidekt) ou cole a lista exportada: no Moxfield/Archidekt, Export → MTG Arena ou texto simples; na LigaMagic, abra o deck, clique em Exportar → Magic Arena (MTGA) e copie o texto. Uma carta por linha (“1 Sol Ring”), com o nome em português ou inglês; inclua a seção “Commander”. Exatamente 100 cartas contando o(s) comandante(s), ou 101 com companion. Em branco: sem lista. A lista só fica pública quando o torneio terminar.">
+        <UFormField label="Lista do deck (MTG Arena ou texto simples)" :required="needs('decklist')">
+          <template #help>
+            Importe pelo link acima (Moxfield, Archidekt) ou cole a lista exportada: no Moxfield/Archidekt, Export → MTG Arena ou texto simples; na LigaMagic, abra o deck, clique em Exportar → Magic Arena (MTGA) e copie o texto. Uma carta por linha (“1 Sol Ring”), com o nome em português ou inglês; inclua a seção “Commander”. Exatamente 100 cartas contando o(s) comandante(s), ou 101 com companion.<template v-if="!needs('decklist')"> Em branco: sem lista.</template> A lista só fica pública quando o torneio terminar.
+          </template>
           <template #hint>
             <CgPasteButton empty-hint="Copie a lista no site do deck e tente de novo." @paste="pasteDecklist" />
           </template>
           <DeckTextarea v-model="form.decklist" :issues="deck?.lineIssues" :placeholder="DECK_PLACEHOLDER" />
         </UFormField>
         <DeckCheck v-if="deck" :deck="deck" />
-        <UFormField v-if="!deck?.commanders.length" label="Comandante" help="Quando a lista não identifica o comandante. Busque e escolha na lista do Scryfall; para partner ou Background, escolha os dois.">
+        <UFormField v-if="!deck?.commanders.length" label="Comandante" :required="needs('commander')">
+          <template #help>
+            Quando a lista não identifica o comandante. Busque e escolha na lista do Scryfall; para partner ou Background, escolha os dois.
+          </template>
           <CommanderPicker v-model="form.commander" />
         </UFormField>
         <div v-if="formCommander" class="preview">
           <PlayerName :name="cloud.profile.value?.name ?? ''" :commander="formCommander" />
         </div>
+        <p v-if="required.length" class="req-foot"><span class="req-foot__star">*</span> Campo obrigatório</p>
         <div class="flex flex-wrap justify-end gap-2 pt-2">
           <UButton v-if="myRegistration && !playoffsEvent" variant="outline" color="error" icon="ic:round-cancel" label="Cancelar inscrição" :loading="saving" @click="withdraw" />
           <UButton
@@ -141,7 +148,7 @@
             :icon="myRegistration ? 'ic:round-save' : playoffsEvent ? 'ic:round-send' : 'ic:round-how-to-reg'"
             :label="playoffsEvent ? (myRegistration ? 'Atualizar lista' : 'Enviar lista') : myRegistration ? 'Atualizar inscrição' : 'Inscrever-me'"
             :loading="saving"
-            :disabled="!!deck?.errors.length || checkingNames || !deckUrlCheck.ok || !cloud.profile.value"
+            :disabled="!!deck?.errors.length || checkingNames || !deckUrlCheck.ok || !cloud.profile.value || !!missing.length"
           />
         </div>
       </form>
@@ -190,7 +197,7 @@
         </div>
       </div>
       <p class="cg-block__foot">
-        {{ listsPublic ? 'Listas publicadas com o fim do torneio.' : 'As listas ficam secretas até o fim do torneio.' }}
+        {{ listsPublic ? 'Listas publicadas com o fim do torneio.' : commandersPublic ? 'As listas ficam secretas até o fim do torneio.' : 'Os comandantes aparecem quando a 1ª rodada for sorteada. As listas ficam secretas até o fim do torneio.' }}
       </p>
     </section>
 
@@ -243,7 +250,8 @@
 
 <script setup lang="ts">
 import type { PublicPlayer, PublicTournament } from '~/domain/cloud'
-import { listsArePublic } from '~/domain/cloud'
+import { commandersArePublic, listsArePublic } from '~/domain/cloud'
+import { missingRequirements, requirementsOf, type Requirement } from '~/domain/requirements'
 import { canonicalCommander } from '~/composables/useScryfallCommanders'
 import { commanderLabel, splitCommanders } from '~/domain/commanders'
 import { deckKey, savedDecks, type DeckUse, type SavedDeck } from '~/domain/deckHistory'
@@ -262,6 +270,7 @@ import type { Pod, PodResult, Tournament } from '~/domain/types'
 const DECK_PLACEHOLDER = 'Commander\n1 Kinnan, Bonder Prodigy (IKO) 192\n\nDeck\n1 Arcane Signet (ELD) 331\n1 Sol Ring (C21) 263\n…'
 
 interface Registered { player_id: string; name: string; commander: string | null }
+interface MyCommander { tournament_id: string; entry_id: string | null; commander: string | null }
 interface MyRegistration { commander: string | null; decklist: string | null; deck_url: string | null }
 
 // Sem o site configurado, o torneio deste navegador abre na página de organizador.
@@ -278,10 +287,12 @@ const { data, pending, error: fetchError, refresh } = useAsyncData(
   () => `evento-${id.value}`,
   async () => {
     if (!sb) return null
-    const [tournament, entries, registered] = await Promise.all([
+    const [tournament, entries, registered, mine] = await Promise.all([
       sb.from('tournaments').select('data').eq('id', id.value).maybeSingle(),
       sb.from('tournament_entries').select('id, player_id').eq('tournament_id', id.value),
       sb.rpc('registered_players', { tid: id.value }),
+      // Antes do sorteio da 1ª rodada, o comandante do próprio jogador vem à parte (o documento público não tem os comandantes).
+      cloud.profile.value?.id ? sb.rpc('my_commanders') : Promise.resolve({ data: [], error: null }),
     ])
     const failed = tournament.error ?? entries.error ?? registered.error
     if (failed) throw new Error(failed.message)
@@ -292,9 +303,11 @@ const { data, pending, error: fetchError, refresh } = useAsyncData(
       tournament: (tournament.data as { data: PublicTournament }).data as Tournament,
       playerIds: Object.fromEntries((entries.data ?? []).map(e => [e.id, e.player_id])) as Record<string, string>,
       registered: (registered.data ?? []) as Registered[],
+      // Sem a migração 21 no banco, a consulta falha: o jogador só não vê o próprio comandante antes do sorteio.
+      myCommanders: ((mine.error ? [] : mine.data ?? []) as MyCommander[]).filter(c => c.tournament_id === id.value),
     }
   },
-  { server: false, watch: [() => cloud.isOrganizer.value] },
+  { server: false, watch: [() => cloud.isOrganizer.value, () => cloud.profile.value?.id] },
 )
 const error = computed(() => fetchError.value?.message)
 const t = computed(() => data.value?.tournament)
@@ -441,6 +454,12 @@ function pasteDecklist(text: string) {
   form.decklist = text
 }
 const formCommander = computed(() => (deck.value?.commanders.length ? deck.value.commanders.join(' + ') : form.commander.trim() || undefined))
+/** Comandante e/ou lista obrigatórios neste torneio (regra do organizador) e o que ainda falta no formulário. */
+const required = computed(() => (t.value ? requirementsOf(t.value.settings) : []))
+const needs = (r: Requirement) => required.value.includes(r)
+const missing = computed(() => (t.value
+  ? missingRequirements(t.value.settings, { commander: formCommander.value, decklist: form.decklist, deckUrl: deckUrlCheck.value.ok ? deckUrlCheck.value.url : undefined })
+  : []))
 
 async function loadMyRegistration() {
   myRegistration.value = null
@@ -555,6 +574,12 @@ async function withdraw() {
 
 // ---------- jogadores, classificação ----------
 const listsPublic = computed(() => (t.value ? listsArePublic(t.value) : false))
+/** Antes do sorteio da 1ª rodada, cada um vê só o próprio comandante (o organizador também, na página pública). */
+const commandersPublic = computed(() => (t.value ? commandersArePublic(t.value) : false))
+function myCommander(entryId?: string) {
+  const mine = data.value?.myCommanders ?? []
+  return (mine.find(c => entryId && c.entry_id === entryId) ?? mine.find(c => !c.entry_id))?.commander ?? undefined
+}
 /** Encerrado: classificação final (campeão em 1º); antes disso, a do suíço. */
 const standings = computed(() => (t.value ? finalStandings(t.value) : []))
 const rankOf = computed(() => new Map(standings.value.map(s => [s.player.id, s.rank])))
@@ -569,23 +594,25 @@ const roster = computed(() => {
   if (!t.value) return []
   const rows = t.value.players.map((p) => {
     const pid = p.playerId ?? data.value?.playerIds[p.id]
+    const me = !!myPlayerId.value && pid === myPlayerId.value
     return {
       key: p.id,
       name: p.name,
-      commander: p.commander,
+      commander: commandersPublic.value ? p.commander : me ? myCommander(p.id) : undefined,
       link: pid ? `/jogador/${pid}` : '',
       rank: t.value!.rounds.length ? rankOf.value.get(p.id) : undefined,
       player: p as PublicPlayer,
-      me: !!myPlayerId.value && pid === myPlayerId.value,
+      me,
       pid,
     }
   })
   const known = new Set(rows.map(r => r.pid).filter(Boolean))
   for (const r of data.value?.registered ?? []) {
     if (known.has(r.player_id)) continue
+    const me = r.player_id === myPlayerId.value
     rows.push({
-      key: r.player_id, name: r.name, commander: r.commander ?? undefined, link: `/jogador/${r.player_id}`,
-      rank: undefined, player: undefined as unknown as PublicPlayer, me: r.player_id === myPlayerId.value, pid: r.player_id,
+      key: r.player_id, name: r.name, commander: commandersPublic.value || me ? r.commander ?? undefined : undefined, link: `/jogador/${r.player_id}`,
+      rank: undefined, player: undefined as unknown as PublicPlayer, me, pid: r.player_id,
     })
   }
   return t.value.rounds.length ? rows.sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999)) : rows
@@ -670,6 +697,8 @@ async function share() {
 
 .register { max-width: 860px; }
 .register__cta { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+.req-foot { margin: 0; font-size: 14px; color: var(--tinta-2); }
+.req-foot__star { color: var(--ui-error); }
 .saved__pick { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; text-align: left; }
 .saved__pick b { font-weight: 600; }
 .preview { display: flex; margin: 4px -24px 0; border-top: 2px solid var(--lilas); }
