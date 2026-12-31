@@ -94,6 +94,7 @@
           {{ playoffsEvent ? 'Mandando a lista como' : 'Inscrevendo como' }} <strong>{{ cloud.profile.value?.name ?? '…' }}</strong>
           ({{ cloud.session.value.user.email }}) · <NuxtLink to="/conta" class="underline">alterar nome</NuxtLink>
         </p>
+        <p v-if="required.length" class="register__rule"><UIcon name="ic:round-rule" />{{ requirementsSentence(required) }}</p>
         <UFormField v-if="myDecks.length" label="Usar uma lista que você já inscreveu" help="A lista escolhida aparece no campo abaixo; confira ou edite antes de se inscrever.">
           <USelectMenu
             v-model="selectedDeckKey"
@@ -117,7 +118,7 @@
         <DeckUrlField
           ref="deckUrlField"
           v-model="form.deckUrl"
-          help="Opcional: o endereço do seu deck no site onde ele está cadastrado (Moxfield, Archidekt, LigaMagic…), para os outros jogadores verem o deck com as cartas. Como a lista, só fica público quando o torneio terminar. Do Moxfield e do Archidekt, “Importar lista” preenche a lista abaixo."
+          :help="`${required.includes('decklist') ? 'O' : 'Opcional: o'} endereço do seu deck no site onde ele está cadastrado (Moxfield, Archidekt, LigaMagic…), para os outros jogadores verem o deck com as cartas. Como a lista, só fica público quando o torneio terminar. Do Moxfield e do Archidekt, “Importar lista” preenche a lista abaixo.`"
           @imported="form.decklist = $event"
         />
         <UFormField label="Lista do deck (MTG Arena ou texto simples)" help="Importe pelo link acima (Moxfield, Archidekt) ou cole a lista exportada: no Moxfield/Archidekt, Export → MTG Arena ou texto simples; na LigaMagic, abra o deck, clique em Exportar → Magic Arena (MTGA) e copie o texto. Uma carta por linha (“1 Sol Ring”), com o nome em português ou inglês; inclua a seção “Commander”. Exatamente 100 cartas contando o(s) comandante(s), ou 101 com companion. Em branco: sem lista. A lista só fica pública quando o torneio terminar.">
@@ -133,6 +134,7 @@
         <div v-if="formCommander" class="preview">
           <PlayerName :name="cloud.profile.value?.name ?? ''" :commander="formCommander" />
         </div>
+        <p v-if="missing.length && !checkingNames" class="register__missing" role="status">{{ missingSentence(missing) }}</p>
         <div class="flex flex-wrap justify-end gap-2 pt-2">
           <UButton v-if="myRegistration && !playoffsEvent" variant="outline" color="error" icon="ic:round-cancel" label="Cancelar inscrição" :loading="saving" @click="withdraw" />
           <UButton
@@ -141,7 +143,7 @@
             :icon="myRegistration ? 'ic:round-save' : playoffsEvent ? 'ic:round-send' : 'ic:round-how-to-reg'"
             :label="playoffsEvent ? (myRegistration ? 'Atualizar lista' : 'Enviar lista') : myRegistration ? 'Atualizar inscrição' : 'Inscrever-me'"
             :loading="saving"
-            :disabled="!!deck?.errors.length || checkingNames || !deckUrlCheck.ok || !cloud.profile.value"
+            :disabled="!!deck?.errors.length || checkingNames || !deckUrlCheck.ok || !cloud.profile.value || !!missing.length"
           />
         </div>
       </form>
@@ -244,6 +246,7 @@
 <script setup lang="ts">
 import type { PublicPlayer, PublicTournament } from '~/domain/cloud'
 import { commandersArePublic, listsArePublic } from '~/domain/cloud'
+import { missingRequirements, missingSentence, requirementsOf, requirementsSentence } from '~/domain/requirements'
 import { canonicalCommander } from '~/composables/useScryfallCommanders'
 import { commanderLabel, splitCommanders } from '~/domain/commanders'
 import { deckKey, savedDecks, type DeckUse, type SavedDeck } from '~/domain/deckHistory'
@@ -446,6 +449,11 @@ function pasteDecklist(text: string) {
   form.decklist = text
 }
 const formCommander = computed(() => (deck.value?.commanders.length ? deck.value.commanders.join(' + ') : form.commander.trim() || undefined))
+/** Comandante e/ou lista obrigatórios neste torneio (regra do organizador) e o que ainda falta no formulário. */
+const required = computed(() => (t.value ? requirementsOf(t.value.settings) : []))
+const missing = computed(() => (t.value
+  ? missingRequirements(t.value.settings, { commander: formCommander.value, decklist: form.decklist, deckUrl: deckUrlCheck.value.ok ? deckUrlCheck.value.url : undefined })
+  : []))
 
 async function loadMyRegistration() {
   myRegistration.value = null
@@ -683,6 +691,8 @@ async function share() {
 
 .register { max-width: 860px; }
 .register__cta { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+.register__rule { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--tinta); }
+.register__missing { margin: 0; padding: 10px 14px; border-radius: 12px; background: #FFF3C4; color: #6B4B00; font-size: 14px; }
 .saved__pick { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; text-align: left; }
 .saved__pick b { font-weight: 600; }
 .preview { display: flex; margin: 4px -24px 0; border-top: 2px solid var(--lilas); }

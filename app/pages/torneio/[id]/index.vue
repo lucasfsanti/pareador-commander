@@ -252,6 +252,7 @@ import { commanderLabel, splitCommanders } from '~/domain/commanders'
 import { pendingTables, podReports } from '~/domain/resultReports'
 import { consolationWinnerId, finalCutLine, finalistIds, finalStandings, recordsBeforeRounds } from '~/domain/standings'
 import { canSwapPlayers, FINALS_ROUND_LABEL, isPlayoffs, listsHiddenFromOrganizer, swapPlayers } from '~/domain/playoffs'
+import { playersMissingRequirements } from '~/domain/requirements'
 import { commandersArePublic, organizerSeesDeck, showsCommander, withVisibleCommander } from '~/domain/secrecy'
 import { PAIRING_METHOD_OPTIONS, SCORING_TYPE_OPTIONS, TOP_CUT_OPTIONS } from '~/domain/settings'
 import {
@@ -402,6 +403,14 @@ function undoRound() {
 }
 
 function runNextStep() {
+  // Comandante/lista obrigatórios: quem se inscreveu antes da regra (ou foi digitado sem eles) fica avisado aqui.
+  if (t.value!.status === 'registration') {
+    const missing = playersMissingRequirements(t.value!.settings, t.value!.players)
+    if (missing.length) {
+      const names = missing.map(m => `• ${m.player.name}: ${m.missing.map(r => (r === 'commander' ? 'sem comandante' : 'sem lista')).join(' e ')}`).join('\n')
+      if (!confirm(`${missing.length === 1 ? 'Um inscrito não cumpre' : `${missing.length} inscritos não cumprem`} as regras de inscrição deste torneio:\n${names}\n\nParear a rodada 1 mesmo assim?`)) return
+    }
+  }
   guard(() => {
     const created = advance(t.value!)
     if (created) {

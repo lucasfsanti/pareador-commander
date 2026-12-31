@@ -130,6 +130,10 @@ export interface TournamentSettings {
   opponentWinFloor: number
   /** Tags do torneio (ex.: cEDH, Bracket 3, Liga Mensal): separa estatísticas e filtra o histórico. Veja `@countergamehouse/libs/evento/tags`. */
   tags?: string[]
+  /** Ninguém se inscreve sem o comandante (escolhido ou lido da lista). Ausente: opcional. Veja `domain/requirements.ts`. */
+  requireCommander?: boolean
+  /** Ninguém se inscreve sem a lista do deck ou o link dele. Ausente: opcional. */
+  requireDecklist?: boolean
 }
 
 export type TournamentStatus = 'registration' | 'swiss' | 'top' | 'finished'

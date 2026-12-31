@@ -38,6 +38,21 @@
       </UFormField>
     </section>
 
+    <!-- Inscrição -->
+    <section class="space-y-4">
+      <h3 class="section-title">Inscrição</h3>
+      <USwitch
+        v-model="settings.requireCommander"
+        label="Comandante obrigatório"
+        description="Ninguém se inscreve sem o comandante, escolhido no seletor ou lido da lista."
+      />
+      <USwitch
+        v-model="settings.requireDecklist"
+        label="Lista obrigatória"
+        description="Ninguém se inscreve sem a lista do deck ou o link dele (Moxfield, Archidekt, LigaMagic…)."
+      />
+    </section>
+
     <!-- Rodadas e tempo -->
     <section class="space-y-4">
       <h3 class="section-title">Rodadas e tempo</h3>

@@ -130,6 +130,7 @@
           </div>
           <ArtFocusEditor v-if="previewCommander && !formSecret" :commander="previewCommander" @change="rememberFocus" />
 
+          <p v-if="formMissing.length && !checkingNames && form.name.trim()" class="missing" role="status">{{ missingSentence(formMissing) }}</p>
           <div class="flex justify-end gap-2 pt-2">
             <UButton v-if="editingId || selfRegistering" variant="outline" :label="editingId ? 'Cancelar edição' : 'Cancelar'" @click="resetForm" />
             <UButton
@@ -138,7 +139,7 @@
               size="lg"
               :icon="editingId ? 'ic:round-save' : 'ic:round-person-add'"
               :label="editingId ? 'Salvar alterações' : selfRegistering ? 'Inscrever-me' : 'Inscrever'"
-              :disabled="!form.name.trim() || !!deck?.errors.length || checkingNames || !deckUrlCheck.ok || (!editingId && !canRegister)"
+              :disabled="!form.name.trim() || !!deck?.errors.length || checkingNames || !deckUrlCheck.ok || (!editingId && !canRegister) || !!formMissing.length"
             />
           </div>
         </form>
@@ -207,6 +208,7 @@ import { checkDeckUrl, looksLikeDeckUrl, normalizeDeckUrl } from '~/domain/deckU
 import { importableLink, parseDeckLink } from '~~/supabase/functions/_shared/importar-deck'
 import { decklistsText } from '~/domain/exporters'
 import { isPlayoffs, listsHiddenFromOrganizer, PLAYOFFS_PLAYERS, type RosterEntry } from '~/domain/playoffs'
+import { missingRequirements, missingSentence } from '~/domain/requirements'
 import { commandersArePublic, organizerSeesDeck, showsCommander, withVisibleCommander } from '~/domain/secrecy'
 import { activePlayers, addPlayer, findDuplicate, removePlayer } from '~/domain/tournament'
 import type { Player } from '~/domain/types'
@@ -243,6 +245,19 @@ const editingPlayer = computed(() => (editingId.value ? t.value?.players.find(p 
 const formSecret = computed(() => !!editingPlayer.value && !!t.value && !showsCommander(t.value, editingPlayer.value, myPlayerId.value))
 /** O formulário sem os campos da lista: Playoffs antes do fim, ou a inscrição de outro jogador antes do sorteio. */
 const formDeckHidden = computed(() => listsHidden.value || formSecret.value)
+/**
+ * Comandante/lista obrigatórios (regras do torneio): o que falta no formulário. Só conta o que o
+ * formulário mostra: no Playoffs a lista vem do jogador, e a inscrição secreta de outro fica como está.
+ */
+const formMissing = computed(() => {
+  if (!t.value || formSecret.value) return []
+  const missing = missingRequirements(t.value.settings, {
+    commander: commanderFromForm(),
+    decklist: form.decklist,
+    deckUrl: deckUrlCheck.value.ok ? deckUrlCheck.value.url : undefined,
+  })
+  return formDeckHidden.value ? missing.filter(r => r !== 'decklist') : missing
+})
 const canRegister = computed(() => t.value?.status === 'registration' || (t.value?.status === 'swiss' && !isPlayoffs(t.value)))
 const activePlayersList = computed(() => (t.value ? activePlayers(t.value) : []))
 const withDeck = computed(() => t.value?.players.filter(p => p.decklist || p.deckUrl).length ?? 0)
@@ -458,4 +473,5 @@ function downloadDecklists() {
 .urow--editing { background: var(--nevoa); }
 .urow__acts { display: flex; align-items: center; gap: 6px; padding: 8px 16px; margin-left: auto; }
 .cg-tag--warn { background: #FFF3C4; color: #6B4B00; }
+.missing { margin: 0; padding: 10px 14px; border-radius: 12px; background: #FFF3C4; color: #6B4B00; font-size: 14px; }
 </style>
