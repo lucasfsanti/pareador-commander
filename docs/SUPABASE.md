@@ -145,7 +145,7 @@ navegador sozinhas (continuam no site e são baixadas de novo ao abrir).
        consulta pública das inscrições online (`registered_players`) ainda os devolve, e o jogador não vê o
        próprio antes do sorteio
    22. [`supabase/migrations/20261222000000_comandante_e_lista_obrigatorios.sql`](../supabase/migrations/20261222000000_comandante_e_lista_obrigatorios.sql) —
-       comandante e/ou lista obrigatórios (regras do torneio, `requireCommander` e `requireDecklist`):
+       comandante e/ou lista obrigatórios (regras do torneio, `deckRequirement`: Livre, Comandante ou Lista):
        `register_for_tournament` recusa a inscrição online sem o que o torneio exige (a lista conta com o texto
        ou só com o link). Sem ela, o site novo já bloqueia no formulário, mas o banco aceitaria uma inscrição
        feita por fora do site

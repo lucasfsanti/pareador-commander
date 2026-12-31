@@ -1,14 +1,14 @@
 -- Comandante e lista obrigatórios na inscrição.
 --
--- O organizador escolhe, nas regras do torneio, se o comandante e/ou a lista
--- do deck são obrigatórios (`settings.requireCommander` e
--- `settings.requireDecklist`, no documento público `tournaments.data`). A
--- inscrição online confere o mesmo que o site (`missingRequirements`,
+-- O organizador escolhe, nas regras do torneio, o que é obrigatório
+-- (`settings.deckRequirement`, no documento público `tournaments.data`):
+-- `none` (Livre, ou ausente), `commander` (o comandante) ou `decklist` (a lista
+-- e o comandante). A inscrição online confere o mesmo que o site (`missingRequirements`,
 -- app/domain/requirements.ts): o comandante precisa vir preenchido (o site o
 -- manda quando foi escolhido ou lido da lista) e a lista conta com o texto ou
 -- só com o link do deck. Mudou num lugar, mude no outro.
 --
--- Sem as opções ligadas, nada muda. Inscrições feitas antes da regra continuam
+-- No nível Livre, nada muda. Inscrições feitas antes da regra continuam
 -- valendo; o organizador é avisado ao parear a 1ª rodada.
 
 -- Inscrição online (substitui a versão de 20261213000000_link_do_deck.sql) ---
@@ -36,8 +36,8 @@ begin
   if problem is not null then
     raise exception '%', problem using errcode = '22023';
   end if;
-  needs_commander := coalesce(settings ->> 'requireCommander', '') = 'true' and nullif(trim(commander), '') is null;
-  needs_list := coalesce(settings ->> 'requireDecklist', '') = 'true' and not has_list;
+  needs_commander := coalesce(settings ->> 'deckRequirement', 'none') in ('commander', 'decklist') and nullif(trim(commander), '') is null;
+  needs_list := coalesce(settings ->> 'deckRequirement', 'none') = 'decklist' and not has_list;
   if needs_commander and needs_list then
     raise exception 'Falta o comandante e a lista do deck (ou o link dele), obrigatórios neste torneio.' using errcode = '22023';
   elsif needs_commander then

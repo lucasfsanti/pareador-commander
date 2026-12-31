@@ -1,27 +1,35 @@
 /**
  * Comandante e lista obrigatórios na inscrição (pedido do Lucas em 2026-12-31).
  *
- * O organizador escolhe, nas regras do torneio, se o comandante e/ou a lista do
- * deck são obrigatórios. A lista conta com o texto ou só com o link do deck. O
- * comandante conta quando foi escolhido no seletor ou quando a lista o
- * identifica. Ausente nas regras (backups antigos): nada é obrigatório.
+ * O organizador escolhe, nas regras do torneio, um de três níveis: Livre (nada
+ * obrigatório), Comandante, ou Lista (a lista e o comandante). A lista conta com
+ * o texto ou só com o link do deck. O comandante conta quando foi escolhido no
+ * seletor ou quando a lista o identifica. Ausente nas regras (backups antigos): livre.
  *
  * A mesma regra está no banco, em `register_for_tournament` (migração
  * `20261222000000_comandante_e_lista_obrigatorios.sql`). Mudou num lugar, mude no outro.
  */
-import type { Player, TournamentSettings } from './types'
+import type { DeckRequirement, Player, TournamentSettings } from './types'
 
 export type Requirement = 'commander' | 'decklist'
 
-type RequirementSettings = Pick<TournamentSettings, 'requireCommander' | 'requireDecklist'>
+type RequirementSettings = Pick<TournamentSettings, 'deckRequirement'>
 type EntryDeck = Pick<Player, 'commander' | 'decklist' | 'deckUrl'>
+
+/** As opções do seletor nas regras do torneio. */
+export const DECK_REQUIREMENT_OPTIONS: { value: DeckRequirement; label: string; description: string }[] = [
+  { value: 'none', label: 'Livre', description: 'Comandante e lista são opcionais: dá para se inscrever só com o nome.' },
+  { value: 'commander', label: 'Comandante', description: 'Ninguém se inscreve sem o comandante, escolhido no seletor ou lido da lista. A lista é opcional.' },
+  { value: 'decklist', label: 'Lista', description: 'Ninguém se inscreve sem a lista do deck (ou o link dele) e o comandante.' },
+]
 
 /** O que este torneio exige na inscrição. */
 export function requirementsOf(settings: RequirementSettings): Requirement[] {
-  return [
-    ...(settings.requireCommander ? ['commander' as const] : []),
-    ...(settings.requireDecklist ? ['decklist' as const] : []),
-  ]
+  switch (settings.deckRequirement) {
+    case 'commander': return ['commander']
+    case 'decklist': return ['commander', 'decklist']
+    default: return []
+  }
 }
 
 /** O que falta nesta inscrição para cumprir as regras do torneio. */

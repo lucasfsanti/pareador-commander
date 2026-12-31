@@ -41,16 +41,16 @@
     <!-- Inscrição -->
     <section class="space-y-4">
       <h3 class="section-title">Inscrição</h3>
-      <USwitch
-        v-model="settings.requireCommander"
-        label="Comandante obrigatório"
-        description="Ninguém se inscreve sem o comandante, escolhido no seletor ou lido da lista."
-      />
-      <USwitch
-        v-model="settings.requireDecklist"
-        label="Lista obrigatória"
-        description="Ninguém se inscreve sem a lista do deck ou o link dele (Moxfield, Archidekt, LigaMagic…)."
-      />
+      <UFormField label="O que é obrigatório" help="A lista conta com o texto ou só com o link do deck. Quem já se inscreveu continua inscrito: ao parear a rodada 1, o app avisa quem não cumpre.">
+        <URadioGroup
+          v-model="deckRequirement"
+          :items="DECK_REQUIREMENT_OPTIONS"
+          variant="card"
+          orientation="horizontal"
+          class="w-full"
+          :ui="{ ...radioUi, fieldset: 'grid gap-2 sm:grid-cols-3 w-full' }"
+        />
+      </UFormField>
     </section>
 
     <!-- Rodadas e tempo -->
@@ -199,13 +199,14 @@
 
 <script setup lang="ts">
 import { PLAYOFFS_PLAYERS } from '~/domain/playoffs'
+import { DECK_REQUIREMENT_OPTIONS } from '~/domain/requirements'
 import { suggestedSwissRounds } from '~/domain/pods'
 import { normalizeTag, normalizeTags } from '@countergamehouse/libs/evento/tags'
 import {
   defaultPairDownGap, INCOMPLETE_POD_OPTIONS, isFullyUntimed, isTopCutUntimed, isUntimed, matchingPreset, PAIRING_METHOD_OPTIONS,
   SCORING_PRESETS, SCORING_TYPE_OPTIONS, SEATING_OPTIONS, setFullyUntimed, setTopCutUntimed, setUntimed, timeStagesOf, TOP_CUT_OPTIONS,
 } from '~/domain/settings'
-import type { ScoringConfig, TimeStage, TopCutSize, TournamentSettings } from '~/domain/types'
+import type { DeckRequirement, ScoringConfig, TimeStage, TopCutSize, TournamentSettings } from '~/domain/types'
 
 const props = defineProps<{
   playerCount?: number
@@ -218,6 +219,11 @@ const props = defineProps<{
 const settings = defineModel<TournamentSettings>({ required: true })
 const playoffs = computed(() => settings.value.pairing.method === 'playoffs')
 const usesByes = computed(() => !playoffs.value && settings.value.pairing.incompletePods === 'byes')
+/** Comandante/lista obrigatórios: ausente nas regras = Livre. */
+const deckRequirement = computed({
+  get: () => settings.value.deckRequirement ?? 'none',
+  set: (value: DeckRequirement) => { settings.value.deckRequirement = value },
+})
 const methodOptions = computed(() => PAIRING_METHOD_OPTIONS.map(o => ({
   ...o,
   disabled: !!props.started && !playoffs.value && o.value === 'playoffs',
